@@ -1,0 +1,563 @@
+"""FastAPI server for the AuraTracer Companion («伴读») demo."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import openjiuwen
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from .corpus import AuraTracerCorpus, sanitize_public_payload
+from .diff_engine import (
+    DiffThresholds,
+    annotate_event,
+    compute_version_diff,
+    extract_claims,
+)
+from .llm_config import LLMConfig
+from .memory import CompanionMemory
+from .opml_audit import OpmlParseError, audit_opml
+from .rails import CompanionHarnessRail
+from .schema import ReadCursor
+from .team import CompanionAgentSystem, build_briefing
+
+_USER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+
+
+class ReadRequest(BaseModel):
+    event_id: str
+    seen_revision: str | None = None
+    seen_report_ids: list[str] | None = None
+    seen_facts: list[str] | None = None
+    up_to_report_id: str | None = None
+    up_to_source_name: str | None = None
+    source_item_id: str | None = None
+    source_name: str | None = None
+    read_at: str | None = None
+
+
+class SyncRequest(BaseModel):
+    consent: bool = False
+    payload: Any = None
+    source_data: Any = None
+
+
+class QARequest(BaseModel):
+    question: str = Field(min_length=1, max_length=4000)
+    event_id: str | None = None
+    conversation_id: str | None = None
+    session_id: str | None = None
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _resolve_user(request: Request, user_id: str | None = None) -> str:
+    header = request.headers.get("X-Companion-User")
+    raw = (header or user_id or "").strip()
+    if not raw:
+        raise HTTPException(
+            status_code=400,
+            detail="Missing X-Companion-User header (or explicit user_id parameter)",
+        )
+    if not _USER_RE.match(raw):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid user id: use 1-64 chars of [A-Za-z0-9_.-]",
+        )
+    return raw
+
+
+def _parse_sync_payload(raw: Any) -> list[dict[str, Any]]:
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid sync payload JSON: {exc}") from exc
+    if isinstance(raw, list):
+        return [item for item in raw if isinstance(item, dict)]
+    if isinstance(raw, dict):
+        version = raw.get("version") or raw.get("schema")
+        if version and str(version) not in ("auratracer-reading-v1", "v1"):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported reading sync version: {version}",
+            )
+        inner = raw
+        if isinstance(raw.get("reading"), (dict, list)):
+            inner = raw["reading"]
+        if isinstance(inner, list):
+            return [item for item in inner if isinstance(item, dict)]
+        if isinstance(inner, dict):
+            entries = None
+            for key in ("cursors", "entries", "items", "events", "records"):
+                if isinstance(inner.get(key), (list, dict)):
+                    entries = inner[key]
+                    break
+            if entries is None:
+                # Map shaped as {event_id: cursor_dict, ...}
+                if all(isinstance(v, dict) for v in inner.values()) and inner:
+                    return [
+                        {"event_id": k, **v} for k, v in inner.items()
+                        if isinstance(v, dict)
+                    ]
+                return []
+            if isinstance(entries, list):
+                return [item for item in entries if isinstance(item, dict)]
+            if isinstance(entries, dict):
+                out = []
+                for k, v in entries.items():
+                    if isinstance(v, dict):
+                        out.append({"event_id": v.get("event_id") or k, **v})
+                return out
+    return []
+
+
+def create_app(
+    *,
+    corpus: AuraTracerCorpus | None = None,
+    memory: CompanionMemory | None = None,
+    model: Any | None = None,
+    llm_config: LLMConfig | None = None,
+    usage_ledger_path: str | Path | None = None,
+    memory_db_path: str | Path | None = None,
+    thresholds: DiffThresholds | None = None,
+) -> FastAPI:
+    app = FastAPI(
+        title="AuraTracer Companion",
+        version="0.1.0",
+        description="智迹闻「伴读」— openJiuwen 个人已读版本差分核读智能体",
+    )
+    corpus = corpus or AuraTracerCorpus()
+    memory = memory or CompanionMemory(memory_db_path)
+    system = CompanionAgentSystem(
+        corpus,
+        memory,
+        model=model,
+        llm_config=llm_config,
+        usage_ledger_path=str(usage_ledger_path) if usage_ledger_path else None,
+        thresholds=thresholds,
+    )
+    app.state.corpus = corpus
+    app.state.memory = memory
+    app.state.system = system
+    app.state.thresholds = thresholds or DiffThresholds()
+
+    # ------------------------------------------------------------------ #
+    # Health
+    # ------------------------------------------------------------------ #
+    @app.get("/health")
+    async def health() -> dict[str, Any]:
+        try:
+            mem_status = await memory.memory_status()
+        except Exception as exc:  # noqa: BLE001
+            mem_status = {"backend": memory.backend_name, "error": str(exc)}
+        return sanitize_public_payload({
+            "ok": True,
+            "status": "ok",
+            "openjiuwen_version": getattr(openjiuwen, "__version__", "unknown"),
+            "seed_build_id": corpus.build_id,
+            "data_as_of": corpus.data_as_of,
+            "event_count": corpus.event_count(),
+            "source_bodies_included": False,
+            "memory_backend": memory.backend_name,
+            "memory_db_path": str(memory.db_path),
+            "memory": mem_status,
+            "llm_configured": system.llm_configured,
+            "llm_execution_mode": system.execution_mode or "unconfigured",
+            "llm": system.llm_config.public_dict(),
+        })
+
+    # ------------------------------------------------------------------ #
+    # Events
+    # ------------------------------------------------------------------ #
+    @app.get("/api/companion/events")
+    async def list_events(
+        limit: int = 100,
+        category: str | None = None,
+        q: str | None = None,
+        days: float | None = None,
+    ) -> dict[str, Any]:
+        lim = max(1, min(200, int(limit)))
+        if q:
+            events = corpus.search_events(query=q, limit=lim)
+        else:
+            events = corpus.list_events(limit=lim, category=category, days=days)
+        return sanitize_public_payload({
+            "build_id": corpus.build_id,
+            "data_as_of": corpus.data_as_of,
+            "event_count": corpus.event_count(),
+            "returned": len(events),
+            "events": [
+                {
+                    "id": ev.id,
+                    "title": ev.title,
+                    "summary": ev.summary,
+                    "category": ev.category,
+                    "category_id": ev.category_id,
+                    "news_time": ev.news_time,
+                    "first_report_at": ev.first_report_at,
+                    "latest_report_at": ev.latest_report_at,
+                    "content_revision": ev.content_revision,
+                    "report_count": len(ev.reports),
+                    "publisher_count": ev.publisher_count,
+                    "entities": ev.entities,
+                    "source_role_counts": _role_counts(ev),
+                }
+                for ev in events
+            ],
+        })
+
+    @app.get("/api/companion/events/{event_id}")
+    async def get_event(event_id: str) -> dict[str, Any]:
+        ev = corpus.get_event(event_id)
+        if ev is None:
+            raise HTTPException(status_code=404, detail=f"EVENT_NOT_FOUND:{event_id}")
+        payload = corpus.public_event_dict(ev, include_versions=True)
+        payload["event_versions"] = corpus.event_versions(event_id)
+        payload["primary_sources"] = corpus.primary_sources_for_event(event_id)
+        payload["claims"] = [
+            c.model_dump(mode="json") for c in extract_claims(ev, thresholds=app.state.thresholds)
+        ]
+        return sanitize_public_payload(payload)
+
+    # ------------------------------------------------------------------ #
+    # Read cursor + consent-based sync
+    # ------------------------------------------------------------------ #
+    @app.post("/api/companion/read")
+    async def record_read(request: Request, body: ReadRequest) -> dict[str, Any]:
+        user_id = _resolve_user(request)
+        ev = corpus.get_event(body.event_id)
+        if ev is None:
+            raise HTTPException(status_code=404, detail=f"EVENT_NOT_FOUND:{body.event_id}")
+        memory_trace: list[dict[str, Any]] = []
+        snapshot = None
+        if body.up_to_report_id or body.up_to_source_name:
+            snapshot = corpus.resolve_version(
+                ev.id,
+                up_to_report_id=body.up_to_report_id,
+                up_to_source_name=body.up_to_source_name,
+            )
+            if snapshot is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Unable to resolve requested up_to_report_id/up_to_source_name version snapshot",
+                )
+
+        current_ids = [r.id for r in ev.reports]
+        seen_report_ids = list(body.seen_report_ids or [])
+        seen_revision = body.seen_revision or ""
+        up_to_report_id = body.up_to_report_id
+        source_name = body.source_name or ""
+        if snapshot is not None:
+            seen_report_ids = seen_report_ids or list(snapshot.get("report_ids") or [])
+            seen_revision = seen_revision or str(snapshot.get("revision_id") or snapshot.get("version_id") or "")
+            up_to_report_id = str(snapshot.get("up_to_report_id") or up_to_report_id or "")
+            source_name = source_name or str(snapshot.get("up_to_source_name") or "")
+        elif not seen_revision:
+            seen_revision = ev.content_revision
+            if not seen_report_ids:
+                seen_report_ids = current_ids
+                if not up_to_report_id and ev.reports:
+                    up_to_report_id = ev.reports[-1].id
+                if not source_name and ev.reports:
+                    source_name = ev.reports[-1].source_name
+        elif not seen_report_ids:
+            resolved = corpus.resolve_version(ev.id, revision=seen_revision)
+            if resolved is not None:
+                seen_report_ids = list(resolved.get("report_ids") or [])
+                up_to_report_id = up_to_report_id or str(resolved.get("up_to_report_id") or "")
+                source_name = source_name or str(resolved.get("up_to_source_name") or "")
+            elif seen_revision == ev.content_revision:
+                seen_report_ids = current_ids
+                if not up_to_report_id and ev.reports:
+                    up_to_report_id = ev.reports[-1].id
+                if not source_name and ev.reports:
+                    source_name = ev.reports[-1].source_name
+
+        seen_set = set(seen_report_ids)
+        seen_facts = list(body.seen_facts or [])
+        if not seen_facts and seen_report_ids:
+            claims = extract_claims(ev, thresholds=app.state.thresholds)
+            seen_facts = [c.text for c in claims if c.evidence_id in seen_set][:120]
+        cursor = ReadCursor(
+            user_id=user_id,
+            event_id=ev.id,
+            seen_revision=seen_revision,
+            seen_report_ids=seen_report_ids,
+            seen_facts=seen_facts,
+            read_at=body.read_at or _now_iso(),
+            source_item_id=body.source_item_id or "",
+            source_name=source_name,
+            up_to_report_id=up_to_report_id,
+        )
+        await memory.save_read_cursor(cursor, trace=memory_trace)
+        diff = compute_version_diff(ev, cursor, thresholds=app.state.thresholds)
+        return sanitize_public_payload({
+            "cursor": cursor.model_dump(mode="json"),
+            "diff": diff.model_dump(mode="json"),
+            "diff_status": diff.status,
+            "memory_trace": memory_trace,
+        })
+
+    @app.post("/api/companion/read/sync")
+    async def sync_read(request: Request, body: SyncRequest) -> dict[str, Any]:
+        user_id = _resolve_user(request)
+        if not body.consent:
+            raise HTTPException(
+                status_code=400,
+                detail="Explicit consent=true is required to import auratracer-reading-v1 localStorage data",
+            )
+        raw_payload = body.payload if body.payload is not None else body.source_data
+        entries = _parse_sync_payload(raw_payload)
+        memory_trace: list[dict[str, Any]] = []
+        imported: list[dict[str, Any]] = []
+        skipped: list[dict[str, Any]] = []
+        now = _now_iso()
+        for entry in entries:
+            event_id = str(
+                entry.get("event_id") or entry.get("eventId") or entry.get("id") or ""
+            )
+            if not event_id:
+                skipped.append({"reason": "missing_event_id"})
+                continue
+            ev = corpus.get_event(event_id)
+            if ev is None:
+                skipped.append({"event_id": event_id, "reason": "unknown_event"})
+                continue
+            snapshot = None
+            if entry.get("up_to_report_id") or entry.get("up_to_source_name"):
+                snapshot = corpus.resolve_version(
+                    ev.id,
+                    up_to_report_id=entry.get("up_to_report_id"),
+                    up_to_source_name=entry.get("up_to_source_name"),
+                )
+            seen_revision = str(
+                (snapshot or {}).get("revision_id")
+                or entry.get("seen_revision")
+                or entry.get("content_revision")
+                or entry.get("revision")
+                or ""
+            )
+            seen_report_ids_raw = entry.get("seen_report_ids") or entry.get("report_ids") or entry.get("read_report_ids")
+            seen_report_ids = (
+                [str(x) for x in seen_report_ids_raw]
+                if isinstance(seen_report_ids_raw, list) else []
+            )
+            if snapshot is not None:
+                seen_report_ids = seen_report_ids or list(snapshot.get("report_ids") or [])
+                seen_revision = seen_revision or str(snapshot.get("revision_id") or "")
+            if not seen_revision:
+                seen_revision = ev.content_revision
+            if not seen_report_ids:
+                resolved = corpus.resolve_version(ev.id, revision=seen_revision)
+                if resolved is not None:
+                    seen_report_ids = list(resolved.get("report_ids") or [])
+                elif seen_revision == ev.content_revision:
+                    seen_report_ids = [r.id for r in ev.reports]
+            seen_facts_raw = entry.get("seen_facts")
+            if isinstance(seen_facts_raw, list) and seen_facts_raw:
+                seen_facts = [str(x) for x in seen_facts_raw][:120]
+            else:
+                claims = extract_claims(ev, thresholds=app.state.thresholds)
+                seen_set = set(seen_report_ids)
+                seen_facts = [c.text for c in claims if c.evidence_id in seen_set][:120]
+            source_name = str(
+                (snapshot or {}).get("up_to_source_name")
+                or entry.get("source_name") or ""
+            )
+            cursor = ReadCursor(
+                user_id=user_id,
+                event_id=ev.id,
+                seen_revision=seen_revision,
+                seen_report_ids=seen_report_ids,
+                seen_facts=seen_facts,
+                read_at=str(entry.get("read_at") or now),
+                source_item_id=str(entry.get("source_item_id") or ""),
+                source_name=source_name,
+                up_to_report_id=(
+                    str((snapshot or {}).get("up_to_report_id") or entry.get("up_to_report_id") or "")
+                    or None
+                ),
+            )
+            await memory.save_read_cursor(cursor, trace=memory_trace)
+            imported.append(cursor.model_dump(mode="json"))
+        return sanitize_public_payload({
+            "consent": True,
+            "imported_count": len(imported),
+            "skipped": skipped,
+            "cursors": imported,
+            "memory_trace": memory_trace,
+        })
+
+    # ------------------------------------------------------------------ #
+    # Briefing
+    # ------------------------------------------------------------------ #
+    @app.get("/api/companion/briefing")
+    async def briefing(request: Request, limit: int = 100) -> dict[str, Any]:
+        user_id = _resolve_user(request)
+        memory_trace: list[dict[str, Any]] = []
+        response = await build_briefing(
+            corpus,
+            memory,
+            user_id,
+            thresholds=app.state.thresholds,
+            limit=max(1, min(300, int(limit))),
+            trace=memory_trace,
+        )
+        return sanitize_public_payload(response.model_dump(mode="json"))
+
+    # ------------------------------------------------------------------ #
+    # Inline annotations
+    # ------------------------------------------------------------------ #
+    @app.get("/api/companion/annotate/{event_id}")
+    async def annotate(
+        event_id: str,
+        request: Request,
+        max_annotations: int = 3,
+        user_id: str | None = None,
+    ) -> dict[str, Any]:
+        user = _resolve_user(request, user_id)
+        ev = corpus.get_event(event_id)
+        if ev is None:
+            raise HTTPException(status_code=404, detail=f"EVENT_NOT_FOUND:{event_id}")
+        memory_trace: list[dict[str, Any]] = []
+        cursor = await memory.get_read_cursor(user, event_id, trace=memory_trace)
+        cap = max(1, min(3, int(max_annotations)))
+        rail = CompanionHarnessRail(role="annotator", max_annotations=cap)
+        result = annotate_event(
+            ev,
+            cursor,
+            thresholds=app.state.thresholds,
+            max_annotations=cap,
+            rail=rail,
+        )
+        diff = result["diff"]
+        rail.validate_report_preservation(
+            [r.id for r in ev.reports], result["report_ids_preserved"]
+        )
+        result["diff"] = diff.model_dump(mode="json") if hasattr(diff, "model_dump") else diff
+        result["rail_trace"] = rail.snapshot_trace()
+        result["memory_trace"] = memory_trace
+        return sanitize_public_payload(result)
+
+    # ------------------------------------------------------------------ #
+    # Q&A
+    # ------------------------------------------------------------------ #
+    @app.post("/api/companion/qa")
+    async def qa(request: Request, body: QARequest) -> dict[str, Any]:
+        user_id = _resolve_user(request)
+        if not system.llm_configured:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "LLM_NOT_CONFIGURED: SUBQ_API_KEY is not set and no explicit test model "
+                    "was injected. Refusing to fabricate LLM output."
+                ),
+            )
+        response = await system.qa(
+            user_id=user_id,
+            question=body.question,
+            event_id=body.event_id,
+            conversation_id=body.conversation_id,
+            session_id=body.session_id,
+        )
+        return sanitize_public_payload(response.model_dump(mode="json"))
+
+    # ------------------------------------------------------------------ #
+    # OPML audit
+    # ------------------------------------------------------------------ #
+    @app.post("/api/companion/opml-audit")
+    async def opml_audit_endpoint(request: Request) -> dict[str, Any]:
+        content_type = (request.headers.get("content-type") or "").lower()
+        opml_xml: str | bytes | None = None
+        window_days = 30
+        min_sample = 3
+        if "multipart/form-data" in content_type:
+            try:
+                form = await request.form()
+            except Exception as exc:  # noqa: BLE001
+                raise HTTPException(status_code=400, detail=f"Invalid multipart form: {exc}") from exc
+            upload = form.get("file") or form.get("opml") or form.get("opml_file")
+            if upload is not None and hasattr(upload, "read"):
+                opml_xml = await upload.read()
+            elif isinstance(upload, str):
+                opml_xml = upload
+            if form.get("window_days"):
+                try:
+                    window_days = int(str(form.get("window_days")))
+                except ValueError:
+                    raise HTTPException(status_code=400, detail="window_days must be integer")
+            if form.get("min_sample"):
+                try:
+                    min_sample = int(str(form.get("min_sample")))
+                except ValueError:
+                    raise HTTPException(status_code=400, detail="min_sample must be integer")
+        elif "application/json" in content_type:
+            try:
+                body = await request.json()
+            except Exception as exc:  # noqa: BLE001
+                raise HTTPException(status_code=400, detail=f"Invalid JSON body: {exc}") from exc
+            if not isinstance(body, dict):
+                raise HTTPException(status_code=400, detail="JSON body must be an object")
+            opml_xml = body.get("opml_xml") or body.get("opml")
+            if opml_xml is None and isinstance(body.get("xml"), str):
+                opml_xml = body["xml"]
+            try:
+                window_days = int(body.get("window_days", 30))
+                min_sample = int(body.get("min_sample", 3))
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=400, detail="window_days/min_sample must be integers")
+        else:
+            raw = await request.body()
+            opml_xml = raw
+        if opml_xml is None or (isinstance(opml_xml, str) and not opml_xml.strip()) or (
+            isinstance(opml_xml, (bytes, bytearray)) and not bytes(opml_xml).strip()
+        ):
+            raise HTTPException(status_code=400, detail="Missing opml_xml / file upload")
+        try:
+            result = audit_opml(
+                opml_xml,
+                corpus,
+                window_days=window_days,
+                min_sample=min_sample,
+            )
+        except OpmlParseError as exc:
+            status = 413 if exc.code == "OPML_TOO_LARGE" else 400
+            raise HTTPException(status_code=status, detail=f"{exc.code}: {exc.message}") from exc
+        return sanitize_public_payload(result.model_dump(mode="json"))
+
+    # ------------------------------------------------------------------ #
+    # Privacy export / delete
+    # ------------------------------------------------------------------ #
+    @app.get("/api/companion/memory/export")
+    async def export_memory(request: Request) -> dict[str, Any]:
+        user_id = _resolve_user(request)
+        data = await memory.export_user_data(user_id)
+        return sanitize_public_payload(data)
+
+    @app.delete("/api/companion/memory")
+    async def delete_memory(request: Request) -> dict[str, Any]:
+        user_id = _resolve_user(request)
+        data = await memory.delete_user_data(user_id)
+        return sanitize_public_payload(data)
+
+    return app
+
+
+def _role_counts(ev: Any) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for rep in ev.reports:
+        role = rep.source_role.value
+        counts[role] = counts.get(role, 0) + 1
+    return counts
+
+
+# Default module-level app for `uvicorn auratracer_companion.server:app`.
+app = create_app()

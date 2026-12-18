@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head>
+    <title>AuraTracer 伴读 · 示例订阅源</title>
+    <dateCreated>Thu, 18 Dec 2026 13:00:00 GMT</dateCreated>
+  </head>
+  <body>
+    <outline text="科技与 AI 媒体" title="科技与 AI 媒体">
+      <outline type="rss" text="IT之家" title="IT之家" xmlUrl="https://www.ithome.com/rss/" htmlUrl="https://www.ithome.com/"/>
+      <outline type="rss" text="IT之家（重复链接示例）" title="IT之家（重复链接示例）" xmlUrl="https://www.ithome.com/rss/?utm_source=opml-demo&amp;spm=2026" htmlUrl="https://www.ithome.com/"/>
+      <outline type="rss" text="新浪财经科技" title="新浪财经科技" xmlUrl="https://finance.sina.com.cn/roll/feed.xml" htmlUrl="https://finance.sina.com.cn/tech/"/>
+      <outline type="rss" text="DoNews" title="DoNews" xmlUrl="https://www.donews.com/rss" htmlUrl="https://www.donews.com/"/>
+      <outline type="rss" text="凤凰科技" title="凤凰科技" xmlUrl="https://tech.ifeng.com/rss/index.xml" htmlUrl="https://tech.ifeng.com/"/>
+      <outline type="rss" text="The Verge" title="The Verge" xmlUrl="https://www.theverge.com/rss/index.xml" htmlUrl="https://www.theverge.com/"/>
+      <outline type="rss" text="界面新闻" title="界面新闻" xmlUrl="https://www.jiemian.com/rss" htmlUrl="https://www.jiemian.com/"/>
+      <outline type="rss" text="The Decoder" title="The Decoder" xmlUrl="https://the-decoder.com/feed/" htmlUrl="https://the-decoder.com/"/>
+    </outline>
+    <outline text="长尾与低样本源（只列出、不评价）" title="长尾与低样本源（只列出、不评价）">
+      <outline type="rss" text="BleepingComputer" title="BleepingComputer" xmlUrl="https://www.bleepingcomputer.com/feed/" htmlUrl="https://www.bleepingcomputer.com/"/>
+      <outline type="rss" text="CyberScoop" title="CyberScoop" xmlUrl="https://cyberscoop.com/feed/" htmlUrl="https://cyberscoop.com/"/>
+      <outline type="rss" text="示例未知博客" title="示例未知博客" xmlUrl="https://example-unknown-blog.example/rss" htmlUrl="https://example-unknown-blog.example/"/>
+    </outline>
+  </body>
+</opml>
