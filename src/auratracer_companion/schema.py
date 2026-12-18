@@ -246,6 +246,9 @@ class BriefingEntry(BaseModel):
     cursor_invalidated: bool = False
     summary: str = ""
     top_new_facts: list[DiffFact] = Field(default_factory=list)
+    top_corrections: list[DiffFact] = Field(default_factory=list)
+    top_caveats: list[DiffFact] = Field(default_factory=list)
+    primary_sources: list[dict[str, Any]] = Field(default_factory=list)
     top_excluded_already_read: list[DiffFact] = Field(default_factory=list)
 
 

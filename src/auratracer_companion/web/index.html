@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#b23a2b">
+  <meta name="description" content="智迹闻·伴读（AuraTracer Companion）— 基于 openJiuwen 的个人已读版本差分核读 AI 新闻智能体。支持已读游标、增量简报、原文语义标注、事件追问与信源体检。">
+  <title>智迹闻·伴读 — AuraTracer Companion</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/static/app.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand">
+        <span class="brand-seal" aria-hidden="true">伴</span>
+        <div class="brand-text">
+          <h1>智迹闻·伴读</h1>
+          <p class="brand-sub">AuraTracer Companion · openJiuwen 个人已读版本差分核读</p>
+        </div>
+      </div>
+      <div class="health-chips" id="health-chips" aria-live="polite">
+        <span class="chip chip-muted">正在检查服务状态…</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="tour-bar" aria-label="评委快速体验">
+    <div class="tour-inner">
+      <div class="tour-head">
+        <span class="eyebrow">Judge Quick-Tour · 评委快速体验</span>
+        <span class="tour-hint">桌面/手机均可，3 分钟内走完 4 个核心闭环</span>
+      </div>
+      <div class="tour-controls">
+        <label class="user-switch">
+          <span>体验用户</span>
+          <input id="user-input" type="text" value="demo-xiaolin" maxlength="64"
+                 pattern="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}" autocomplete="off" spellcheck="false">
+          <button id="apply-user" class="btn btn-ghost btn-sm" type="button">切换</button>
+        </label>
+        <div class="tour-buttons">
+          <button id="tour-full" class="btn btn-primary" type="button">① 体验完整闭环：GPT-6 Cyber</button>
+          <button id="tour-read" class="btn btn-secondary btn-sm" type="button">② 模拟小林 11-06 读完 IT之家</button>
+          <button id="tour-reset" class="btn btn-ghost btn-sm" type="button">③ 重置已读记忆</button>
+          <button id="tour-ask" class="btn btn-secondary btn-sm" type="button">④ 追问出处</button>
+          <button id="tour-opml" class="btn btn-secondary btn-sm" type="button">⑤ 示例 OPML 体检</button>
+        </div>
+      </div>
+      <p class="tour-status" id="tour-status" role="status" aria-live="polite">点击「体验完整闭环」即可自动完成：未读 → 标已读 IT之家 11-06 → 查看增量简报与 &lt;small&gt;/&lt;ins&gt;/&lt;sup&gt; 标注 → 追问出处 → 上传示例 OPML 体检。</p>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="主要视图">
+    <button class="tab-btn" role="tab" id="tab-briefing" aria-controls="view-briefing" aria-selected="true" data-view="briefing">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v2H4zm0 4h10v2H4zm0 4h16v2H4zm0 4h10v2H4z"/></svg>
+      <span>今日简报</span>
+    </button>
+    <button class="tab-btn" role="tab" id="tab-reader" aria-controls="view-reader" aria-selected="false" tabindex="-1" data-view="reader">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2zm2 2v10a1 1 0 0 0 1 1h9V6zm3 2h5v1.5h-5zm0 3h5v1.5h-5z"/></svg>
+      <span>阅读与标注</span>
+    </button>
+    <button class="tab-btn" role="tab" id="tab-qa" aria-controls="view-qa" aria-selected="false" tabindex="-1" data-view="qa">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H9l-4 4v-4H4zm2 2v6h12V7zm2 2h8v1.5H8zm0 3h5V13.5H8z"/></svg>
+      <span>事件追问</span>
+    </button>
+    <button class="tab-btn" role="tab" id="tab-audit" aria-controls="view-audit" aria-selected="false" tabindex="-1" data-view="audit">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16v2H4zM6 17V9h2v8zm4 0V5h2v12zm4 0v-5h2v5zm4 0V8h2v9z"/></svg>
+      <span>信源体检与记忆</span>
+    </button>
+  </nav>
+
+  <main id="main">
+    <!-- ============================== BRIEFING ============================== -->
+    <section id="view-briefing" class="view" role="tabpanel" aria-labelledby="tab-briefing">
+      <div class="view-head">
+        <div>
+          <h2>今日简报 <span class="ticker">个人已读版本差分</span></h2>
+          <p class="view-desc">只展示<strong>已读之后新增的实质事实</strong>、更正与口径提示；旧事实明确折叠为「未计入：你已读过的旧事实」。按 R1 规则，任何报道都不会被隐藏或删除。</p>
+        </div>
+        <div class="view-actions">
+          <span class="user-badge" id="briefing-user-label">用户：demo-xiaolin</span>
+          <button id="btn-refresh-briefing" class="btn btn-ghost btn-sm" type="button">刷新简报</button>
+        </div>
+      </div>
+
+      <div id="briefing-stats" class="stat-row" aria-live="polite"></div>
+      <div id="briefing-alert" class="callout callout-muted" hidden></div>
+      <div id="briefing-body" class="briefing-grid">
+        <div class="briefing-col">
+          <h3 class="section-title">已读后有新进展 <span class="count-pill" id="count-updated">0</span></h3>
+          <div id="briefing-updated" class="card-stack"></div>
+          <h3 class="section-title">未读新事件 <span class="count-pill" id="count-new">0</span></h3>
+          <div id="briefing-new" class="card-stack"></div>
+        </div>
+        <aside class="briefing-col briefing-side">
+          <h3 class="section-title">无新进展 · 照常保留 <span class="count-pill" id="count-unchanged">0</span></h3>
+          <p class="side-note" id="unchanged-note">其余事件没有新进展，信息流里照常可看（R1：不隐藏、不删除任何报道）。</p>
+          <div id="briefing-unchanged" class="card-stack compact"></div>
+          <details class="fold" id="briefing-memory-fold">
+            <summary>openJiuwen LongTermMemory 游标读取实证</summary>
+            <div id="briefing-memory-trace" class="trace-box"></div>
+          </details>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================== READER ============================== -->
+    <section id="view-reader" class="view" role="tabpanel" aria-labelledby="tab-reader" hidden>
+      <div class="view-head">
+        <div>
+          <h2>阅读与原文标注 <span class="ticker">语义差分 · 最多 3 处</span></h2>
+          <p class="view-desc">用真实 openJiuwen <code>CompanionHarnessRail</code> 约束标注：<code>&lt;small&gt;</code> 已读旧事实淡化、<code>&lt;ins&gt;</code> 已读后新增事实高亮、<code>&lt;sup&gt;</code> 自报/范围口径提示；每处均带可点击来源证据，全部报道按时间顺序完整保留。</p>
+        </div>
+        <div class="view-actions">
+          <button id="btn-refresh-annotate" class="btn btn-ghost btn-sm" type="button">刷新标注</button>
+        </div>
+      </div>
+
+      <div class="control-strip card">
+        <label class="field field-grow">
+          <span>选择事件（21 个真实多源事件）</span>
+          <select id="event-select"></select>
+        </label>
+        <label class="field field-grow">
+          <span>已读进度 / 版本游标（“标记读到第 N 篇报道”）</span>
+          <select id="version-select"></select>
+        </label>
+        <button id="btn-mark-read" class="btn btn-primary" type="button">标记读到此处</button>
+      </div>
+      <div id="reader-status" class="status-line" role="status" aria-live="polite"></div>
+
+      <div class="reader-grid">
+        <div class="reader-main">
+          <div id="reader-article" class="article-shell card">
+            <p class="loading">正在加载事件投影…</p>
+          </div>
+          <details class="fold" id="reader-raw-fold">
+            <summary>原始 annotate 响应（不伪造，供核验）</summary>
+            <pre id="reader-raw" class="code-box"></pre>
+          </details>
+        </div>
+        <aside class="reader-side">
+          <div class="card" id="reader-diff-card">
+            <h3 class="card-title">版本差分状态</h3>
+            <div id="reader-diff-summary" class="kv-list"></div>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title">语义标注清单（&lt;small&gt; / &lt;ins&gt; / &lt;sup&gt;）</h3>
+            <div id="reader-annotations-cards" class="ann-cards"></div>
+          </div>
+
+          <div class="card" id="reader-rail-card">
+            <h3 class="card-title">CompanionHarnessRail R1–R4 核验</h3>
+            <div id="reader-rail-badge" class="rail-badge"></div>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title">全部报道（按时间顺序 · R1 全部保留）</h3>
+            <div id="reader-reports" class="report-list"></div>
+          </div>
+
+          <details class="fold">
+            <summary>记忆游标写入 / 读取实证</summary>
+            <div id="reader-memory-trace" class="trace-box"></div>
+          </details>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================== QA ============================== -->
+    <section id="view-qa" class="view" role="tabpanel" aria-labelledby="tab-qa" hidden>
+      <div class="view-head">
+        <div>
+          <h2>事件追问 <span class="ticker">openJiuwen 多智能体 · 逐句引证</span></h2>
+          <p class="view-desc">Reader 调工具检索 → Verifier 核对逐句证据 → Critic 排查「旧事实包装成新进展 / 转载冒充一手」→ 严格二元共识门保留或弃答；全程触发真实 <code>ReActAgent</code> + <code>CompanionHarnessRail</code> + <code>Workflow</code>。</p>
+        </div>
+        <div class="view-actions">
+          <span class="user-badge" id="qa-event-label">当前事件：—</span>
+        </div>
+      </div>
+
+      <div id="qa-llm-banner" class="callout" hidden></div>
+
+      <div class="qa-grid">
+        <div class="qa-main">
+          <div class="preset-row" aria-label="预设追问">
+            <button class="chip-btn qa-preset" type="button" data-q="我上次读到哪了？">我上次读到哪了？</button>
+            <button class="chip-btn qa-preset" type="button" data-q="51% 的提升靠谱吗？">51% 的提升靠谱吗？</button>
+            <button class="chip-btn qa-preset" type="button" data-q="后来有更正或开放范围限制吗？">后来有更正或开放范围限制吗？</button>
+          </div>
+          <form id="qa-form" class="qa-form">
+            <label class="sr-only" for="qa-input">输入你的问题</label>
+            <textarea id="qa-input" rows="2" maxlength="4000" placeholder="例如：GPT-6 Cyber 有哪些新增事实？51% 是自报口径吗？"></textarea>
+            <button id="qa-send" class="btn btn-primary" type="submit">提问</button>
+          </form>
+          <div id="qa-thread" class="qa-thread" aria-live="polite"></div>
+        </div>
+        <aside class="qa-side">
+          <div class="card" id="qa-audit-card">
+            <h3 class="card-title">openJiuwen 运行实证面板</h3>
+            <div id="qa-audit-panel" class="audit-panel">
+              <p class="muted">提问后在此展示真实返回的 execution_mode、工具调用、Verifier/Critic 逐句裁决与 Rail 生命周期钩子计数。</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================== AUDIT + MEMORY + EVAL ============================== -->
+    <section id="view-audit" class="view" role="tabpanel" aria-labelledby="tab-audit" hidden>
+      <div class="view-head">
+        <div>
+          <h2>信源体检 · 记忆隐私 · 评测</h2>
+          <p class="view-desc">OPML 体检严格区分「近 30 天匹配数」与「样本量」——低样本只列出、不评价。记忆面板可一键导出 / 清除 openJiuwen <code>LongTermMemory</code> 数据，并经显式同意同步主站已读。</p>
+        </div>
+      </div>
+
+      <div class="audit-grid">
+        <!-- OPML -->
+        <section class="card audit-card" aria-labelledby="opml-title">
+          <h3 class="card-title" id="opml-title">① 信源体检（OPML Audit）</h3>
+          <div class="opml-inputs">
+            <label class="field">
+              <span>上传 OPML 文件（.opml / .xml）</span>
+              <input id="opml-file" type="file" accept=".opml,.xml,text/xml,application/xml">
+            </label>
+            <div class="inline-fields">
+              <label class="field">
+                <span>窗口天数</span>
+                <input id="opml-window" type="number" min="1" max="365" value="30">
+              </label>
+              <label class="field">
+                <span>最小样本量 min_sample</span>
+                <input id="opml-minsample" type="number" min="1" max="1000" value="3">
+              </label>
+            </div>
+            <label class="field">
+              <span>或直接粘贴 OPML XML</span>
+              <textarea id="opml-text" rows="5" placeholder="<?xml version=&quot;1.0&quot;?><opml version=&quot;2.0&quot;>…"></textarea>
+            </label>
+            <div class="button-row">
+              <button id="btn-load-sample-opml" class="btn btn-secondary btn-sm" type="button">加载内置示例 OPML（data/sample_feeds.opml）</button>
+              <button id="btn-run-opml" class="btn btn-primary btn-sm" type="button">开始体检</button>
+            </div>
+          </div>
+          <div id="opml-status" class="status-line" role="status" aria-live="polite"></div>
+          <div id="opml-summary" class="stat-row"></div>
+          <div id="opml-results" class="table-wrap"></div>
+          <details class="fold" id="opml-warnings-fold" hidden>
+            <summary>解析警告与重复项</summary>
+            <div id="opml-warnings" class="trace-box"></div>
+          </details>
+        </section>
+
+        <!-- Memory privacy -->
+        <section class="card audit-card" aria-labelledby="memory-title">
+          <h3 class="card-title" id="memory-title">② 记忆隐私面板（openJiuwen LongTermMemory）</h3>
+          <p class="card-desc">所有游标、问答摘要与 episodic notes 仅存于本地 SQLite + openJiuwen 记忆引擎；支持随时导出或彻底清除。</p>
+          <div class="button-row">
+            <button id="btn-memory-refresh" class="btn btn-secondary btn-sm" type="button">读取当前记忆</button>
+            <button id="btn-memory-export" class="btn btn-ghost btn-sm" type="button">导出 JSON</button>
+            <button id="btn-memory-clear" class="btn btn-danger btn-sm" type="button">清除全部记忆</button>
+          </div>
+          <div id="memory-status" class="status-line" role="status" aria-live="polite"></div>
+          <div id="memory-overview" class="kv-list"></div>
+          <h4 class="sub-title">已读游标（Read Cursors）</h4>
+          <div id="memory-cursors" class="table-wrap"></div>
+          <h4 class="sub-title">Episodic 问答笔记</h4>
+          <div id="memory-notes" class="note-list"></div>
+          <h4 class="sub-title">问答历史消息</h4>
+          <div id="memory-messages" class="note-list"></div>
+
+          <div class="sync-box">
+            <h4 class="sub-title">同意并同步主站已读（POST /api/companion/read/sync）</h4>
+            <label class="checkbox-row">
+              <input id="sync-consent" type="checkbox">
+              <span>我明确同意将主站 <code>auratracer-reading-v1</code> 本地已读记录导入伴读记忆（未勾选将被服务器拒绝）。</span>
+            </label>
+            <label class="field">
+              <span>同步载荷 JSON（可编辑）</span>
+              <textarea id="sync-payload" rows="5" spellcheck="false" placeholder='{"version":"auratracer-reading-v1","cursors":[…]}'></textarea>
+            </label>
+            <div class="button-row">
+              <button id="btn-sync-prepare" class="btn btn-ghost btn-sm" type="button">生成示例同步载荷</button>
+              <button id="btn-sync-run" class="btn btn-primary btn-sm" type="button">同意并同步主站已读</button>
+            </div>
+            <div id="sync-status" class="status-line" role="status" aria-live="polite"></div>
+          </div>
+          <details class="fold">
+            <summary>最近一次记忆操作 trace</summary>
+            <div id="memory-trace" class="trace-box"></div>
+          </details>
+        </section>
+
+        <!-- Evaluation -->
+        <section class="card audit-card audit-wide" aria-labelledby="eval-title">
+          <h3 class="card-title" id="eval-title">③ 评测与 RSI 调优结果（D6 · 真实 openJiuwen MetricEvaluator）</h3>
+          <div id="eval-summary-card" class="eval-card">
+            <p class="loading">正在加载评测摘要…</p>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>合规边界：不读取、不缓存、不展示私有 <code>content_text</code>；不硬编码密钥；不伪造 openJiuwen 执行轨迹；Q&amp;A 未配置 <code>SUBQ_API_KEY</code> 时保持 fail-closed 503，其余确定性能力（简报 / 标注 / OPML 体检 / 记忆导出）无需任何模型密钥即可运行。</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

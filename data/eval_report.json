@@ -1,0 +1,761 @@
+{
+  "schema": "auratracer-companion-eval-report-v1",
+  "generated_at": "2026-12-18T14:56:52.116163+00:00",
+  "openjiuwen_version": "0.1.20.post1",
+  "evaluator": {
+    "class": "openjiuwen.agent_evolving.evaluator.evaluator.MetricEvaluator",
+    "metric_classes": [
+      "auratracer_companion.evolving.MatchAccuracyMetric",
+      "auratracer_companion.evolving.SubstantiveFalseDupRateMetric",
+      "auratracer_companion.evolving.CorrectionMissRateMetric",
+      "auratracer_companion.evolving.RepeatOpenReductionMetric"
+    ],
+    "batch_evaluate_called": true
+  },
+  "upstream_notes": [
+    "openjiuwen.rsi is present in openjiuwen==0.1.20.post1 but cannot be imported because an optional dependency (opentelemetry.exporter) is not declared in the wheel metadata (upstream issue #1). This run uses openjiuwen.agent_evolving.evaluator.evaluator.MetricEvaluator, Case and Metric directly.",
+    "RSI threshold selection runs on the train split only; the held-out test split is evaluated after selection and never inspected during tuning."
+  ],
+  "dataset": {
+    "path": "data/eval_dataset.json",
+    "case_count": 64,
+    "train_cases": 40,
+    "test_cases": 24,
+    "train_event_count": 13,
+    "test_event_count": 8,
+    "train_event_ids": [
+      "ce-148bcaa6503c",
+      "ce-2fd7c44a922f",
+      "ce-42823a19708e",
+      "ce-4a053072a645",
+      "ce-4d83f7f59311",
+      "ce-6bef6edcaaa1",
+      "ce-75ff0d3aeeb2",
+      "ce-78e822b168b7",
+      "ce-7fad16725bff",
+      "ce-83f837be44d1",
+      "ce-a846c3379917",
+      "ce-b529285c262b",
+      "ce-f73a048e62ab"
+    ],
+    "test_event_ids": [
+      "76228821e504",
+      "ce-054138ba7448",
+      "ce-3e5f5304b3c4",
+      "ce-6250e6efb299",
+      "ce-7e989bd7e806",
+      "ce-b80a0821236d",
+      "ce-bd72a8ea9a34",
+      "ce-f7bfa7ce8a1a"
+    ],
+    "event_id_overlap": [],
+    "split_by_event_id": true,
+    "leakage_verified": true,
+    "case_type_counts": {
+      "duplicate": 21,
+      "duplicate_negative_match": 13,
+      "new_fact": 22,
+      "correction": 8
+    },
+    "source_corpus": {
+      "seed_events_file": "data/seed_events.json",
+      "build_id": "20261218-3b893a5a920b22c7",
+      "data_as_of": "2026-12-18T13:33:47+00:00",
+      "event_count": 21
+    },
+    "annotation_protocol": {
+      "dataset_kind": "real_public_events_annotated",
+      "grounding": "Every case is generated from the 21 real multi-source public events in data/seed_events.json (real event ids, real report ids, real URLs with tracking-parameter variants, real timestamps, real source roles, real claim texts extracted from public event projections). No synthetic events and no private content_text are used.",
+      "rubric": {
+        "new_fact": "Probe is a post-cursor claim from a report published after the read cursor that is not a duplicate of any already-read claim and does not use explicit correction/official-update wording.",
+        "duplicate": "Either (a) a post-cursor claim whose wording closely restates an already-read claim (best similarity pair for that event), or (b) a claim belonging to an already-read report. It must not be surfaced as new progress.",
+        "correction": "A post-cursor claim that explicitly corrects/revises earlier reporting, or an official/formal announcement (官方/正式/定档/公布/披露/宣布) with numeric/date detail that supersedes earlier speculative reporting in the read cursor.",
+        "match_negative": "An unrelated URL + unrelated generic English title that belongs to no event in the corpus; expected_event_id is null."
+      },
+      "metrics": {
+        "match_accuracy": "probe URL/title resolves to expected event id (or null)",
+        "substantive_false_dup_rate": "share of substantive (non-duplicate) cases wrongly classified as duplicate/abstained; lower is better",
+        "correction_miss_rate": "share of correction cases where correction is not detected; lower is better",
+        "repeat_open_reduction": "0.5 * suppressed/(suppressed_already_read + surfaced) from the actual diff/cursor suppression output + 0.5 * probe-level decision outcome (duplicate probe suppressed vs surfaced; substantive probe surfaced vs withheld); computed per case, never hardcoded"
+      },
+      "split_policy": "Split strictly by event_id using random.Random(seed).shuffle over sorted event ids: 13 events -> train (40 cases), 8 events -> held-out test (24 cases). Zero event_id overlap; test cases are never inspected during threshold selection.",
+      "limitations": [
+        "Labels are rules-based annotations over real public reports, not human double-blind labels; each case carries provenance so disputes can be audited.",
+        "Correction labels cover explicit correction wording and formal official updates present in the seed events; only a subset of events contain them.",
+        "openjiuwen.rsi is not importable in 0.1.20.post1 due to an undeclared opentelemetry.exporter dependency (upstream issue #1); MetricEvaluator / Case / Metric from openjiuwen.agent_evolving are used directly instead."
+      ]
+    }
+  },
+  "thresholds": {
+    "baseline": {
+      "url_title_match_threshold": 0.6,
+      "diff_novelty_threshold": 0.38,
+      "abstain_confidence_threshold": 0.35
+    },
+    "tuned": {
+      "url_title_match_threshold": 0.35,
+      "diff_novelty_threshold": 0.5,
+      "abstain_confidence_threshold": 0.65
+    }
+  },
+  "tuning": {
+    "candidates_evaluated": 80,
+    "grid": {
+      "url_title_match_threshold": [
+        0.35,
+        0.5,
+        0.65,
+        0.8
+      ],
+      "diff_novelty_threshold": [
+        0.2,
+        0.3,
+        0.38,
+        0.5,
+        0.62
+      ],
+      "abstain_confidence_threshold": [
+        0.2,
+        0.35,
+        0.5,
+        0.65
+      ]
+    },
+    "selection_basis": "train_only_composite_goodness",
+    "test_used_for_tuning": false,
+    "best_train_composite_goodness": 0.9181,
+    "top_candidates": [
+      {
+        "thresholds": {
+          "url_title_match_threshold": 0.35,
+          "diff_novelty_threshold": 0.5,
+          "abstain_confidence_threshold": 0.65
+        },
+        "train_composite_goodness": 0.9181,
+        "train_metrics": {
+          "match_accuracy": 1.0,
+          "substantive_false_dup_rate": 0.0,
+          "correction_miss_rate": 0.0,
+          "repeat_open_reduction": 0.6724
+        }
+      },
+      {
+        "thresholds": {
+          "url_title_match_threshold": 0.35,
+          "diff_novelty_threshold": 0.2,
+          "abstain_confidence_threshold": 0.65
+        },
+        "train_composite_goodness": 0.9119,
+        "train_metrics": {
+          "match_accuracy": 1.0,
+          "substantive_false_dup_rate": 0.0,
+          "correction_miss_rate": 0.0,
+          "repeat_open_reduction": 0.6475
+        }
+      },
+      {
+        "thresholds": {
+          "url_title_match_threshold": 0.35,
+          "diff_novelty_threshold": 0.3,
+          "abstain_confidence_threshold": 0.65
+        },
+        "train_composite_goodness": 0.9119,
+        "train_metrics": {
+          "match_accuracy": 1.0,
+          "substantive_false_dup_rate": 0.0,
+          "correction_miss_rate": 0.0,
+          "repeat_open_reduction": 0.6475
+        }
+      },
+      {
+        "thresholds": {
+          "url_title_match_threshold": 0.35,
+          "diff_novelty_threshold": 0.38,
+          "abstain_confidence_threshold": 0.65
+        },
+        "train_composite_goodness": 0.9119,
+        "train_metrics": {
+          "match_accuracy": 1.0,
+          "substantive_false_dup_rate": 0.0,
+          "correction_miss_rate": 0.0,
+          "repeat_open_reduction": 0.6475
+        }
+      },
+      {
+        "thresholds": {
+          "url_title_match_threshold": 0.5,
+          "diff_novelty_threshold": 0.5,
+          "abstain_confidence_threshold": 0.65
+        },
+        "train_composite_goodness": 0.9119,
+        "train_metrics": {
+          "match_accuracy": 0.975,
+          "substantive_false_dup_rate": 0.0,
+          "correction_miss_rate": 0.0,
+          "repeat_open_reduction": 0.6724
+        }
+      },
+      {
+        "thresholds": {
+          "url_title_match_threshold": 0.35,
+          "diff_novelty_threshold": 0.5,
+          "abstain_confidence_threshold": 0.2
+        },
+        "train_composite_goodness": 0.9087,
+        "train_metrics": {
+          "match_accuracy": 1.0,
+          "substantive_false_dup_rate": 0.0,
+          "correction_miss_rate": 0.0,
+          "repeat_open_reduction": 0.6349
+        }
+      },
+      {
+        "thresholds": {
+          "url_title_match_threshold": 0.35,
+          "diff_novelty_threshold": 0.5,
+          "abstain_confidence_threshold": 0.35
+        },
+        "train_composite_goodness": 0.9087,
+        "train_metrics": {
+          "match_accuracy": 1.0,
+          "substantive_false_dup_rate": 0.0,
+          "correction_miss_rate": 0.0,
+          "repeat_open_reduction": 0.6349
+        }
+      },
+      {
+        "thresholds": {
+          "url_title_match_threshold": 0.35,
+          "diff_novelty_threshold": 0.5,
+          "abstain_confidence_threshold": 0.5
+        },
+        "train_composite_goodness": 0.9087,
+        "train_metrics": {
+          "match_accuracy": 1.0,
+          "substantive_false_dup_rate": 0.0,
+          "correction_miss_rate": 0.0,
+          "repeat_open_reduction": 0.6349
+        }
+      }
+    ]
+  },
+  "splits": {
+    "train": {
+      "baseline": {
+        "split": "train",
+        "case_count": 40,
+        "thresholds": {
+          "url_title_match_threshold": 0.6,
+          "diff_novelty_threshold": 0.38,
+          "abstain_confidence_threshold": 0.35
+        },
+        "evaluator": {
+          "class": "openjiuwen.agent_evolving.evaluator.evaluator.MetricEvaluator",
+          "metric_classes": [
+            "auratracer_companion.evolving.MatchAccuracyMetric",
+            "auratracer_companion.evolving.SubstantiveFalseDupRateMetric",
+            "auratracer_companion.evolving.CorrectionMissRateMetric",
+            "auratracer_companion.evolving.RepeatOpenReductionMetric"
+          ],
+          "metric_metadata": {
+            "match_accuracy": {
+              "higher_is_better": true
+            },
+            "substantive_false_dup_rate": {
+              "higher_is_better": false
+            },
+            "correction_miss_rate": {
+              "higher_is_better": false
+            },
+            "repeat_open_reduction": {
+              "higher_is_better": true
+            }
+          },
+          "batch_evaluate_called": true
+        },
+        "metrics": {
+          "match_accuracy": {
+            "value": 0.825,
+            "evaluator_mean": 0.825,
+            "higher_is_better": true,
+            "correct": 33,
+            "total": 40
+          },
+          "substantive_false_dup_rate": {
+            "value": 0.0,
+            "evaluator_mean": 0.0,
+            "higher_is_better": false,
+            "errors": 0,
+            "substantive_cases": 19,
+            "total": 40
+          },
+          "correction_miss_rate": {
+            "value": 0.0,
+            "evaluator_mean": 0.0,
+            "higher_is_better": false,
+            "misses": 0,
+            "correction_cases": 5,
+            "total": 40
+          },
+          "repeat_open_reduction": {
+            "value": 0.585,
+            "evaluator_mean": 0.585,
+            "higher_is_better": true,
+            "suppressed_total": 157,
+            "surfaced_total": 311,
+            "total": 40
+          }
+        },
+        "composite_goodness": 0.8525,
+        "evaluated_case_score_mean": 0.3525,
+        "failure_count": 7,
+        "failures": [
+          {
+            "case_id": "train-ce-148bcaa6503c-duplicate",
+            "event_id": "ce-148bcaa6503c",
+            "case_type": "duplicate",
+            "issues": [
+              "match: expected=ce-148bcaa6503c predicted=None (score=0.4444)"
+            ]
+          },
+          {
+            "case_id": "train-ce-4d83f7f59311-duplicate",
+            "event_id": "ce-4d83f7f59311",
+            "case_type": "duplicate",
+            "issues": [
+              "match: expected=ce-4d83f7f59311 predicted=None (score=0.5556)"
+            ]
+          },
+          {
+            "case_id": "train-ce-6bef6edcaaa1-duplicate",
+            "event_id": "ce-6bef6edcaaa1",
+            "case_type": "duplicate",
+            "issues": [
+              "match: expected=ce-6bef6edcaaa1 predicted=None (score=0.5833)"
+            ]
+          },
+          {
+            "case_id": "train-ce-75ff0d3aeeb2-duplicate",
+            "event_id": "ce-75ff0d3aeeb2",
+            "case_type": "duplicate",
+            "issues": [
+              "match: expected=ce-75ff0d3aeeb2 predicted=None (score=0.5)"
+            ]
+          },
+          {
+            "case_id": "train-ce-78e822b168b7-duplicate",
+            "event_id": "ce-78e822b168b7",
+            "case_type": "duplicate",
+            "issues": [
+              "match: expected=ce-78e822b168b7 predicted=None (score=0.5333)"
+            ]
+          },
+          {
+            "case_id": "train-ce-b529285c262b-duplicate",
+            "event_id": "ce-b529285c262b",
+            "case_type": "duplicate",
+            "issues": [
+              "match: expected=ce-b529285c262b predicted=None (score=0.5263)"
+            ]
+          },
+          {
+            "case_id": "train-ce-f73a048e62ab-duplicate",
+            "event_id": "ce-f73a048e62ab",
+            "case_type": "duplicate",
+            "issues": [
+              "match: expected=ce-f73a048e62ab predicted=None (score=0.5833)"
+            ]
+          }
+        ]
+      },
+      "tuned": {
+        "split": "train",
+        "case_count": 40,
+        "thresholds": {
+          "url_title_match_threshold": 0.35,
+          "diff_novelty_threshold": 0.5,
+          "abstain_confidence_threshold": 0.65
+        },
+        "evaluator": {
+          "class": "openjiuwen.agent_evolving.evaluator.evaluator.MetricEvaluator",
+          "metric_classes": [
+            "auratracer_companion.evolving.MatchAccuracyMetric",
+            "auratracer_companion.evolving.SubstantiveFalseDupRateMetric",
+            "auratracer_companion.evolving.CorrectionMissRateMetric",
+            "auratracer_companion.evolving.RepeatOpenReductionMetric"
+          ],
+          "metric_metadata": {
+            "match_accuracy": {
+              "higher_is_better": true
+            },
+            "substantive_false_dup_rate": {
+              "higher_is_better": false
+            },
+            "correction_miss_rate": {
+              "higher_is_better": false
+            },
+            "repeat_open_reduction": {
+              "higher_is_better": true
+            }
+          },
+          "batch_evaluate_called": true
+        },
+        "metrics": {
+          "match_accuracy": {
+            "value": 1.0,
+            "evaluator_mean": 1.0,
+            "higher_is_better": true,
+            "correct": 40,
+            "total": 40
+          },
+          "substantive_false_dup_rate": {
+            "value": 0.0,
+            "evaluator_mean": 0.0,
+            "higher_is_better": false,
+            "errors": 0,
+            "substantive_cases": 19,
+            "total": 40
+          },
+          "correction_miss_rate": {
+            "value": 0.0,
+            "evaluator_mean": 0.0,
+            "higher_is_better": false,
+            "misses": 0,
+            "correction_cases": 5,
+            "total": 40
+          },
+          "repeat_open_reduction": {
+            "value": 0.6724,
+            "evaluator_mean": 0.6724,
+            "higher_is_better": true,
+            "suppressed_total": 159,
+            "surfaced_total": 313,
+            "total": 40
+          }
+        },
+        "composite_goodness": 0.9181,
+        "evaluated_case_score_mean": 0.4181,
+        "failure_count": 0,
+        "failures": []
+      },
+      "delta": {
+        "match_accuracy": {
+          "baseline": 0.825,
+          "tuned": 1.0,
+          "delta": 0.175,
+          "higher_is_better": true
+        },
+        "substantive_false_dup_rate": {
+          "baseline": 0.0,
+          "tuned": 0.0,
+          "delta": 0.0,
+          "higher_is_better": false
+        },
+        "correction_miss_rate": {
+          "baseline": 0.0,
+          "tuned": 0.0,
+          "delta": 0.0,
+          "higher_is_better": false
+        },
+        "repeat_open_reduction": {
+          "baseline": 0.585,
+          "tuned": 0.6724,
+          "delta": 0.0874,
+          "higher_is_better": true
+        },
+        "composite_goodness": {
+          "baseline": 0.8525,
+          "tuned": 0.9181,
+          "delta": 0.0656,
+          "higher_is_better": true
+        }
+      }
+    },
+    "test": {
+      "baseline": {
+        "split": "test",
+        "case_count": 24,
+        "thresholds": {
+          "url_title_match_threshold": 0.6,
+          "diff_novelty_threshold": 0.38,
+          "abstain_confidence_threshold": 0.35
+        },
+        "evaluator": {
+          "class": "openjiuwen.agent_evolving.evaluator.evaluator.MetricEvaluator",
+          "metric_classes": [
+            "auratracer_companion.evolving.MatchAccuracyMetric",
+            "auratracer_companion.evolving.SubstantiveFalseDupRateMetric",
+            "auratracer_companion.evolving.CorrectionMissRateMetric",
+            "auratracer_companion.evolving.RepeatOpenReductionMetric"
+          ],
+          "metric_metadata": {
+            "match_accuracy": {
+              "higher_is_better": true
+            },
+            "substantive_false_dup_rate": {
+              "higher_is_better": false
+            },
+            "correction_miss_rate": {
+              "higher_is_better": false
+            },
+            "repeat_open_reduction": {
+              "higher_is_better": true
+            }
+          },
+          "batch_evaluate_called": true
+        },
+        "metrics": {
+          "match_accuracy": {
+            "value": 0.7917,
+            "evaluator_mean": 0.7917,
+            "higher_is_better": true,
+            "correct": 19,
+            "total": 24
+          },
+          "substantive_false_dup_rate": {
+            "value": 0.0,
+            "evaluator_mean": 0.0,
+            "higher_is_better": false,
+            "errors": 0,
+            "substantive_cases": 11,
+            "total": 24
+          },
+          "correction_miss_rate": {
+            "value": 0.0,
+            "evaluator_mean": 0.0,
+            "higher_is_better": false,
+            "misses": 0,
+            "correction_cases": 3,
+            "total": 24
+          },
+          "repeat_open_reduction": {
+            "value": 0.616,
+            "evaluator_mean": 0.616,
+            "higher_is_better": true,
+            "suppressed_total": 94,
+            "surfaced_total": 221,
+            "total": 24
+          }
+        },
+        "composite_goodness": 0.8519,
+        "evaluated_case_score_mean": 0.3519,
+        "failure_count": 5,
+        "failures": [
+          {
+            "case_id": "test-76228821e504-duplicate",
+            "event_id": "76228821e504",
+            "case_type": "duplicate",
+            "issues": [
+              "match: expected=76228821e504 predicted=None (score=0.5714)"
+            ]
+          },
+          {
+            "case_id": "test-ce-054138ba7448-duplicate",
+            "event_id": "ce-054138ba7448",
+            "case_type": "duplicate",
+            "issues": [
+              "match: expected=ce-054138ba7448 predicted=None (score=0.5833)"
+            ]
+          },
+          {
+            "case_id": "test-ce-3e5f5304b3c4-duplicate",
+            "event_id": "ce-3e5f5304b3c4",
+            "case_type": "duplicate",
+            "issues": [
+              "match: expected=ce-3e5f5304b3c4 predicted=None (score=0.4762)"
+            ]
+          },
+          {
+            "case_id": "test-ce-7e989bd7e806-duplicate",
+            "event_id": "ce-7e989bd7e806",
+            "case_type": "duplicate",
+            "issues": [
+              "match: expected=ce-7e989bd7e806 predicted=None (score=0.5143)"
+            ]
+          },
+          {
+            "case_id": "test-ce-b80a0821236d-duplicate",
+            "event_id": "ce-b80a0821236d",
+            "case_type": "duplicate",
+            "issues": [
+              "match: expected=ce-b80a0821236d predicted=None (score=0.5882)"
+            ]
+          }
+        ]
+      },
+      "tuned": {
+        "split": "test",
+        "case_count": 24,
+        "thresholds": {
+          "url_title_match_threshold": 0.35,
+          "diff_novelty_threshold": 0.5,
+          "abstain_confidence_threshold": 0.65
+        },
+        "evaluator": {
+          "class": "openjiuwen.agent_evolving.evaluator.evaluator.MetricEvaluator",
+          "metric_classes": [
+            "auratracer_companion.evolving.MatchAccuracyMetric",
+            "auratracer_companion.evolving.SubstantiveFalseDupRateMetric",
+            "auratracer_companion.evolving.CorrectionMissRateMetric",
+            "auratracer_companion.evolving.RepeatOpenReductionMetric"
+          ],
+          "metric_metadata": {
+            "match_accuracy": {
+              "higher_is_better": true
+            },
+            "substantive_false_dup_rate": {
+              "higher_is_better": false
+            },
+            "correction_miss_rate": {
+              "higher_is_better": false
+            },
+            "repeat_open_reduction": {
+              "higher_is_better": true
+            }
+          },
+          "batch_evaluate_called": true
+        },
+        "metrics": {
+          "match_accuracy": {
+            "value": 1.0,
+            "evaluator_mean": 1.0,
+            "higher_is_better": true,
+            "correct": 24,
+            "total": 24
+          },
+          "substantive_false_dup_rate": {
+            "value": 0.0,
+            "evaluator_mean": 0.0,
+            "higher_is_better": false,
+            "errors": 0,
+            "substantive_cases": 11,
+            "total": 24
+          },
+          "correction_miss_rate": {
+            "value": 0.0,
+            "evaluator_mean": 0.0,
+            "higher_is_better": false,
+            "misses": 0,
+            "correction_cases": 3,
+            "total": 24
+          },
+          "repeat_open_reduction": {
+            "value": 0.6992,
+            "evaluator_mean": 0.6992,
+            "higher_is_better": true,
+            "suppressed_total": 94,
+            "surfaced_total": 222,
+            "total": 24
+          }
+        },
+        "composite_goodness": 0.9248,
+        "evaluated_case_score_mean": 0.4248,
+        "failure_count": 0,
+        "failures": []
+      },
+      "delta": {
+        "match_accuracy": {
+          "baseline": 0.7917,
+          "tuned": 1.0,
+          "delta": 0.2083,
+          "higher_is_better": true
+        },
+        "substantive_false_dup_rate": {
+          "baseline": 0.0,
+          "tuned": 0.0,
+          "delta": 0.0,
+          "higher_is_better": false
+        },
+        "correction_miss_rate": {
+          "baseline": 0.0,
+          "tuned": 0.0,
+          "delta": 0.0,
+          "higher_is_better": false
+        },
+        "repeat_open_reduction": {
+          "baseline": 0.616,
+          "tuned": 0.6992,
+          "delta": 0.0832,
+          "higher_is_better": true
+        },
+        "composite_goodness": {
+          "baseline": 0.8519,
+          "tuned": 0.9248,
+          "delta": 0.0729,
+          "higher_is_better": true
+        }
+      }
+    }
+  },
+  "test_summary": {
+    "baseline": {
+      "match_accuracy": {
+        "value": 0.7917,
+        "evaluator_mean": 0.7917,
+        "higher_is_better": true,
+        "correct": 19,
+        "total": 24
+      },
+      "substantive_false_dup_rate": {
+        "value": 0.0,
+        "evaluator_mean": 0.0,
+        "higher_is_better": false,
+        "errors": 0,
+        "substantive_cases": 11,
+        "total": 24
+      },
+      "correction_miss_rate": {
+        "value": 0.0,
+        "evaluator_mean": 0.0,
+        "higher_is_better": false,
+        "misses": 0,
+        "correction_cases": 3,
+        "total": 24
+      },
+      "repeat_open_reduction": {
+        "value": 0.616,
+        "evaluator_mean": 0.616,
+        "higher_is_better": true,
+        "suppressed_total": 94,
+        "surfaced_total": 221,
+        "total": 24
+      }
+    },
+    "tuned": {
+      "match_accuracy": {
+        "value": 1.0,
+        "evaluator_mean": 1.0,
+        "higher_is_better": true,
+        "correct": 24,
+        "total": 24
+      },
+      "substantive_false_dup_rate": {
+        "value": 0.0,
+        "evaluator_mean": 0.0,
+        "higher_is_better": false,
+        "errors": 0,
+        "substantive_cases": 11,
+        "total": 24
+      },
+      "correction_miss_rate": {
+        "value": 0.0,
+        "evaluator_mean": 0.0,
+        "higher_is_better": false,
+        "misses": 0,
+        "correction_cases": 3,
+        "total": 24
+      },
+      "repeat_open_reduction": {
+        "value": 0.6992,
+        "evaluator_mean": 0.6992,
+        "higher_is_better": true,
+        "suppressed_total": 94,
+        "surfaced_total": 222,
+        "total": 24
+      }
+    },
+    "baseline_composite_goodness": 0.8519,
+    "tuned_composite_goodness": 0.9248,
+    "improvement": 0.0729
+  }
+}

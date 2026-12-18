@@ -1114,6 +1114,9 @@ async def build_briefing(
             cursor_invalidated=diff.cursor_invalidated,
             summary=top_summary,
             top_new_facts=diff.new_facts[:3],
+            top_corrections=diff.corrections[:3],
+            top_caveats=diff.caveats[:3],
+            primary_sources=diff.primary_sources,
             top_excluded_already_read=[
                 f for f in diff.excluded_already_read if f.exclusion_reason != "in_read_report"
             ][:3] or diff.excluded_already_read[:2],

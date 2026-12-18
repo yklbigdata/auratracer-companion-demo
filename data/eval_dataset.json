@@ -1,0 +1,3535 @@
+{
+  "schema": "auratracer-companion-eval-v1",
+  "created_at": "2026-12-18T14:56:36.833158+00:00",
+  "source_corpus": {
+    "seed_events_file": "data/seed_events.json",
+    "build_id": "20261218-3b893a5a920b22c7",
+    "data_as_of": "2026-12-18T13:33:47+00:00",
+    "event_count": 21
+  },
+  "annotation_protocol": {
+    "dataset_kind": "real_public_events_annotated",
+    "grounding": "Every case is generated from the 21 real multi-source public events in data/seed_events.json (real event ids, real report ids, real URLs with tracking-parameter variants, real timestamps, real source roles, real claim texts extracted from public event projections). No synthetic events and no private content_text are used.",
+    "rubric": {
+      "new_fact": "Probe is a post-cursor claim from a report published after the read cursor that is not a duplicate of any already-read claim and does not use explicit correction/official-update wording.",
+      "duplicate": "Either (a) a post-cursor claim whose wording closely restates an already-read claim (best similarity pair for that event), or (b) a claim belonging to an already-read report. It must not be surfaced as new progress.",
+      "correction": "A post-cursor claim that explicitly corrects/revises earlier reporting, or an official/formal announcement (官方/正式/定档/公布/披露/宣布) with numeric/date detail that supersedes earlier speculative reporting in the read cursor.",
+      "match_negative": "An unrelated URL + unrelated generic English title that belongs to no event in the corpus; expected_event_id is null."
+    },
+    "metrics": {
+      "match_accuracy": "probe URL/title resolves to expected event id (or null)",
+      "substantive_false_dup_rate": "share of substantive (non-duplicate) cases wrongly classified as duplicate/abstained; lower is better",
+      "correction_miss_rate": "share of correction cases where correction is not detected; lower is better",
+      "repeat_open_reduction": "0.5 * suppressed/(suppressed_already_read + surfaced) from the actual diff/cursor suppression output + 0.5 * probe-level decision outcome (duplicate probe suppressed vs surfaced; substantive probe surfaced vs withheld); computed per case, never hardcoded"
+    },
+    "split_policy": "Split strictly by event_id using random.Random(seed).shuffle over sorted event ids: 13 events -> train (40 cases), 8 events -> held-out test (24 cases). Zero event_id overlap; test cases are never inspected during threshold selection.",
+    "limitations": [
+      "Labels are rules-based annotations over real public reports, not human double-blind labels; each case carries provenance so disputes can be audited.",
+      "Correction labels cover explicit correction wording and formal official updates present in the seed events; only a subset of events contain them.",
+      "openjiuwen.rsi is not importable in 0.1.20.post1 due to an undeclared opentelemetry.exporter dependency (upstream issue #1); MetricEvaluator / Case / Metric from openjiuwen.agent_evolving are used directly instead."
+    ]
+  },
+  "seed": 20261218,
+  "split_by_event_id": true,
+  "leakage_verified": true,
+  "train_event_ids": [
+    "ce-148bcaa6503c",
+    "ce-2fd7c44a922f",
+    "ce-42823a19708e",
+    "ce-4a053072a645",
+    "ce-4d83f7f59311",
+    "ce-6bef6edcaaa1",
+    "ce-75ff0d3aeeb2",
+    "ce-78e822b168b7",
+    "ce-7fad16725bff",
+    "ce-83f837be44d1",
+    "ce-a846c3379917",
+    "ce-b529285c262b",
+    "ce-f73a048e62ab"
+  ],
+  "test_event_ids": [
+    "76228821e504",
+    "ce-054138ba7448",
+    "ce-3e5f5304b3c4",
+    "ce-6250e6efb299",
+    "ce-7e989bd7e806",
+    "ce-b80a0821236d",
+    "ce-bd72a8ea9a34",
+    "ce-f7bfa7ce8a1a"
+  ],
+  "case_count": 64,
+  "split_counts": {
+    "train": 40,
+    "test": 24
+  },
+  "cases": [
+    {
+      "case_id": "train-ce-148bcaa6503c-duplicate",
+      "split": "train",
+      "event_id": "ce-148bcaa6503c",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-148bcaa6503c",
+        "cursor": {
+          "up_to_report_id": "r-0afb2df1713d471468241204",
+          "seen_revision": "ce-148bcaa6503c@r5:f5499aa85016",
+          "seen_report_ids": [
+            "r-05f2c314386ea6ea5eea2282",
+            "r-74c6b6b6abad418fc8d9f978",
+            "r-15cbe36deb3ecf211a60f796",
+            "r-5984ba0d78737321909f35e4",
+            "r-0afb2df1713d471468241204"
+          ],
+          "source_name": "Artificial Analysis · Research & Benchmarks",
+          "read_at": "2026-12-11T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "智能指数：Artificial Analysis智能指数64分，上一代为62分，Claude Fable 5.2为65分。",
+          "report_id": "r-19b5b38f9fe7087c08596184",
+          "source_name": "凤凰网·科技",
+          "published": "2026-12-14T10:28:27+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-19b5b38f9fe7087c08596184",
+          "title": "GPT-6.3 Astra很强，但评论认为"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-148bcaa6503c",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 2,
+        "provenance": {
+          "claim_id": "clm_750c467a2ef4f0d6",
+          "report_id": "r-19b5b38f9fe7087c08596184",
+          "report_title": "GPT-6.3 Astra很强，但评论认为很多人高估了它的进步",
+          "report_url": "https://tech.ifeng.com/c/8yqxevXHtMv",
+          "source_name": "凤凰网·科技",
+          "source_role": "commentary",
+          "published": "2026-12-14T10:28:27+00:00",
+          "cursor_up_to_report_id": "r-0afb2df1713d471468241204",
+          "cursor_source_name": "Artificial Analysis · Research & Benchmarks",
+          "cursor_revision_id": "ce-148bcaa6503c@r5:f5499aa85016",
+          "annotation_note": "Post-cursor claim restates earlier read fact (similarity=0.47); must not be surfaced as new progress."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-148bcaa6503c-negmatch_duplicate",
+      "split": "train",
+      "event_id": "ce-148bcaa6503c",
+      "case_type": "duplicate_negative_match",
+      "inputs": {
+        "event_id": "ce-148bcaa6503c",
+        "cursor": {
+          "up_to_report_id": "r-095e29ec76a129719abc955e",
+          "seen_revision": "ce-148bcaa6503c@r15:f5499aa85016",
+          "seen_report_ids": [
+            "r-05f2c314386ea6ea5eea2282",
+            "r-74c6b6b6abad418fc8d9f978",
+            "r-15cbe36deb3ecf211a60f796",
+            "r-5984ba0d78737321909f35e4",
+            "r-0afb2df1713d471468241204",
+            "r-5925c5c8dfc4cb4d7457a54e",
+            "r-39b179827adae17cd6a81ea4",
+            "r-2f52f2f05bb63087c502db52",
+            "r-c89f91cd42aea9d5b755cae6",
+            "r-9a5ace61c32e3b965e52cfb4",
+            "r-fe1d2ae9d574fb260fd5b375",
+            "r-8209e3c747dd043832e8cbf2",
+            "r-94b6f36464285aafcd54f22f",
+            "r-3a99efa0709334d2015571ba",
+            "r-095e29ec76a129719abc955e"
+          ],
+          "source_name": "WSJ Tech (WSJD)",
+          "read_at": "2026-12-11T20:20:00+00:00"
+        },
+        "probe_claim": {
+          "text": "分档定价：输入Token低于272K时定价8/40美元，超过272K时输入16美元、输出60美元。",
+          "report_id": "r-0afb2df1713d471468241204",
+          "source_name": "Artificial Analysis · Research & Benchmarks",
+          "published": "2026-12-11T00:00:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://example.invalid/notes/a6503c-2",
+          "title": "Bicycle Maintenance Log and Trail Photos"
+        }
+      },
+      "label": {
+        "expected_event_id": null,
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 8,
+        "provenance": {
+          "claim_id": "clm_7a8d0454510ea59a",
+          "report_id": "r-0afb2df1713d471468241204",
+          "report_title": "OpenAI's GPT-6.3 Astra is 1 point behind Claude Fable 5.2 at ~4x lower Cost per Task",
+          "report_url": "https://artificialanalysis.ai/articles/gpt-6-3-astra-new-number-two-intelligence",
+          "source_name": "Artificial Analysis · Research & Benchmarks",
+          "source_role": "primary",
+          "published": "2026-12-11T00:00:00+00:00",
+          "cursor_up_to_report_id": "r-095e29ec76a129719abc955e",
+          "cursor_source_name": "WSJ Tech (WSJD)",
+          "cursor_revision_id": "ce-148bcaa6503c@r15:f5499aa85016",
+          "annotation_note": "Already-read real claim + unrelated negative URL/title probe; expected_event_id is null."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-148bcaa6503c-new_fact",
+      "split": "train",
+      "event_id": "ce-148bcaa6503c",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-148bcaa6503c",
+        "cursor": {
+          "up_to_report_id": "r-05f2c314386ea6ea5eea2282",
+          "seen_revision": "ce-148bcaa6503c@r1:f5499aa85016",
+          "seen_report_ids": [
+            "r-05f2c314386ea6ea5eea2282"
+          ],
+          "source_name": "量子位",
+          "read_at": "2026-12-08T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "分档定价：输入Token低于272K时定价8/40美元，超过272K时输入16美元、输出60美元。",
+          "report_id": "r-0afb2df1713d471468241204",
+          "source_name": "Artificial Analysis · Research & Benchmarks",
+          "published": "2026-12-11T00:00:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://artificialanalysis.ai/articles/gpt-6-3-astra-new-number-two-intelligence?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "OpenAI's GPT-6.3 Astra is 1 point behind Claude Fable 5.2 at ~4x lower Cost per Task"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-148bcaa6503c",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 0,
+        "provenance": {
+          "claim_id": "clm_7a8d0454510ea59a",
+          "report_id": "r-0afb2df1713d471468241204",
+          "report_title": "OpenAI's GPT-6.3 Astra is 1 point behind Claude Fable 5.2 at ~4x lower Cost per Task",
+          "report_url": "https://artificialanalysis.ai/articles/gpt-6-3-astra-new-number-two-intelligence",
+          "source_name": "Artificial Analysis · Research & Benchmarks",
+          "source_role": "primary",
+          "published": "2026-12-11T00:00:00+00:00",
+          "cursor_up_to_report_id": "r-05f2c314386ea6ea5eea2282",
+          "cursor_source_name": "量子位",
+          "cursor_revision_id": "ce-148bcaa6503c@r1:f5499aa85016",
+          "annotation_note": "Post-cursor claim from Artificial Analysis · Research & Benchmarks (2026-12-11); novelty=1.00 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-2fd7c44a922f-duplicate",
+      "split": "train",
+      "event_id": "ce-2fd7c44a922f",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-2fd7c44a922f",
+        "cursor": {
+          "up_to_report_id": "r-8b4e9796a9f2cb4b55dbfd8d",
+          "seen_revision": "ce-2fd7c44a922f@r3:00ca7039b6d4",
+          "seen_report_ids": [
+            "r-3fd413c3b4331143f42ccff5",
+            "r-53b9d9762f906caf17d218f0",
+            "r-8b4e9796a9f2cb4b55dbfd8d"
+          ],
+          "source_name": "Axios Technology",
+          "read_at": "2026-12-17T17:19:21+00:00"
+        },
+        "probe_claim": {
+          "text": "公司同时提供最高**1亿美元**资助，面向学术与非营利机构的研究者。",
+          "report_id": "r-1bf23d2f83633fc9c591d91d",
+          "source_name": "X · @AnthropicAI",
+          "published": "2026-12-17T17:21:07.999000+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-1bf23d2f83633fc9c591d91d",
+          "title": "Not only that, but eligible academic and nonprofit researchers can apply for $120,000 in grants"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-2fd7c44a922f",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 4,
+        "provenance": {
+          "claim_id": "clm_68e25b11ac682a25",
+          "report_id": "r-1bf23d2f83633fc9c591d91d",
+          "report_title": "Not only that, but eligible academic and nonprofit researchers can apply for $120,000 in grants and $100,000 in Claude credits to support re",
+          "report_url": "https://x.com/AnthropicAI/status/2133613476178256299",
+          "source_name": "X · @AnthropicAI",
+          "source_role": "primary",
+          "published": "2026-12-17T17:21:07.999000+00:00",
+          "cursor_up_to_report_id": "r-8b4e9796a9f2cb4b55dbfd8d",
+          "cursor_source_name": "Axios Technology",
+          "cursor_revision_id": "ce-2fd7c44a922f@r3:00ca7039b6d4",
+          "annotation_note": "Post-cursor claim restates earlier read fact (similarity=0.54); must not be surfaced as new progress."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-2fd7c44a922f-negmatch_duplicate",
+      "split": "train",
+      "event_id": "ce-2fd7c44a922f",
+      "case_type": "duplicate_negative_match",
+      "inputs": {
+        "event_id": "ce-2fd7c44a922f",
+        "cursor": {
+          "up_to_report_id": "r-4e94b345ff5f9775268d8d5c",
+          "seen_revision": "ce-2fd7c44a922f@r11:00ca7039b6d4",
+          "seen_report_ids": [
+            "r-3fd413c3b4331143f42ccff5",
+            "r-53b9d9762f906caf17d218f0",
+            "r-8b4e9796a9f2cb4b55dbfd8d",
+            "r-1bf23d2f83633fc9c591d91d",
+            "r-54ead48c2fa2fbe4fd89274e",
+            "r-7c2d0a16c24ad6e721f28a19",
+            "r-bfef7018c5c2394a6b545bcf",
+            "r-0c53c2cb387f631594f3a963",
+            "r-a580dca78086502c9f34ba19",
+            "r-8e367e4760e9a7c96886bb3f",
+            "r-4e94b345ff5f9775268d8d5c"
+          ],
+          "source_name": "DoNews·快讯",
+          "read_at": "2026-12-18T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "候选猜想：**270条**可供科学家研究。",
+          "report_id": "r-8b4e9796a9f2cb4b55dbfd8d",
+          "source_name": "Axios Technology",
+          "published": "2026-12-17T17:19:21+00:00"
+        },
+        "match_probe": {
+          "url": "https://example.invalid/notes/4a922f-2",
+          "title": "Bicycle Maintenance Log and Trail Photos"
+        }
+      },
+      "label": {
+        "expected_event_id": null,
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 10,
+        "provenance": {
+          "claim_id": "clm_25e88a723543eef2",
+          "report_id": "r-8b4e9796a9f2cb4b55dbfd8d",
+          "report_title": "Anthropic reveals trove of biological targets identified by AI",
+          "report_url": "https://www.axios.com/2026/12/17/anthropic-claude-biological-advances-medicine-science",
+          "source_name": "Axios Technology",
+          "source_role": "unconfirmed",
+          "published": "2026-12-17T17:19:21+00:00",
+          "cursor_up_to_report_id": "r-4e94b345ff5f9775268d8d5c",
+          "cursor_source_name": "DoNews·快讯",
+          "cursor_revision_id": "ce-2fd7c44a922f@r11:00ca7039b6d4",
+          "annotation_note": "Already-read real claim + unrelated negative URL/title probe; expected_event_id is null."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-2fd7c44a922f-new_fact",
+      "split": "train",
+      "event_id": "ce-2fd7c44a922f",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-2fd7c44a922f",
+        "cursor": {
+          "up_to_report_id": "r-3fd413c3b4331143f42ccff5",
+          "seen_revision": "ce-2fd7c44a922f@r1:00ca7039b6d4",
+          "seen_report_ids": [
+            "r-3fd413c3b4331143f42ccff5"
+          ],
+          "source_name": "Nature News",
+          "read_at": "2026-12-17T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "候选猜想：**270条**可供科学家研究。",
+          "report_id": "r-8b4e9796a9f2cb4b55dbfd8d",
+          "source_name": "Axios Technology",
+          "published": "2026-12-17T17:19:21+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.axios.com/2026/12/17/anthropic-claude-biological-advances-medicine-science?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "Anthropic reveals trove of biological targets identified by AI"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-2fd7c44a922f",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 0,
+        "provenance": {
+          "claim_id": "clm_25e88a723543eef2",
+          "report_id": "r-8b4e9796a9f2cb4b55dbfd8d",
+          "report_title": "Anthropic reveals trove of biological targets identified by AI",
+          "report_url": "https://www.axios.com/2026/12/17/anthropic-claude-biological-advances-medicine-science",
+          "source_name": "Axios Technology",
+          "source_role": "unconfirmed",
+          "published": "2026-12-17T17:19:21+00:00",
+          "cursor_up_to_report_id": "r-3fd413c3b4331143f42ccff5",
+          "cursor_source_name": "Nature News",
+          "cursor_revision_id": "ce-2fd7c44a922f@r1:00ca7039b6d4",
+          "annotation_note": "Post-cursor claim from Axios Technology (2026-12-17); novelty=1.00 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-42823a19708e-correction",
+      "split": "train",
+      "event_id": "ce-42823a19708e",
+      "case_type": "correction",
+      "inputs": {
+        "event_id": "ce-42823a19708e",
+        "cursor": {
+          "up_to_report_id": "r-e453bfc7b8079104afb51b4e",
+          "seen_revision": "ce-42823a19708e@r2:3bf43ad34e3c",
+          "seen_report_ids": [
+            "r-4942b34111fea4c453a492f4",
+            "r-e453bfc7b8079104afb51b4e"
+          ],
+          "source_name": "X · @demishassabis",
+          "read_at": "2026-11-22T15:43:48.153000+00:00"
+        },
+        "probe_claim": {
+          "text": "12月4日，谷歌宣布Gemini 4 Neon开始向全球Google AI Pro和Ultra订阅用户开放，并正式接入谷歌搜索引擎中的AI Mode。",
+          "report_id": "r-beb02fcb889d8983ef457de0",
+          "source_name": "IT之家",
+          "published": "2026-12-04T11:22:50+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.ithome.com/1/037/259.htm?utm_source=companion-eval&utm_medium=correction&spm=2026",
+          "title": "谷歌搜索引擎接入 Gemini 4 Neon，AI Mode 可手动切换模型"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-42823a19708e",
+        "expected_status": "correction",
+        "expected_is_duplicate": false,
+        "expected_is_correction": true,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 1,
+        "provenance": {
+          "claim_id": "clm_56ffd79403795fbf",
+          "report_id": "r-beb02fcb889d8983ef457de0",
+          "report_title": "谷歌搜索引擎接入 Gemini 4 Neon，AI Mode 可手动切换模型",
+          "report_url": "https://www.ithome.com/1/037/259.htm",
+          "source_name": "IT之家",
+          "source_role": "unconfirmed",
+          "published": "2026-12-04T11:22:50+00:00",
+          "cursor_up_to_report_id": "r-e453bfc7b8079104afb51b4e",
+          "cursor_source_name": "X · @demishassabis",
+          "cursor_revision_id": "ce-42823a19708e@r2:3bf43ad34e3c",
+          "annotation_note": "formal official/updated numeric announcement after read cursor"
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-42823a19708e-duplicate",
+      "split": "train",
+      "event_id": "ce-42823a19708e",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-42823a19708e",
+        "cursor": {
+          "up_to_report_id": "r-e453bfc7b8079104afb51b4e",
+          "seen_revision": "ce-42823a19708e@r2:3bf43ad34e3c",
+          "seen_report_ids": [
+            "r-4942b34111fea4c453a492f4",
+            "r-e453bfc7b8079104afb51b4e"
+          ],
+          "source_name": "X · @demishassabis",
+          "read_at": "2026-11-22T15:43:48.153000+00:00"
+        },
+        "probe_claim": {
+          "text": "Carbon旗舰：Gemini 4 Carbon是最强大模型，面向最难的长周期项目和深度研究，已面向开发者、企业、科学家和消费者开放。",
+          "report_id": "r-d9a8bd9b46de8e058947911b",
+          "source_name": "Google AI Blog",
+          "published": "2026-12-03T00:00:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-d9a8bd9b46de8e058947911b",
+          "title": "The latest AI news we announced "
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-42823a19708e",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 1,
+        "provenance": {
+          "claim_id": "clm_6a0932aa9b736f33",
+          "report_id": "r-d9a8bd9b46de8e058947911b",
+          "report_title": "The latest AI news we announced in November 2026",
+          "report_url": "https://blog.google/innovation-and-ai/technology/ai/google-ai-updates-november-2026/",
+          "source_name": "Google AI Blog",
+          "source_role": "primary",
+          "published": "2026-12-03T00:00:00+00:00",
+          "cursor_up_to_report_id": "r-e453bfc7b8079104afb51b4e",
+          "cursor_source_name": "X · @demishassabis",
+          "cursor_revision_id": "ce-42823a19708e@r2:3bf43ad34e3c",
+          "annotation_note": "Post-cursor claim restates earlier read fact (similarity=0.43); must not be surfaced as new progress."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-42823a19708e-new_fact",
+      "split": "train",
+      "event_id": "ce-42823a19708e",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-42823a19708e",
+        "cursor": {
+          "up_to_report_id": "r-4942b34111fea4c453a492f4",
+          "seen_revision": "ce-42823a19708e@r1:3bf43ad34e3c",
+          "seen_report_ids": [
+            "r-4942b34111fea4c453a492f4"
+          ],
+          "source_name": "爱范儿",
+          "read_at": "2026-11-20T09:03:13+00:00"
+        },
+        "probe_claim": {
+          "text": "Gemini 4 Neon在LiveBench 2.0上以87.4分位列第一，超过Claude Fable 5.2和GPT-6.2 Astra的84.9分。",
+          "report_id": "r-e453bfc7b8079104afb51b4e",
+          "source_name": "X · @demishassabis",
+          "published": "2026-11-22T15:43:48.153000+00:00"
+        },
+        "match_probe": {
+          "url": "https://x.com/demishassabis/status/2124529285449011341?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "RT @AI_Screening: Gemini 4 Neon just took #1 overall on LiveBench 2.0 (87.4) beating both Claude Fable 5.2 (84.9) and GPT-6.2 Astra (84.9)…"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-42823a19708e",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 0,
+        "provenance": {
+          "claim_id": "clm_c854248d5c04d276",
+          "report_id": "r-e453bfc7b8079104afb51b4e",
+          "report_title": "RT @AI_Screening: Gemini 4 Neon just took #1 overall on LiveBench 2.0 (87.4) beating both Claude Fable 5.2 (84.9) and GPT-6.2 Astra (84.9)…",
+          "report_url": "https://x.com/demishassabis/status/2124529285449011341",
+          "source_name": "X · @demishassabis",
+          "source_role": "unconfirmed",
+          "published": "2026-11-22T15:43:48.153000+00:00",
+          "cursor_up_to_report_id": "r-4942b34111fea4c453a492f4",
+          "cursor_source_name": "爱范儿",
+          "cursor_revision_id": "ce-42823a19708e@r1:3bf43ad34e3c",
+          "annotation_note": "Post-cursor claim from X · @demishassabis (2026-11-22); novelty=1.00 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-4a053072a645-correction",
+      "split": "train",
+      "event_id": "ce-4a053072a645",
+      "case_type": "correction",
+      "inputs": {
+        "event_id": "ce-4a053072a645",
+        "cursor": {
+          "up_to_report_id": "r-ddaab0558ae015a85d0d1fbb",
+          "seen_revision": "ce-4a053072a645@r2:f565fe803cf5",
+          "seen_report_ids": [
+            "r-e4859dafd00225e55aabe8dd",
+            "r-ddaab0558ae015a85d0d1fbb"
+          ],
+          "source_name": "品玩",
+          "read_at": "2026-12-15T03:20:32+00:00"
+        },
+        "probe_claim": {
+          "text": "旗舰版16GB+512GB：官方零售价4999元，国补到手价4499元。",
+          "report_id": "r-ae4a9dabf9c0f94529733f0d",
+          "source_name": "IT之家",
+          "published": "2026-12-18T01:27:29+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.ithome.com/1/043/832.htm?utm_source=companion-eval&utm_medium=correction&spm=2026",
+          "title": "vivo S70 系列手机开售：天玑 8450 满血版 / 第四代骁龙 8s 处理器，国补价 2899 元起"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-4a053072a645",
+        "expected_status": "correction",
+        "expected_is_duplicate": false,
+        "expected_is_correction": true,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 3,
+        "provenance": {
+          "claim_id": "clm_176dc88cf6f6ab4d",
+          "report_id": "r-ae4a9dabf9c0f94529733f0d",
+          "report_title": "vivo S70 系列手机开售：天玑 8450 满血版 / 第四代骁龙 8s 处理器，国补价 2899 元起",
+          "report_url": "https://www.ithome.com/1/043/832.htm",
+          "source_name": "IT之家",
+          "source_role": "unconfirmed",
+          "published": "2026-12-18T01:27:29+00:00",
+          "cursor_up_to_report_id": "r-ddaab0558ae015a85d0d1fbb",
+          "cursor_source_name": "品玩",
+          "cursor_revision_id": "ce-4a053072a645@r2:f565fe803cf5",
+          "annotation_note": "formal official/updated numeric announcement after read cursor"
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-4a053072a645-duplicate",
+      "split": "train",
+      "event_id": "ce-4a053072a645",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-4a053072a645",
+        "cursor": {
+          "up_to_report_id": "r-ddaab0558ae015a85d0d1fbb",
+          "seen_revision": "ce-4a053072a645@r2:f565fe803cf5",
+          "seen_report_ids": [
+            "r-e4859dafd00225e55aabe8dd",
+            "r-ddaab0558ae015a85d0d1fbb"
+          ],
+          "source_name": "品玩",
+          "read_at": "2026-12-15T03:20:32+00:00"
+        },
+        "probe_claim": {
+          "text": "标准版8GB+256GB：官方零售价3399元，国补到手价2899元。",
+          "report_id": "r-ae4a9dabf9c0f94529733f0d",
+          "source_name": "IT之家",
+          "published": "2026-12-18T01:27:29+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-ae4a9dabf9c0f94529733f0d",
+          "title": "vivo S70 系列手机开售：天玑 8450 满血版 / 第四代骁龙 "
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-4a053072a645",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 3,
+        "provenance": {
+          "claim_id": "clm_33da48124c405469",
+          "report_id": "r-ae4a9dabf9c0f94529733f0d",
+          "report_title": "vivo S70 系列手机开售：天玑 8450 满血版 / 第四代骁龙 8s 处理器，国补价 2899 元起",
+          "report_url": "https://www.ithome.com/1/043/832.htm",
+          "source_name": "IT之家",
+          "source_role": "unconfirmed",
+          "published": "2026-12-18T01:27:29+00:00",
+          "cursor_up_to_report_id": "r-ddaab0558ae015a85d0d1fbb",
+          "cursor_source_name": "品玩",
+          "cursor_revision_id": "ce-4a053072a645@r2:f565fe803cf5",
+          "annotation_note": "Post-cursor claim restates earlier read fact (similarity=0.60); must not be surfaced as new progress."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-4a053072a645-new_fact",
+      "split": "train",
+      "event_id": "ce-4a053072a645",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-4a053072a645",
+        "cursor": {
+          "up_to_report_id": "r-e4859dafd00225e55aabe8dd",
+          "seen_revision": "ce-4a053072a645@r1:f565fe803cf5",
+          "seen_report_ids": [
+            "r-e4859dafd00225e55aabe8dd"
+          ],
+          "source_name": "品玩",
+          "read_at": "2026-12-15T03:19:18+00:00"
+        },
+        "probe_claim": {
+          "text": "Live叠加：8GB+256GB档的4K超原生Live不能叠加美颜、滤镜，12GB及以上版本可同时叠加；8GB版封面帧算法为rawnr，无NICE增强。",
+          "report_id": "r-ddaab0558ae015a85d0d1fbb",
+          "source_name": "品玩",
+          "published": "2026-12-15T03:20:32+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.pingwest.com/a/320672?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "2026年vivo S70 拍照手机：3334元以上一律吃满500元，补贴算法-品玩"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-4a053072a645",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 0,
+        "provenance": {
+          "claim_id": "clm_2d8e4f17305f9b64",
+          "report_id": "r-ddaab0558ae015a85d0d1fbb",
+          "report_title": "2026年vivo S70 拍照手机：3334元以上一律吃满500元，补贴算法-品玩",
+          "report_url": "https://www.pingwest.com/a/320672",
+          "source_name": "品玩",
+          "source_role": "unconfirmed",
+          "published": "2026-12-15T03:20:32+00:00",
+          "cursor_up_to_report_id": "r-e4859dafd00225e55aabe8dd",
+          "cursor_source_name": "品玩",
+          "cursor_revision_id": "ce-4a053072a645@r1:f565fe803cf5",
+          "annotation_note": "Post-cursor claim from 品玩 (2026-12-15); novelty=1.00 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-4d83f7f59311-correction",
+      "split": "train",
+      "event_id": "ce-4d83f7f59311",
+      "case_type": "correction",
+      "inputs": {
+        "event_id": "ce-4d83f7f59311",
+        "cursor": {
+          "up_to_report_id": "r-d5891d8f7584f6ad9c88a747",
+          "seen_revision": "ce-4d83f7f59311@r2:e7f8705afdcc",
+          "seen_report_ids": [
+            "r-715404f95e3b4aa7448322f3",
+            "r-d5891d8f7584f6ad9c88a747"
+          ],
+          "source_name": "新浪科技",
+          "read_at": "2026-10-21T12:07:40+00:00"
+        },
+        "probe_claim": {
+          "text": "12月3日晚，微信iOS版推送8.0.81版本更新，正式完成对苹果首款折叠屏手机iPhone Duo的适配。",
+          "report_id": "r-6639c3e1c08a3bd0e6e6ecd5",
+          "source_name": "界面新闻·科技早报",
+          "published": "2026-12-03T11:28:12+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.jiemian.com/article/15406350.html?utm_source=companion-eval&utm_medium=correction&spm=2026",
+          "title": "微信推送8.0.81版本，正式完成iPhone Duo适配"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-4d83f7f59311",
+        "expected_status": "correction",
+        "expected_is_duplicate": false,
+        "expected_is_correction": true,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 1,
+        "provenance": {
+          "claim_id": "clm_96026a93d0f9ee5b",
+          "report_id": "r-6639c3e1c08a3bd0e6e6ecd5",
+          "report_title": "微信推送8.0.81版本，正式完成iPhone Duo适配",
+          "report_url": "https://www.jiemian.com/article/15406350.html",
+          "source_name": "界面新闻·科技早报",
+          "source_role": "unconfirmed",
+          "published": "2026-12-03T11:28:12+00:00",
+          "cursor_up_to_report_id": "r-d5891d8f7584f6ad9c88a747",
+          "cursor_source_name": "新浪科技",
+          "cursor_revision_id": "ce-4d83f7f59311@r2:e7f8705afdcc",
+          "annotation_note": "formal official/updated numeric announcement after read cursor"
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-4d83f7f59311-duplicate",
+      "split": "train",
+      "event_id": "ce-4d83f7f59311",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-4d83f7f59311",
+        "cursor": {
+          "up_to_report_id": "r-d98f0c4d26cd410250b9d695",
+          "seen_revision": "ce-4d83f7f59311@r12:e7f8705afdcc",
+          "seen_report_ids": [
+            "r-715404f95e3b4aa7448322f3",
+            "r-d5891d8f7584f6ad9c88a747",
+            "r-8625f65ed90f58d007d297aa",
+            "r-b91da8379240e4b7bac1d850",
+            "r-34ff06fc20a134bf73ad6e1e",
+            "r-f49d6301bef2fc417020ca44",
+            "r-47c19d856d1f36ed837678d8",
+            "r-fd4c4afc7bc34f19ff0e6f79",
+            "r-fbf5b8d5ede96794e6d5a482",
+            "r-73b420b42bb9b84a4b08710b",
+            "r-a9e49e0ba20ff54f5f211d81",
+            "r-d98f0c4d26cd410250b9d695"
+          ],
+          "source_name": "新浪科技",
+          "read_at": "2026-12-03T11:19:30+00:00"
+        },
+        "probe_claim": {
+          "text": "此次更新解决了困扰iPhone Duo用户40余天的右侧大黑边问题，内外屏聊天列表、朋友圈等大部分场景不再有黑边。",
+          "report_id": "r-fd4c4afc7bc34f19ff0e6f79",
+          "source_name": "IT之家",
+          "published": "2026-12-03T10:32:25+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-fd4c4afc7bc34f19ff0e6f79",
+          "title": "告别“大黑边”！微信 iOS 版 8.0.81 全面适配 iP"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-4d83f7f59311",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 9,
+        "provenance": {
+          "claim_id": "clm_0fefcfad23787477",
+          "report_id": "r-fd4c4afc7bc34f19ff0e6f79",
+          "report_title": "告别“大黑边”！微信 iOS 版 8.0.81 全面适配 iPhone Duo，还有液态玻璃",
+          "report_url": "https://www.ithome.com/1/036/555.htm",
+          "source_name": "IT之家",
+          "source_role": "unconfirmed",
+          "published": "2026-12-03T10:32:25+00:00",
+          "cursor_up_to_report_id": "r-d98f0c4d26cd410250b9d695",
+          "cursor_source_name": "新浪科技",
+          "cursor_revision_id": "ce-4d83f7f59311@r12:e7f8705afdcc",
+          "annotation_note": "Probe is a real already-read claim (evidence report inside read cursor)."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-4d83f7f59311-new_fact",
+      "split": "train",
+      "event_id": "ce-4d83f7f59311",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-4d83f7f59311",
+        "cursor": {
+          "up_to_report_id": "r-715404f95e3b4aa7448322f3",
+          "seen_revision": "ce-4d83f7f59311@r1:e7f8705afdcc",
+          "seen_report_ids": [
+            "r-715404f95e3b4aa7448322f3"
+          ],
+          "source_name": "界面新闻·科技早报",
+          "read_at": "2026-10-21T12:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "此前10月14日，库克到访爱奇艺北京总部时，爱奇艺演示的就是手机半折交互设计，上半屏放片、下半屏调进度。",
+          "report_id": "r-d5891d8f7584f6ad9c88a747",
+          "source_name": "新浪科技",
+          "published": "2026-10-21T12:07:40+00:00"
+        },
+        "match_probe": {
+          "url": "https://finance.sina.com.cn/tech/roll/2026-10-21/doc-inivyxhi6128243.shtml?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "我用 iPhone Duo 刷小红书、淘宝、飞书，发现作用不只是装「阔」"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-4d83f7f59311",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 0,
+        "provenance": {
+          "claim_id": "clm_c9e7517975827dbd",
+          "report_id": "r-d5891d8f7584f6ad9c88a747",
+          "report_title": "我用 iPhone Duo 刷小红书、淘宝、飞书，发现作用不只是装「阔」",
+          "report_url": "https://finance.sina.com.cn/tech/roll/2026-10-21/doc-inivyxhi6128243.shtml",
+          "source_name": "新浪科技",
+          "source_role": "commentary",
+          "published": "2026-10-21T12:07:40+00:00",
+          "cursor_up_to_report_id": "r-715404f95e3b4aa7448322f3",
+          "cursor_source_name": "界面新闻·科技早报",
+          "cursor_revision_id": "ce-4d83f7f59311@r1:e7f8705afdcc",
+          "annotation_note": "Post-cursor claim from 新浪科技 (2026-10-21); novelty=1.00 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-6bef6edcaaa1-correction",
+      "split": "train",
+      "event_id": "ce-6bef6edcaaa1",
+      "case_type": "correction",
+      "inputs": {
+        "event_id": "ce-6bef6edcaaa1",
+        "cursor": {
+          "up_to_report_id": "r-dd7024b69605151fec2d026e",
+          "seen_revision": "ce-6bef6edcaaa1@r3:61befd238fe5",
+          "seen_report_ids": [
+            "r-278c1060d9b30960a8a9321f",
+            "r-7b6b7099f9c0230817b59ce6",
+            "r-dd7024b69605151fec2d026e"
+          ],
+          "source_name": "Axios Technology",
+          "read_at": "2026-12-09T14:00:57+00:00"
+        },
+        "probe_claim": {
+          "text": "谷歌于当地时间12月9日向全球企业用户正式推出Gemini智能体，集成Workspace并兼容多平台，可调用Gemini、OpenAI与Claude模型，同步发布轻量级助手minis。",
+          "report_id": "r-11240736b5da28013f76ffd4",
+          "source_name": "IT之家",
+          "published": "2026-12-09T14:08:12+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.ithome.com/1/039/527.htm?utm_source=companion-eval&utm_medium=correction&spm=2026",
+          "title": "谷歌推出企业版 Gemini 智能体：支持 OpenAI、Anthropic 模型，可自动选择底层 AI"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-6bef6edcaaa1",
+        "expected_status": "correction",
+        "expected_is_duplicate": false,
+        "expected_is_correction": true,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 1,
+        "provenance": {
+          "claim_id": "clm_de111bf9e1cdec50",
+          "report_id": "r-11240736b5da28013f76ffd4",
+          "report_title": "谷歌推出企业版 Gemini 智能体：支持 OpenAI、Anthropic 模型，可自动选择底层 AI",
+          "report_url": "https://www.ithome.com/1/039/527.htm",
+          "source_name": "IT之家",
+          "source_role": "unconfirmed",
+          "published": "2026-12-09T14:08:12+00:00",
+          "cursor_up_to_report_id": "r-dd7024b69605151fec2d026e",
+          "cursor_source_name": "Axios Technology",
+          "cursor_revision_id": "ce-6bef6edcaaa1@r3:61befd238fe5",
+          "annotation_note": "formal official/updated numeric announcement after read cursor"
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-6bef6edcaaa1-duplicate",
+      "split": "train",
+      "event_id": "ce-6bef6edcaaa1",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-6bef6edcaaa1",
+        "cursor": {
+          "up_to_report_id": "r-e4491fdb8b10269d8ffe5469",
+          "seen_revision": "ce-6bef6edcaaa1@r15:61befd238fe5",
+          "seen_report_ids": [
+            "r-278c1060d9b30960a8a9321f",
+            "r-7b6b7099f9c0230817b59ce6",
+            "r-dd7024b69605151fec2d026e",
+            "r-11240736b5da28013f76ffd4",
+            "r-a8c7211771beb8cc0be11c93",
+            "r-b17949aaa1e256fbb1bf0db2",
+            "r-da34cacdb8471b4a56c84b11",
+            "r-b2b220f5b5cc9ef728491eb3",
+            "r-9387b3ff1bd3045b80b0e25d",
+            "r-d960ea7b1d358bc938d67bd0",
+            "r-be14efa863cae4c42b786146",
+            "r-acc6a4318d8ca4ef5ee61fea",
+            "r-a84fc1bb8bed014bdc1b168b",
+            "r-9518061b4abe03fa2a9be93d",
+            "r-e4491fdb8b10269d8ffe5469"
+          ],
+          "source_name": "TechCrunch",
+          "read_at": "2026-12-10T18:49:39+00:00"
+        },
+        "probe_claim": {
+          "text": "智能体支持多模型编排，用户可为不同任务阶段选择特定AI模型，或由Gemini自动路由。管理员无需更换平台，即可在统一安全边界内直接勾选调用Anthropic Claude Opus 5.5/Sonnet 5.5，OpenAI模型将于下周以预览形式接入。",
+          "report_id": "r-dd7024b69605151fec2d026e",
+          "source_name": "Axios Technology",
+          "published": "2026-12-09T14:00:57+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-dd7024b69605151fec2d026e",
+          "title": "Exclusive: Google allows Gemini enterprise agent to ta"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-6bef6edcaaa1",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 7,
+        "provenance": {
+          "claim_id": "clm_253fb88c5367d1c9",
+          "report_id": "r-dd7024b69605151fec2d026e",
+          "report_title": "Exclusive: Google allows Gemini enterprise agent to tap OpenAI, Anthropic models",
+          "report_url": "https://www.axios.com/2026/12/09/google-gemini-agent-openai-anthropic",
+          "source_name": "Axios Technology",
+          "source_role": "unconfirmed",
+          "published": "2026-12-09T14:00:57+00:00",
+          "cursor_up_to_report_id": "r-e4491fdb8b10269d8ffe5469",
+          "cursor_source_name": "TechCrunch",
+          "cursor_revision_id": "ce-6bef6edcaaa1@r15:61befd238fe5",
+          "annotation_note": "Probe is a real already-read claim (evidence report inside read cursor)."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-6bef6edcaaa1-new_fact",
+      "split": "train",
+      "event_id": "ce-6bef6edcaaa1",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-6bef6edcaaa1",
+        "cursor": {
+          "up_to_report_id": "r-278c1060d9b30960a8a9321f",
+          "seen_revision": "ce-6bef6edcaaa1@r1:61befd238fe5",
+          "seen_report_ids": [
+            "r-278c1060d9b30960a8a9321f"
+          ],
+          "source_name": "DoNews·快讯",
+          "read_at": "2026-12-09T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "智能体支持多模型编排，用户可为不同任务阶段选择特定AI模型，或由Gemini自动路由。管理员无需更换平台，即可在统一安全边界内直接勾选调用Anthropic Claude Opus 5.5/Sonnet 5.5，OpenAI模型将于下周以预览形式接入。",
+          "report_id": "r-dd7024b69605151fec2d026e",
+          "source_name": "Axios Technology",
+          "published": "2026-12-09T14:00:57+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.axios.com/2026/12/09/google-gemini-agent-openai-anthropic?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "Exclusive: Google allows Gemini enterprise agent to tap OpenAI, Anthropic models"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-6bef6edcaaa1",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 0,
+        "provenance": {
+          "claim_id": "clm_253fb88c5367d1c9",
+          "report_id": "r-dd7024b69605151fec2d026e",
+          "report_title": "Exclusive: Google allows Gemini enterprise agent to tap OpenAI, Anthropic models",
+          "report_url": "https://www.axios.com/2026/12/09/google-gemini-agent-openai-anthropic",
+          "source_name": "Axios Technology",
+          "source_role": "unconfirmed",
+          "published": "2026-12-09T14:00:57+00:00",
+          "cursor_up_to_report_id": "r-278c1060d9b30960a8a9321f",
+          "cursor_source_name": "DoNews·快讯",
+          "cursor_revision_id": "ce-6bef6edcaaa1@r1:61befd238fe5",
+          "annotation_note": "Post-cursor claim from Axios Technology (2026-12-09); novelty=1.00 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-75ff0d3aeeb2-duplicate",
+      "split": "train",
+      "event_id": "ce-75ff0d3aeeb2",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-75ff0d3aeeb2",
+        "cursor": {
+          "up_to_report_id": "r-ee5afcf42aff9e5f3d9c4b10",
+          "seen_revision": "ce-75ff0d3aeeb2@r12:dbb1a242509d",
+          "seen_report_ids": [
+            "r-7c2b2e9b518177ce27a4d4a8",
+            "r-c29c0b3ac7a4b7ac38e1a9ac",
+            "r-c80ca2edabd35627569a269b",
+            "r-e0207538fefa56488ba3198c",
+            "r-99f9427b848d3d2cffe6ea8a",
+            "r-51cc70c321d2c135fb2054a2",
+            "r-118633a90e8b994d82979198",
+            "r-6ae27273886731e2829ae41e",
+            "r-80a1f1ab8abd1d1391d48834",
+            "r-655a5f8a3de706069c18f252",
+            "r-35e8888a256926e1b0a21599",
+            "r-ee5afcf42aff9e5f3d9c4b10"
+          ],
+          "source_name": "heise.de",
+          "read_at": "2026-12-11T06:20:00+00:00"
+        },
+        "probe_claim": {
+          "text": "英伟达CEO黄仁勋在华盛顿众议院情报委员会闭门听证会上宣布，公司将改变向区域云服务商供应AI芯片的方式。从最新一代Vera Rubin开始，英伟达将只按新框架向区域云厂商供货，不再直接出售芯片。",
+          "report_id": "r-99f9427b848d3d2cffe6ea8a",
+          "source_name": "Wired AI",
+          "published": "2026-12-10T20:31:32+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-99f9427b848d3d2cffe6ea8a",
+          "title": "The Nvidia Scandal Is Reshaping the Chipma"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-75ff0d3aeeb2",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 9,
+        "provenance": {
+          "claim_id": "clm_1ddf5cf00a8865d6",
+          "report_id": "r-99f9427b848d3d2cffe6ea8a",
+          "report_title": "The Nvidia Scandal Is Reshaping the Chipmaker’s Business Model",
+          "report_url": "https://www.wired.com/story/the-nvidia-scandal-is-reshaping-the-chipmakers-business-model/",
+          "source_name": "Wired AI",
+          "source_role": "unconfirmed",
+          "published": "2026-12-10T20:31:32+00:00",
+          "cursor_up_to_report_id": "r-ee5afcf42aff9e5f3d9c4b10",
+          "cursor_source_name": "heise.de",
+          "cursor_revision_id": "ce-75ff0d3aeeb2@r12:dbb1a242509d",
+          "annotation_note": "Probe is a real already-read claim (evidence report inside read cursor)."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-75ff0d3aeeb2-negmatch_duplicate",
+      "split": "train",
+      "event_id": "ce-75ff0d3aeeb2",
+      "case_type": "duplicate_negative_match",
+      "inputs": {
+        "event_id": "ce-75ff0d3aeeb2",
+        "cursor": {
+          "up_to_report_id": "r-ee5afcf42aff9e5f3d9c4b10",
+          "seen_revision": "ce-75ff0d3aeeb2@r12:dbb1a242509d",
+          "seen_report_ids": [
+            "r-7c2b2e9b518177ce27a4d4a8",
+            "r-c29c0b3ac7a4b7ac38e1a9ac",
+            "r-c80ca2edabd35627569a269b",
+            "r-e0207538fefa56488ba3198c",
+            "r-99f9427b848d3d2cffe6ea8a",
+            "r-51cc70c321d2c135fb2054a2",
+            "r-118633a90e8b994d82979198",
+            "r-6ae27273886731e2829ae41e",
+            "r-80a1f1ab8abd1d1391d48834",
+            "r-655a5f8a3de706069c18f252",
+            "r-35e8888a256926e1b0a21599",
+            "r-ee5afcf42aff9e5f3d9c4b10"
+          ],
+          "source_name": "heise.de",
+          "read_at": "2026-12-11T06:20:00+00:00"
+        },
+        "probe_claim": {
+          "text": "黄仁勋说：“云服务商不能转售自己并不拥有的系统。”这一模式旨在防止芯片被走私至中国。",
+          "report_id": "r-c29c0b3ac7a4b7ac38e1a9ac",
+          "source_name": "datacenterdynamics.com",
+          "published": "2026-12-09T00:00:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://example.invalid/notes/3aeeb2-2",
+          "title": "Bicycle Maintenance Log and Trail Photos"
+        }
+      },
+      "label": {
+        "expected_event_id": null,
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 9,
+        "provenance": {
+          "claim_id": "clm_ad0fc0a5e45ebc39",
+          "report_id": "r-c29c0b3ac7a4b7ac38e1a9ac",
+          "report_title": "Nvidia to stop selling GPUs to some \"regional cloud providers,\" will instead supply \"integrated computer systems\"",
+          "report_url": "https://www.datacenterdynamics.com/en/news/nvidia-to-stop-selling-gpus-to-some-regional-cloud-providers-will-instead-supply-integrated-computer-systems/",
+          "source_name": "datacenterdynamics.com",
+          "source_role": "unconfirmed",
+          "published": "2026-12-09T00:00:00+00:00",
+          "cursor_up_to_report_id": "r-ee5afcf42aff9e5f3d9c4b10",
+          "cursor_source_name": "heise.de",
+          "cursor_revision_id": "ce-75ff0d3aeeb2@r12:dbb1a242509d",
+          "annotation_note": "Already-read real claim + unrelated negative URL/title probe; expected_event_id is null."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-75ff0d3aeeb2-new_fact",
+      "split": "train",
+      "event_id": "ce-75ff0d3aeeb2",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-75ff0d3aeeb2",
+        "cursor": {
+          "up_to_report_id": "r-7c2b2e9b518177ce27a4d4a8",
+          "seen_revision": "ce-75ff0d3aeeb2@r1:dbb1a242509d",
+          "seen_report_ids": [
+            "r-7c2b2e9b518177ce27a4d4a8"
+          ],
+          "source_name": "pcper.com",
+          "read_at": "2026-11-15T22:40:09+00:00"
+        },
+        "probe_claim": {
+          "text": "黄仁勋说：“云服务商不能转售自己并不拥有的系统。”这一模式旨在防止芯片被走私至中国。",
+          "report_id": "r-c29c0b3ac7a4b7ac38e1a9ac",
+          "source_name": "datacenterdynamics.com",
+          "published": "2026-12-09T00:00:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.datacenterdynamics.com/en/news/nvidia-to-stop-selling-gpus-to-some-regional-cloud-providers-will-instead-supply-integrated-computer-systems/?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "Nvidia to stop selling GPUs to some \"regional cloud providers,\" will instead supply \"integrated computer systems\""
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-75ff0d3aeeb2",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 0,
+        "provenance": {
+          "claim_id": "clm_ad0fc0a5e45ebc39",
+          "report_id": "r-c29c0b3ac7a4b7ac38e1a9ac",
+          "report_title": "Nvidia to stop selling GPUs to some \"regional cloud providers,\" will instead supply \"integrated computer systems\"",
+          "report_url": "https://www.datacenterdynamics.com/en/news/nvidia-to-stop-selling-gpus-to-some-regional-cloud-providers-will-instead-supply-integrated-computer-systems/",
+          "source_name": "datacenterdynamics.com",
+          "source_role": "unconfirmed",
+          "published": "2026-12-09T00:00:00+00:00",
+          "cursor_up_to_report_id": "r-7c2b2e9b518177ce27a4d4a8",
+          "cursor_source_name": "pcper.com",
+          "cursor_revision_id": "ce-75ff0d3aeeb2@r1:dbb1a242509d",
+          "annotation_note": "Post-cursor claim from datacenterdynamics.com (2026-12-09); novelty=1.00 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-78e822b168b7-duplicate",
+      "split": "train",
+      "event_id": "ce-78e822b168b7",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-78e822b168b7",
+        "cursor": {
+          "up_to_report_id": "r-154de2c99890b84a5901b396",
+          "seen_revision": "ce-78e822b168b7@r19:358305b40352",
+          "seen_report_ids": [
+            "r-7742e760607033c8bab97727",
+            "r-179bba6b7a254cad4601a771",
+            "r-f0cca15cc57f85cd2cde8578",
+            "r-74681384e2a2681b138b1592",
+            "r-da1c3c815c81c614710d111b",
+            "r-595db8f2f52668a5154d01a0",
+            "r-753ad3455792511cea4facb7",
+            "r-44de1a5a85fc1a4dc2724e0e",
+            "r-28fbc7146422a5eceb02cfd1",
+            "r-93157087e4d3ed7efa185410",
+            "r-e53c0e03ad85ad1f2c9e1553",
+            "r-776bc3a3c7d8702002495a5e",
+            "r-a934b7345387b17e8e7f6c70",
+            "r-db201378eb9e70885e0530fe",
+            "r-a5d19af58dbe4fd61c28c881",
+            "r-a118ab2f22a1179a685291d1",
+            "r-090d1991ba4adf18785aa8d9",
+            "r-7fb65f5ed70cacaba4ae2080",
+            "r-154de2c99890b84a5901b396"
+          ],
+          "source_name": "TechNode",
+          "read_at": "2026-12-15T09:07:14+00:00"
+        },
+        "probe_claim": {
+          "text": "设备门槛：iPhone阵营准入起点为iPhone 15 Pro、15 Pro Max，iPhone 16系列、iPhone Air、iPhone Duo等后续机型也在支持范围。",
+          "report_id": "r-08519ad551841e88d6c04ee4",
+          "source_name": "界面新闻·科技早报",
+          "published": "2026-12-16T00:05:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-08519ad551841e88d6c04ee4",
+          "title": "iPhone使用Apple智能需15 Pro及以上，256G用户被劝“慎开”；腾讯再"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-78e822b168b7",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 8,
+        "provenance": {
+          "claim_id": "clm_8f402156f4d63983",
+          "report_id": "r-08519ad551841e88d6c04ee4",
+          "report_title": "iPhone使用Apple智能需15 Pro及以上，256G用户被劝“慎开”；腾讯再调整游戏发行线架构；影石Luna系列涨价。",
+          "report_url": "https://www.jiemian.com/article/15451142.html",
+          "source_name": "界面新闻·科技早报",
+          "source_role": "unconfirmed",
+          "published": "2026-12-16T00:05:00+00:00",
+          "cursor_up_to_report_id": "r-154de2c99890b84a5901b396",
+          "cursor_source_name": "TechNode",
+          "cursor_revision_id": "ce-78e822b168b7@r19:358305b40352",
+          "annotation_note": "Post-cursor claim restates earlier read fact (similarity=0.56); must not be surfaced as new progress."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-78e822b168b7-negmatch_duplicate",
+      "split": "train",
+      "event_id": "ce-78e822b168b7",
+      "case_type": "duplicate_negative_match",
+      "inputs": {
+        "event_id": "ce-78e822b168b7",
+        "cursor": {
+          "up_to_report_id": "r-a118ab2f22a1179a685291d1",
+          "seen_revision": "ce-78e822b168b7@r16:358305b40352",
+          "seen_report_ids": [
+            "r-7742e760607033c8bab97727",
+            "r-179bba6b7a254cad4601a771",
+            "r-f0cca15cc57f85cd2cde8578",
+            "r-74681384e2a2681b138b1592",
+            "r-da1c3c815c81c614710d111b",
+            "r-595db8f2f52668a5154d01a0",
+            "r-753ad3455792511cea4facb7",
+            "r-44de1a5a85fc1a4dc2724e0e",
+            "r-28fbc7146422a5eceb02cfd1",
+            "r-93157087e4d3ed7efa185410",
+            "r-e53c0e03ad85ad1f2c9e1553",
+            "r-776bc3a3c7d8702002495a5e",
+            "r-a934b7345387b17e8e7f6c70",
+            "r-db201378eb9e70885e0530fe",
+            "r-a5d19af58dbe4fd61c28c881",
+            "r-a118ab2f22a1179a685291d1"
+          ],
+          "source_name": "IT之家",
+          "read_at": "2026-12-15T08:45:41+00:00"
+        },
+        "probe_claim": {
+          "text": "苹果与阿里巴巴达成合作，在部分Apple智能体验中加入对千问的支持，使用户能在Siri、写作工具以及视觉智能中调用千问，覆盖文本与图像理解相关功能。",
+          "report_id": "r-74681384e2a2681b138b1592",
+          "source_name": "IT之家",
+          "published": "2026-12-14T22:00:52+00:00"
+        },
+        "match_probe": {
+          "url": "https://example.invalid/notes/b168b7-2",
+          "title": "Bicycle Maintenance Log and Trail Photos"
+        }
+      },
+      "label": {
+        "expected_event_id": null,
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 5,
+        "provenance": {
+          "claim_id": "clm_09b3c9c6c0bee662",
+          "report_id": "r-74681384e2a2681b138b1592",
+          "report_title": "iOS / iPadOS 27.3 推送：中国用户迎来 Apple 智能首秀，阿里千问成苹果 AI 入华关键伙伴",
+          "report_url": "https://www.ithome.com/1/041/823.htm",
+          "source_name": "IT之家",
+          "source_role": "unconfirmed",
+          "published": "2026-12-14T22:00:52+00:00",
+          "cursor_up_to_report_id": "r-a118ab2f22a1179a685291d1",
+          "cursor_source_name": "IT之家",
+          "cursor_revision_id": "ce-78e822b168b7@r16:358305b40352",
+          "annotation_note": "Already-read real claim + unrelated negative URL/title probe; expected_event_id is null."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-78e822b168b7-new_fact",
+      "split": "train",
+      "event_id": "ce-78e822b168b7",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-78e822b168b7",
+        "cursor": {
+          "up_to_report_id": "r-7742e760607033c8bab97727",
+          "seen_revision": "ce-78e822b168b7@r1:358305b40352",
+          "seen_report_ids": [
+            "r-7742e760607033c8bab97727"
+          ],
+          "source_name": "科创板日报",
+          "read_at": "2026-12-17T10:05:31+00:00"
+        },
+        "probe_claim": {
+          "text": "苹果与阿里巴巴达成合作，在部分Apple智能体验中加入对千问的支持，使用户能在Siri、写作工具以及视觉智能中调用千问，覆盖文本与图像理解相关功能。",
+          "report_id": "r-74681384e2a2681b138b1592",
+          "source_name": "IT之家",
+          "published": "2026-12-14T22:00:52+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.ithome.com/1/041/823.htm?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "iOS / iPadOS 27.3 推送：中国用户迎来 Apple 智能首秀，阿里千问成苹果 AI 入华关键伙伴"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-78e822b168b7",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 0,
+        "provenance": {
+          "claim_id": "clm_09b3c9c6c0bee662",
+          "report_id": "r-74681384e2a2681b138b1592",
+          "report_title": "iOS / iPadOS 27.3 推送：中国用户迎来 Apple 智能首秀，阿里千问成苹果 AI 入华关键伙伴",
+          "report_url": "https://www.ithome.com/1/041/823.htm",
+          "source_name": "IT之家",
+          "source_role": "unconfirmed",
+          "published": "2026-12-14T22:00:52+00:00",
+          "cursor_up_to_report_id": "r-7742e760607033c8bab97727",
+          "cursor_source_name": "科创板日报",
+          "cursor_revision_id": "ce-78e822b168b7@r1:358305b40352",
+          "annotation_note": "Post-cursor claim from IT之家 (2026-12-14); novelty=1.00 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-7fad16725bff-duplicate",
+      "split": "train",
+      "event_id": "ce-7fad16725bff",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-7fad16725bff",
+        "cursor": {
+          "up_to_report_id": "r-89dcdfb9b8f44daaff2b4335",
+          "seen_revision": "ce-7fad16725bff@r14:43746c9236bf",
+          "seen_report_ids": [
+            "r-6903513cd7271953b8b7e1fc",
+            "r-163468e0501132c336f4aa0a",
+            "r-22a2887431458fd737b33926",
+            "r-9accf05e01fbf1ef4513292a",
+            "r-af73cda953a095e489cf6cde",
+            "r-51a13b0de5796a8beebf4088",
+            "r-290aa942dfc52207ff2f0aaa",
+            "r-56a599668c7e08c103dca93d",
+            "r-4c09e69c405252c432f4d9fa",
+            "r-49423bb7d196ca009d814646",
+            "r-5a87154c8dae50bb5219f61d",
+            "r-cd7aaebc485cf982b8e8048a",
+            "r-f809ed3588c187d2a2249295",
+            "r-89dcdfb9b8f44daaff2b4335"
+          ],
+          "source_name": "BBC Technology",
+          "read_at": "2026-12-16T14:46:00+00:00"
+        },
+        "probe_claim": {
+          "text": "多份报道列出的被告包括 OpenAI、Anthropic、Alphabet 旗下 Google、Meta、SpaceX，以及 Alibaba、DeepSeek、Moonshot AI、Z.ai。",
+          "report_id": "r-5a87154c8dae50bb5219f61d",
+          "source_name": "The Guardian Tech",
+          "published": "2026-12-16T13:43:32+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-5a87154c8dae50bb5219f61d",
+          "title": "Four states sue US and Chinese AI giants in dema"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-7fad16725bff",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 9,
+        "provenance": {
+          "claim_id": "clm_cbb6b1c8cc86f397",
+          "report_id": "r-5a87154c8dae50bb5219f61d",
+          "report_title": "Four states sue US and Chinese AI giants in demand for safety oversight",
+          "report_url": "https://www.theguardian.com/us-news/2026/dec/16/states-lawsuit-ai-child-safety",
+          "source_name": "The Guardian Tech",
+          "source_role": "unconfirmed",
+          "published": "2026-12-16T13:43:32+00:00",
+          "cursor_up_to_report_id": "r-89dcdfb9b8f44daaff2b4335",
+          "cursor_source_name": "BBC Technology",
+          "cursor_revision_id": "ce-7fad16725bff@r14:43746c9236bf",
+          "annotation_note": "Probe is a real already-read claim (evidence report inside read cursor)."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-7fad16725bff-negmatch_duplicate",
+      "split": "train",
+      "event_id": "ce-7fad16725bff",
+      "case_type": "duplicate_negative_match",
+      "inputs": {
+        "event_id": "ce-7fad16725bff",
+        "cursor": {
+          "up_to_report_id": "r-89dcdfb9b8f44daaff2b4335",
+          "seen_revision": "ce-7fad16725bff@r14:43746c9236bf",
+          "seen_report_ids": [
+            "r-6903513cd7271953b8b7e1fc",
+            "r-163468e0501132c336f4aa0a",
+            "r-22a2887431458fd737b33926",
+            "r-9accf05e01fbf1ef4513292a",
+            "r-af73cda953a095e489cf6cde",
+            "r-51a13b0de5796a8beebf4088",
+            "r-290aa942dfc52207ff2f0aaa",
+            "r-56a599668c7e08c103dca93d",
+            "r-4c09e69c405252c432f4d9fa",
+            "r-49423bb7d196ca009d814646",
+            "r-5a87154c8dae50bb5219f61d",
+            "r-cd7aaebc485cf982b8e8048a",
+            "r-f809ed3588c187d2a2249295",
+            "r-89dcdfb9b8f44daaff2b4335"
+          ],
+          "source_name": "BBC Technology",
+          "read_at": "2026-12-16T14:46:00+00:00"
+        },
+        "probe_claim": {
+          "text": "12月16日，罗得岛、新墨西哥、肯塔基和新罕布什尔四州检察长在罗得岛联邦地区法院提起诉讼，矛头指向多家美国与中国AI企业。",
+          "report_id": "r-6903513cd7271953b8b7e1fc",
+          "source_name": "CyberScoop",
+          "published": "2026-12-16T00:00:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://example.invalid/notes/725bff-2",
+          "title": "Bicycle Maintenance Log and Trail Photos"
+        }
+      },
+      "label": {
+        "expected_event_id": null,
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 9,
+        "provenance": {
+          "claim_id": "clm_40470a22eb1da303",
+          "report_id": "r-6903513cd7271953b8b7e1fc",
+          "report_title": "Four states sued AI companies, citing ‘reckless’ agentic hacking spree",
+          "report_url": "https://cyberscoop.com/four-states-sue-openai-anthropic-google-deepseek-ai-hacking-safeguards/",
+          "source_name": "CyberScoop",
+          "source_role": "unconfirmed",
+          "published": "2026-12-16T00:00:00+00:00",
+          "cursor_up_to_report_id": "r-89dcdfb9b8f44daaff2b4335",
+          "cursor_source_name": "BBC Technology",
+          "cursor_revision_id": "ce-7fad16725bff@r14:43746c9236bf",
+          "annotation_note": "Already-read real claim + unrelated negative URL/title probe; expected_event_id is null."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-7fad16725bff-new_fact",
+      "split": "train",
+      "event_id": "ce-7fad16725bff",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-7fad16725bff",
+        "cursor": {
+          "up_to_report_id": "r-6903513cd7271953b8b7e1fc",
+          "seen_revision": "ce-7fad16725bff@r1:43746c9236bf",
+          "seen_report_ids": [
+            "r-6903513cd7271953b8b7e1fc"
+          ],
+          "source_name": "CyberScoop",
+          "read_at": "2026-12-16T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "诉状长110页，AP 将其被告识别为九个企业集团。",
+          "report_id": "r-44089d0d76cf5e82a881a904",
+          "source_name": "Gadget Review",
+          "published": "2026-12-16T18:09:10+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.gadgetreview.com/four-states-sue-openai-google-anthropic-and-spacex-over-ai?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "Four States Sue OpenAI, Google, Anthropic, and SpaceX Over AI"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-7fad16725bff",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 1,
+        "provenance": {
+          "claim_id": "clm_768d56492e7fdd00",
+          "report_id": "r-44089d0d76cf5e82a881a904",
+          "report_title": "Four States Sue OpenAI, Google, Anthropic, and SpaceX Over AI",
+          "report_url": "https://www.gadgetreview.com/four-states-sue-openai-google-anthropic-and-spacex-over-ai",
+          "source_name": "Gadget Review",
+          "source_role": "unconfirmed",
+          "published": "2026-12-16T18:09:10+00:00",
+          "cursor_up_to_report_id": "r-6903513cd7271953b8b7e1fc",
+          "cursor_source_name": "CyberScoop",
+          "cursor_revision_id": "ce-7fad16725bff@r1:43746c9236bf",
+          "annotation_note": "Post-cursor claim from Gadget Review (2026-12-16); novelty=0.88 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-83f837be44d1-duplicate",
+      "split": "train",
+      "event_id": "ce-83f837be44d1",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-83f837be44d1",
+        "cursor": {
+          "up_to_report_id": "r-010b2c9f888e479146dbe6e9",
+          "seen_revision": "ce-83f837be44d1@r2:ae1516ffc4c9",
+          "seen_report_ids": [
+            "r-d7f1684c2aaa435bb896dbd7",
+            "r-010b2c9f888e479146dbe6e9"
+          ],
+          "source_name": "CNBC Technology",
+          "read_at": "2026-12-01T17:42:22+00:00"
+        },
+        "probe_claim": {
+          "text": "连接：支持**5G**、Wi-Fi和蓝牙，可连接AI眼镜或耳机。",
+          "report_id": "r-cb34460ffb0d6d46535fe89e",
+          "source_name": "Meta News",
+          "published": "2026-12-03T14:00:27+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-cb34460ffb0d6d46535fe89e",
+          "title": "Meet Muse Charm, the First Device Made"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-83f837be44d1",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 4,
+        "provenance": {
+          "claim_id": "clm_a892689a225776dd",
+          "report_id": "r-cb34460ffb0d6d46535fe89e",
+          "report_title": "Meet Muse Charm, the First Device Made Just for Your Muse",
+          "report_url": "https://about.fb.com/news/2026/12/meet-muse-charm-the-on-the-go-device-made-just-for-your-muse/",
+          "source_name": "Meta News",
+          "source_role": "primary",
+          "published": "2026-12-03T14:00:27+00:00",
+          "cursor_up_to_report_id": "r-010b2c9f888e479146dbe6e9",
+          "cursor_source_name": "CNBC Technology",
+          "cursor_revision_id": "ce-83f837be44d1@r2:ae1516ffc4c9",
+          "annotation_note": "Post-cursor claim restates earlier read fact (similarity=0.44); must not be surfaced as new progress."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-83f837be44d1-negmatch_duplicate",
+      "split": "train",
+      "event_id": "ce-83f837be44d1",
+      "case_type": "duplicate_negative_match",
+      "inputs": {
+        "event_id": "ce-83f837be44d1",
+        "cursor": {
+          "up_to_report_id": "r-7e6a993d4f47a74cfb3c7abf",
+          "seen_revision": "ce-83f837be44d1@r12:ae1516ffc4c9",
+          "seen_report_ids": [
+            "r-d7f1684c2aaa435bb896dbd7",
+            "r-010b2c9f888e479146dbe6e9",
+            "r-d09142466b7d4d50021784be",
+            "r-1cacbbeb3d80706d5a067084",
+            "r-83caffce3f583a7105549616",
+            "r-10f99407bb10b61613c5e8d0",
+            "r-4628ac4edd2ff4f5486f993f",
+            "r-5093286b3cfce99435dd043c",
+            "r-f078868eb788eefae4eef124",
+            "r-aae1a3811b13c78f3f5030c0",
+            "r-9bce0a0deece3dd5eb2b54b4",
+            "r-7e6a993d4f47a74cfb3c7abf"
+          ],
+          "source_name": "Gadget Review",
+          "read_at": "2026-12-02T19:19:37+00:00"
+        },
+        "probe_claim": {
+          "text": "该设备兼容iPhone和Android，完成初始设置后可脱离手机独立运行。",
+          "report_id": "r-d7f1684c2aaa435bb896dbd7",
+          "source_name": "The Verge",
+          "published": "2026-12-01T17:34:13+00:00"
+        },
+        "match_probe": {
+          "url": "https://example.invalid/notes/be44d1-2",
+          "title": "Bicycle Maintenance Log and Trail Photos"
+        }
+      },
+      "label": {
+        "expected_event_id": null,
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 5,
+        "provenance": {
+          "claim_id": "clm_5bbf36119e2b44fa",
+          "report_id": "r-d7f1684c2aaa435bb896dbd7",
+          "report_title": "Muse Charm launches this week, and it’s going on sale today",
+          "report_url": "https://www.theverge.com/tech/1037317/meta-muse-charm-ai-agent-gadget-price-release-date",
+          "source_name": "The Verge",
+          "source_role": "unconfirmed",
+          "published": "2026-12-01T17:34:13+00:00",
+          "cursor_up_to_report_id": "r-7e6a993d4f47a74cfb3c7abf",
+          "cursor_source_name": "Gadget Review",
+          "cursor_revision_id": "ce-83f837be44d1@r12:ae1516ffc4c9",
+          "annotation_note": "Already-read real claim + unrelated negative URL/title probe; expected_event_id is null."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-83f837be44d1-new_fact",
+      "split": "train",
+      "event_id": "ce-83f837be44d1",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-83f837be44d1",
+        "cursor": {
+          "up_to_report_id": "r-d7f1684c2aaa435bb896dbd7",
+          "seen_revision": "ce-83f837be44d1@r1:ae1516ffc4c9",
+          "seen_report_ids": [
+            "r-d7f1684c2aaa435bb896dbd7"
+          ],
+          "source_name": "The Verge",
+          "read_at": "2026-12-01T17:34:13+00:00"
+        },
+        "probe_claim": {
+          "text": "Meta提供每月**20美元**和**100美元**两档订阅以提升使用额度，免费周额度在高频使用下可能很快耗尽。",
+          "report_id": "r-010b2c9f888e479146dbe6e9",
+          "source_name": "CNBC Technology",
+          "published": "2026-12-01T17:42:22+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.cnbc.com/2026/12/01/meta-muse-charm-ai-agent-hardware.html?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "Meta’s Muse Charm will cost $299 as company tests whether consumers want AI hardware"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-83f837be44d1",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 1,
+        "provenance": {
+          "claim_id": "clm_19c2049bfb0877cc",
+          "report_id": "r-010b2c9f888e479146dbe6e9",
+          "report_title": "Meta’s Muse Charm will cost $299 as company tests whether consumers want AI hardware",
+          "report_url": "https://www.cnbc.com/2026/12/01/meta-muse-charm-ai-agent-hardware.html",
+          "source_name": "CNBC Technology",
+          "source_role": "unconfirmed",
+          "published": "2026-12-01T17:42:22+00:00",
+          "cursor_up_to_report_id": "r-d7f1684c2aaa435bb896dbd7",
+          "cursor_source_name": "The Verge",
+          "cursor_revision_id": "ce-83f837be44d1@r1:ae1516ffc4c9",
+          "annotation_note": "Post-cursor claim from CNBC Technology (2026-12-01); novelty=0.90 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-a846c3379917-duplicate",
+      "split": "train",
+      "event_id": "ce-a846c3379917",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-a846c3379917",
+        "cursor": {
+          "up_to_report_id": "r-4a0aed2e5fe22cf4f430a030",
+          "seen_revision": "ce-a846c3379917@r13:dae3f16af671",
+          "seen_report_ids": [
+            "r-133bc16447ba63e5c682cfcb",
+            "r-7745ff6beed847a1ba01aafa",
+            "r-3376576216bbd1e43ce37246",
+            "r-ef4306e3174a38dbce750083",
+            "r-5b58b0545243b35825d89d83",
+            "r-89a0ab2be115df64df54fe26",
+            "r-a380ec53379cffb01c729d20",
+            "r-26c288b868b27cf9b4dc1d34",
+            "r-14a581f863f045446bffc39e",
+            "r-4973bcbedb80df257e8cb931",
+            "r-fba02260aa834d026f04682e",
+            "r-fa96266d2261374549294fe0",
+            "r-4a0aed2e5fe22cf4f430a030"
+          ],
+          "source_name": "量子位",
+          "read_at": "2026-12-13T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "Anthropic数学家Levent Alpöge于11月20日宣布与Claude合作找到黎曼猜想证明，并将方法推广至广义黎曼猜想。",
+          "report_id": "r-3376576216bbd1e43ce37246",
+          "source_name": "新浪科技",
+          "published": "2026-12-11T04:30:08+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-3376576216bbd1e43ce37246",
+          "title": "黎曼猜想被AI证明 丘成桐：最兴奋也"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-a846c3379917",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 5,
+        "provenance": {
+          "claim_id": "clm_3d5f075eef7a1369",
+          "report_id": "r-3376576216bbd1e43ce37246",
+          "report_title": "黎曼猜想被AI证明 丘成桐：最兴奋也是最危险的时 代！",
+          "report_url": "https://finance.sina.com.cn/tech/roll/2026-12-11/doc-inkctqzq6033284.shtml",
+          "source_name": "新浪科技",
+          "source_role": "unconfirmed",
+          "published": "2026-12-11T04:30:08+00:00",
+          "cursor_up_to_report_id": "r-4a0aed2e5fe22cf4f430a030",
+          "cursor_source_name": "量子位",
+          "cursor_revision_id": "ce-a846c3379917@r13:dae3f16af671",
+          "annotation_note": "Probe is a real already-read claim (evidence report inside read cursor)."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-a846c3379917-negmatch_duplicate",
+      "split": "train",
+      "event_id": "ce-a846c3379917",
+      "case_type": "duplicate_negative_match",
+      "inputs": {
+        "event_id": "ce-a846c3379917",
+        "cursor": {
+          "up_to_report_id": "r-4a0aed2e5fe22cf4f430a030",
+          "seen_revision": "ce-a846c3379917@r13:dae3f16af671",
+          "seen_report_ids": [
+            "r-133bc16447ba63e5c682cfcb",
+            "r-7745ff6beed847a1ba01aafa",
+            "r-3376576216bbd1e43ce37246",
+            "r-ef4306e3174a38dbce750083",
+            "r-5b58b0545243b35825d89d83",
+            "r-89a0ab2be115df64df54fe26",
+            "r-a380ec53379cffb01c729d20",
+            "r-26c288b868b27cf9b4dc1d34",
+            "r-14a581f863f045446bffc39e",
+            "r-4973bcbedb80df257e8cb931",
+            "r-fba02260aa834d026f04682e",
+            "r-fa96266d2261374549294fe0",
+            "r-4a0aed2e5fe22cf4f430a030"
+          ],
+          "source_name": "量子位",
+          "read_at": "2026-12-13T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "The Register报道，前沿实验室发布的内容已令众多科技公司与安全机构震惊，组织须尽快迁移至后量子加密。",
+          "report_id": "r-133bc16447ba63e5c682cfcb",
+          "source_name": "The Register",
+          "published": "2026-12-07T09:33:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://example.invalid/notes/379917-2",
+          "title": "Bicycle Maintenance Log and Trail Photos"
+        }
+      },
+      "label": {
+        "expected_event_id": null,
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 5,
+        "provenance": {
+          "claim_id": "clm_f718428517139c17",
+          "report_id": "r-133bc16447ba63e5c682cfcb",
+          "report_title": "Claude and chums' math-mangling antics will change, not kill encryption and mathematics itself",
+          "report_url": "https://www.theregister.com/columnists/2026/12/07/claude-and-chums-math-mangling-antics-will-change-not-kill-encryption-and-mathematics-itself/5314563",
+          "source_name": "The Register",
+          "source_role": "commentary",
+          "published": "2026-12-07T09:33:00+00:00",
+          "cursor_up_to_report_id": "r-4a0aed2e5fe22cf4f430a030",
+          "cursor_source_name": "量子位",
+          "cursor_revision_id": "ce-a846c3379917@r13:dae3f16af671",
+          "annotation_note": "Already-read real claim + unrelated negative URL/title probe; expected_event_id is null."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-a846c3379917-new_fact",
+      "split": "train",
+      "event_id": "ce-a846c3379917",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-a846c3379917",
+        "cursor": {
+          "up_to_report_id": "r-133bc16447ba63e5c682cfcb",
+          "seen_revision": "ce-a846c3379917@r1:dae3f16af671",
+          "seen_report_ids": [
+            "r-133bc16447ba63e5c682cfcb"
+          ],
+          "source_name": "The Register",
+          "read_at": "2026-12-07T09:33:00+00:00"
+        },
+        "probe_claim": {
+          "text": "Anthropic数学家Levent Alpöge于11月20日宣布与Claude合作找到黎曼猜想证明，并将方法推广至广义黎曼猜想。",
+          "report_id": "r-3376576216bbd1e43ce37246",
+          "source_name": "新浪科技",
+          "published": "2026-12-11T04:30:08+00:00"
+        },
+        "match_probe": {
+          "url": "https://finance.sina.com.cn/tech/roll/2026-12-11/doc-inkctqzq6033284.shtml?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "黎曼猜想被AI证明 丘成桐：最兴奋也是最危险的时 代！"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-a846c3379917",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 1,
+        "provenance": {
+          "claim_id": "clm_3d5f075eef7a1369",
+          "report_id": "r-3376576216bbd1e43ce37246",
+          "report_title": "黎曼猜想被AI证明 丘成桐：最兴奋也是最危险的时 代！",
+          "report_url": "https://finance.sina.com.cn/tech/roll/2026-12-11/doc-inkctqzq6033284.shtml",
+          "source_name": "新浪科技",
+          "source_role": "unconfirmed",
+          "published": "2026-12-11T04:30:08+00:00",
+          "cursor_up_to_report_id": "r-133bc16447ba63e5c682cfcb",
+          "cursor_source_name": "The Register",
+          "cursor_revision_id": "ce-a846c3379917@r1:dae3f16af671",
+          "annotation_note": "Post-cursor claim from 新浪科技 (2026-12-11); novelty=0.90 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-b529285c262b-duplicate",
+      "split": "train",
+      "event_id": "ce-b529285c262b",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-b529285c262b",
+        "cursor": {
+          "up_to_report_id": "r-a6ef96195d1bce2a0d11bf2e",
+          "seen_revision": "ce-b529285c262b@r5:8d69117b9d03",
+          "seen_report_ids": [
+            "r-5ddf0277d048b820e843bf35",
+            "r-552677ba72eb134a56434585",
+            "r-361d655e7828127c481fd8da",
+            "r-b276729acd55e6f0cb111869",
+            "r-a6ef96195d1bce2a0d11bf2e"
+          ],
+          "source_name": "IT之家",
+          "read_at": "2026-11-05T23:22:55+00:00"
+        },
+        "probe_claim": {
+          "text": "Firefox 81 个漏洞",
+          "report_id": "r-f453a925edc3f266cfcd1520",
+          "source_name": "Bleeping Computer",
+          "published": "2026-11-06T20:24:19+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-f453a925edc3f266cfcd1520",
+          "title": "OpenAI发布GPT-6 Cyber安全大模型，发现Fire"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-b529285c262b",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 9,
+        "provenance": {
+          "claim_id": "clm_64f2f1650288c223",
+          "report_id": "r-f453a925edc3f266cfcd1520",
+          "report_title": "OpenAI发布GPT-6 Cyber安全大模型，发现Firefox与Linux内核数百处漏洞",
+          "report_url": "https://www.bleepingcomputer.com/news/security/openais-new-gpt-6-cyber-ai-finds-81-firefox-flaws-948-linux-bugs/",
+          "source_name": "Bleeping Computer",
+          "source_role": "unconfirmed",
+          "published": "2026-11-06T20:24:19+00:00",
+          "cursor_up_to_report_id": "r-a6ef96195d1bce2a0d11bf2e",
+          "cursor_source_name": "IT之家",
+          "cursor_revision_id": "ce-b529285c262b@r5:8d69117b9d03",
+          "annotation_note": "Post-cursor claim restates earlier read fact (similarity=0.82); must not be surfaced as new progress."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-b529285c262b-negmatch_duplicate",
+      "split": "train",
+      "event_id": "ce-b529285c262b",
+      "case_type": "duplicate_negative_match",
+      "inputs": {
+        "event_id": "ce-b529285c262b",
+        "cursor": {
+          "up_to_report_id": "r-b276729acd55e6f0cb111869",
+          "seen_revision": "ce-b529285c262b@r4:8d69117b9d03",
+          "seen_report_ids": [
+            "r-5ddf0277d048b820e843bf35",
+            "r-552677ba72eb134a56434585",
+            "r-361d655e7828127c481fd8da",
+            "r-b276729acd55e6f0cb111869"
+          ],
+          "source_name": "The Decoder",
+          "read_at": "2026-11-05T20:36:25+00:00"
+        },
+        "probe_claim": {
+          "text": "OpenAI发布最新网络安全模型GPT-6 Cyber，测试显示越界率显著降低",
+          "report_id": "r-5ddf0277d048b820e843bf35",
+          "source_name": "The Verge",
+          "published": "2026-11-05T17:00:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://example.invalid/notes/5c262b-2",
+          "title": "Bicycle Maintenance Log and Trail Photos"
+        }
+      },
+      "label": {
+        "expected_event_id": null,
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 7,
+        "provenance": {
+          "claim_id": "clm_90e1e89915eb116a",
+          "report_id": "r-5ddf0277d048b820e843bf35",
+          "report_title": "OpenAI发布最新网络安全模型GPT-6 Cyber，测试显示越界率显著降低",
+          "report_url": "https://www.theverge.com/ai-artificial-intelligence/1027599/openai-gpt-6-cyber-launch",
+          "source_name": "The Verge",
+          "source_role": "unconfirmed",
+          "published": "2026-11-05T17:00:00+00:00",
+          "cursor_up_to_report_id": "r-b276729acd55e6f0cb111869",
+          "cursor_source_name": "The Decoder",
+          "cursor_revision_id": "ce-b529285c262b@r4:8d69117b9d03",
+          "annotation_note": "Already-read real claim + unrelated negative URL/title probe; expected_event_id is null."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-b529285c262b-new_fact",
+      "split": "train",
+      "event_id": "ce-b529285c262b",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-b529285c262b",
+        "cursor": {
+          "up_to_report_id": "r-5ddf0277d048b820e843bf35",
+          "seen_revision": "ce-b529285c262b@r1:8d69117b9d03",
+          "seen_report_ids": [
+            "r-5ddf0277d048b820e843bf35"
+          ],
+          "source_name": "The Verge",
+          "read_at": "2026-11-05T17:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "Firefox 81 个漏洞",
+          "report_id": "r-f453a925edc3f266cfcd1520",
+          "source_name": "Bleeping Computer",
+          "published": "2026-11-06T20:24:19+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.bleepingcomputer.com/news/security/openais-new-gpt-6-cyber-ai-finds-81-firefox-flaws-948-linux-bugs/?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "OpenAI发布GPT-6 Cyber安全大模型，发现Firefox与Linux内核数百处漏洞"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-b529285c262b",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 3,
+        "provenance": {
+          "claim_id": "clm_64f2f1650288c223",
+          "report_id": "r-f453a925edc3f266cfcd1520",
+          "report_title": "OpenAI发布GPT-6 Cyber安全大模型，发现Firefox与Linux内核数百处漏洞",
+          "report_url": "https://www.bleepingcomputer.com/news/security/openais-new-gpt-6-cyber-ai-finds-81-firefox-flaws-948-linux-bugs/",
+          "source_name": "Bleeping Computer",
+          "source_role": "unconfirmed",
+          "published": "2026-11-06T20:24:19+00:00",
+          "cursor_up_to_report_id": "r-5ddf0277d048b820e843bf35",
+          "cursor_source_name": "The Verge",
+          "cursor_revision_id": "ce-b529285c262b@r1:8d69117b9d03",
+          "annotation_note": "Post-cursor claim from Bleeping Computer (2026-11-06); novelty=0.90 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-f73a048e62ab-correction",
+      "split": "train",
+      "event_id": "ce-f73a048e62ab",
+      "case_type": "correction",
+      "inputs": {
+        "event_id": "ce-f73a048e62ab",
+        "cursor": {
+          "up_to_report_id": "r-5dc9404b69e2c344dc98d354",
+          "seen_revision": "ce-f73a048e62ab@r2:c5eb38211083",
+          "seen_report_ids": [
+            "r-cdd440af2f628fc405891575",
+            "r-5dc9404b69e2c344dc98d354"
+          ],
+          "source_name": "IT之家",
+          "read_at": "2026-12-01T01:56:47+00:00"
+        },
+        "probe_claim": {
+          "text": "一加Turbo 7 Pro首发搭载风神战甲散热系统，官方称其为行业首创。",
+          "report_id": "r-8d7302e69e991378eba6d31a",
+          "source_name": "IT之家",
+          "published": "2026-12-11T02:36:15+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.ithome.com/1/040/325.htm?utm_source=companion-eval&utm_medium=correction&spm=2026",
+          "title": "一加介绍风神战甲散热系统：原生 Pin 点直连、重 32g、同风量噪声更小，Turbo 7 Pro 手机首发搭载"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-f73a048e62ab",
+        "expected_status": "correction",
+        "expected_is_duplicate": false,
+        "expected_is_correction": true,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 1,
+        "provenance": {
+          "claim_id": "clm_cc1780106c54fc66",
+          "report_id": "r-8d7302e69e991378eba6d31a",
+          "report_title": "一加介绍风神战甲散热系统：原生 Pin 点直连、重 32g、同风量噪声更小，Turbo 7 Pro 手机首发搭载",
+          "report_url": "https://www.ithome.com/1/040/325.htm",
+          "source_name": "IT之家",
+          "source_role": "unconfirmed",
+          "published": "2026-12-11T02:36:15+00:00",
+          "cursor_up_to_report_id": "r-5dc9404b69e2c344dc98d354",
+          "cursor_source_name": "IT之家",
+          "cursor_revision_id": "ce-f73a048e62ab@r2:c5eb38211083",
+          "annotation_note": "formal official/updated numeric announcement after read cursor"
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-f73a048e62ab-duplicate",
+      "split": "train",
+      "event_id": "ce-f73a048e62ab",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-f73a048e62ab",
+        "cursor": {
+          "up_to_report_id": "r-afe9dde2c6ac24fdc4107988",
+          "seen_revision": "ce-f73a048e62ab@r22:c5eb38211083",
+          "seen_report_ids": [
+            "r-cdd440af2f628fc405891575",
+            "r-5dc9404b69e2c344dc98d354",
+            "r-1cbf3acbdcdc6095a795f66b",
+            "r-47035c763b226e3345230f48",
+            "r-57e4991f985bf249699f3b2a",
+            "r-890862aa91148c87bcf3e5ec",
+            "r-ac544f870c6b2de98cea7421",
+            "r-aca91749a6168cca44366f76",
+            "r-2eecd66fb9005bd7e7795835",
+            "r-ebeb089c48315956e3ab3d0a",
+            "r-48cfc5a93646c579350e6984",
+            "r-c7c93c2731ec81499d1e6464",
+            "r-805f4d81257616c2a8183b14",
+            "r-e66a1267d4dcd4ab3b46600f",
+            "r-9eec09be2785f618897f48d4",
+            "r-b44e3b58fb4da0cb8319816c",
+            "r-8d7302e69e991378eba6d31a",
+            "r-633e56cca23b76b6942ba2a9",
+            "r-553ca978cbc32e4d325c69d3",
+            "r-eb08326820ae87ad5cfee021",
+            "r-96544645709a804bba7bc1b5",
+            "r-afe9dde2c6ac24fdc4107988"
+          ],
+          "source_name": "IT之家",
+          "read_at": "2026-12-14T01:49:46+00:00"
+        },
+        "probe_claim": {
+          "text": "12月17日晚，一加Turbo 7系列新品发布会正式举行，一加Turbo 7 Pro正式发布。",
+          "report_id": "r-21e0df242abf1e0d80bee272",
+          "source_name": "新浪科技",
+          "published": "2026-12-17T11:29:28+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-21e0df242abf1e0d80bee272",
+          "title": "全球手机市场遇冷！一加逆势突围：累计销"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-f73a048e62ab",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 12,
+        "provenance": {
+          "claim_id": "clm_51e68d2270082dff",
+          "report_id": "r-21e0df242abf1e0d80bee272",
+          "report_title": "全球手机市场遇冷！一加逆势突围：累计销量增速位居全行业第一",
+          "report_url": "https://finance.sina.com.cn/tech/roll/2026-12-17/doc-inkemyvh6406078.shtml",
+          "source_name": "新浪科技",
+          "source_role": "unconfirmed",
+          "published": "2026-12-17T11:29:28+00:00",
+          "cursor_up_to_report_id": "r-afe9dde2c6ac24fdc4107988",
+          "cursor_source_name": "IT之家",
+          "cursor_revision_id": "ce-f73a048e62ab@r22:c5eb38211083",
+          "annotation_note": "Post-cursor claim restates earlier read fact (similarity=0.61); must not be surfaced as new progress."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-f73a048e62ab-new_fact",
+      "split": "train",
+      "event_id": "ce-f73a048e62ab",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-f73a048e62ab",
+        "cursor": {
+          "up_to_report_id": "r-cdd440af2f628fc405891575",
+          "seen_revision": "ce-f73a048e62ab@r1:c5eb38211083",
+          "seen_report_ids": [
+            "r-cdd440af2f628fc405891575"
+          ],
+          "source_name": "DoNews·快讯",
+          "read_at": "2026-12-01T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "一加手机12月1日宣布，一加Turbo 7系列将于本月登场，官方宣传语为“掀起Turbo性能新风暴”。",
+          "report_id": "r-5dc9404b69e2c344dc98d354",
+          "source_name": "IT之家",
+          "published": "2026-12-01T01:56:47+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.ithome.com/1/034/817.htm?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "一加 Turbo 7 系列手机官宣本月发布：定位“史上最强 Turbo”"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-f73a048e62ab",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 0,
+        "provenance": {
+          "claim_id": "clm_c1eeae816a85ed4d",
+          "report_id": "r-5dc9404b69e2c344dc98d354",
+          "report_title": "一加 Turbo 7 系列手机官宣本月发布：定位“史上最强 Turbo”",
+          "report_url": "https://www.ithome.com/1/034/817.htm",
+          "source_name": "IT之家",
+          "source_role": "unconfirmed",
+          "published": "2026-12-01T01:56:47+00:00",
+          "cursor_up_to_report_id": "r-cdd440af2f628fc405891575",
+          "cursor_source_name": "DoNews·快讯",
+          "cursor_revision_id": "ce-f73a048e62ab@r1:c5eb38211083",
+          "annotation_note": "Post-cursor claim from IT之家 (2026-12-01); novelty=1.00 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "train-ce-f73a048e62ab-new_fact_extra",
+      "split": "train",
+      "event_id": "ce-f73a048e62ab",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-f73a048e62ab",
+        "cursor": {
+          "up_to_report_id": "r-9eec09be2785f618897f48d4",
+          "seen_revision": "ce-f73a048e62ab@r15:c5eb38211083",
+          "seen_report_ids": [
+            "r-cdd440af2f628fc405891575",
+            "r-5dc9404b69e2c344dc98d354",
+            "r-1cbf3acbdcdc6095a795f66b",
+            "r-47035c763b226e3345230f48",
+            "r-57e4991f985bf249699f3b2a",
+            "r-890862aa91148c87bcf3e5ec",
+            "r-ac544f870c6b2de98cea7421",
+            "r-aca91749a6168cca44366f76",
+            "r-2eecd66fb9005bd7e7795835",
+            "r-ebeb089c48315956e3ab3d0a",
+            "r-48cfc5a93646c579350e6984",
+            "r-c7c93c2731ec81499d1e6464",
+            "r-805f4d81257616c2a8183b14",
+            "r-e66a1267d4dcd4ab3b46600f",
+            "r-9eec09be2785f618897f48d4"
+          ],
+          "source_name": "IT之家",
+          "read_at": "2026-12-10T02:15:22+00:00"
+        },
+        "probe_claim": {
+          "text": "一加Turbo 7 Pro售价4299元起，首销优惠叠加平台补贴后3699元起，国补到手价3199元起。",
+          "report_id": "r-7bcf9b55338a9de648ca3715",
+          "source_name": "新浪科技",
+          "published": "2026-12-17T11:49:22+00:00"
+        },
+        "match_probe": {
+          "url": "https://finance.sina.com.cn/tech/roll/2026-12-17/doc-inkemyvh6419836.shtml?utm_source=companion-eval&utm_medium=newfact2&spm=2026",
+          "title": "国补3199元起！一加Turbo 7 Pro发布：首发风神战甲散热 史上最强Turbo"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-f73a048e62ab",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 3,
+        "provenance": {
+          "claim_id": "clm_07ccef8b79cf3e25",
+          "report_id": "r-7bcf9b55338a9de648ca3715",
+          "report_title": "国补3199元起！一加Turbo 7 Pro发布：首发风神战甲散热 史上最强Turbo",
+          "report_url": "https://finance.sina.com.cn/tech/roll/2026-12-17/doc-inkemyvh6419836.shtml",
+          "source_name": "新浪科技",
+          "source_role": "unconfirmed",
+          "published": "2026-12-17T11:49:22+00:00",
+          "cursor_up_to_report_id": "r-9eec09be2785f618897f48d4",
+          "cursor_source_name": "IT之家",
+          "cursor_revision_id": "ce-f73a048e62ab@r15:c5eb38211083",
+          "annotation_note": "Second independent post-cursor new fact; novelty=0.75."
+        }
+      }
+    },
+    {
+      "case_id": "test-76228821e504-correction",
+      "split": "test",
+      "event_id": "76228821e504",
+      "case_type": "correction",
+      "inputs": {
+        "event_id": "76228821e504",
+        "cursor": {
+          "up_to_report_id": "r-b2ecf94c17864a4275cf0f21",
+          "seen_revision": "76228821e504@r1:491af1a57887",
+          "seen_report_ids": [
+            "r-b2ecf94c17864a4275cf0f21"
+          ],
+          "source_name": "Business Insider·科技",
+          "read_at": "2026-09-30T20:00:46+00:00"
+        },
+        "probe_claim": {
+          "text": "Gemini 4 正式发布，我们终于有了一个写作强于代码的前沿模型",
+          "report_id": "r-fbb827a8c369ea92a2bfed03",
+          "source_name": "爱范儿",
+          "published": "2026-10-01T00:31:33+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.ifanr.com/1682765?utm_source=rss&utm_medium=rss&utm_campaign=&utm_source=companion-eval&utm_medium=correction&spm=2026",
+          "title": "Gemini 4 正式发布，我们终于有了一个写作强于代码的前沿模型"
+        }
+      },
+      "label": {
+        "expected_event_id": "76228821e504",
+        "expected_status": "correction",
+        "expected_is_duplicate": false,
+        "expected_is_correction": true,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 2,
+        "provenance": {
+          "claim_id": "clm_7915d8f689f9a654",
+          "report_id": "r-fbb827a8c369ea92a2bfed03",
+          "report_title": "Gemini 4 正式发布，我们终于有了一个写作强于代码的前沿模型",
+          "report_url": "https://www.ifanr.com/1682765?utm_source=rss&utm_medium=rss&utm_campaign=",
+          "source_name": "爱范儿",
+          "source_role": "unconfirmed",
+          "published": "2026-10-01T00:31:33+00:00",
+          "cursor_up_to_report_id": "r-b2ecf94c17864a4275cf0f21",
+          "cursor_source_name": "Business Insider·科技",
+          "cursor_revision_id": "76228821e504@r1:491af1a57887",
+          "annotation_note": "formal official/updated numeric announcement after read cursor"
+        }
+      }
+    },
+    {
+      "case_id": "test-76228821e504-duplicate",
+      "split": "test",
+      "event_id": "76228821e504",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "76228821e504",
+        "cursor": {
+          "up_to_report_id": "r-d0168560d3fb5a599b3c821b",
+          "seen_revision": "76228821e504@r13:491af1a57887",
+          "seen_report_ids": [
+            "r-b2ecf94c17864a4275cf0f21",
+            "r-23c148808fd95137eeedecf7",
+            "r-099b853eceaa4f43a3a4728f",
+            "r-347dedd336cb6e875d7da03b",
+            "r-daf9a5a23ecfaddd51d55fd9",
+            "r-d1f5e120d0ca108a8428354a",
+            "r-8404e476c597281444f8b179",
+            "r-94d2553a66cdf8a9d7c83d80",
+            "r-1b8969637ab5f8b8fefdc371",
+            "r-c9efd772fe675974e84c26d4",
+            "r-1b605a7a849bd3d1b814d9c9",
+            "r-e9e08b98eb5551ffdfaa970a",
+            "r-d0168560d3fb5a599b3c821b"
+          ],
+          "source_name": "IT之家",
+          "read_at": "2026-09-30T22:57:36+00:00"
+        },
+        "probe_claim": {
+          "text": "谷歌最前沿AI模型：Gemini 4 Argon登场，长周期代码工程测试超Opus 5.5",
+          "report_id": "r-a97e29266b88fbae37415859",
+          "source_name": "凤凰网·科技",
+          "published": "2026-09-30T22:59:03+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-a97e29266b88fbae37415859",
+          "title": "谷歌最前沿AI模型：Gemini 4 Argon登场，长周期"
+        }
+      },
+      "label": {
+        "expected_event_id": "76228821e504",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 15,
+        "provenance": {
+          "claim_id": "clm_614d631011ed5091",
+          "report_id": "r-a97e29266b88fbae37415859",
+          "report_title": "谷歌最前沿AI模型：Gemini 4 Argon登场，长周期代码工程测试超Opus 5.5",
+          "report_url": "https://tech.ifeng.com/c/8wrNRxfpxUm",
+          "source_name": "凤凰网·科技",
+          "source_role": "unconfirmed",
+          "published": "2026-09-30T22:59:03+00:00",
+          "cursor_up_to_report_id": "r-d0168560d3fb5a599b3c821b",
+          "cursor_source_name": "IT之家",
+          "cursor_revision_id": "76228821e504@r13:491af1a57887",
+          "annotation_note": "Post-cursor claim restates earlier read fact (similarity=1.00); must not be surfaced as new progress."
+        }
+      }
+    },
+    {
+      "case_id": "test-76228821e504-new_fact",
+      "split": "test",
+      "event_id": "76228821e504",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "76228821e504",
+        "cursor": {
+          "up_to_report_id": "r-b2ecf94c17864a4275cf0f21",
+          "seen_revision": "76228821e504@r1:491af1a57887",
+          "seen_report_ids": [
+            "r-b2ecf94c17864a4275cf0f21"
+          ],
+          "source_name": "Business Insider·科技",
+          "read_at": "2026-09-30T20:00:46+00:00"
+        },
+        "probe_claim": {
+          "text": "该模型目前未向公众开放，仅通过Fairwind计划向受信任的网络安全防御者及政府机构提供，并参与美国政府的预发布安全评估。",
+          "report_id": "r-520446bad534db8a45c5d09a",
+          "source_name": "爱范儿",
+          "published": "2026-10-01T00:43:49+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.ifanr.com/1682780?utm_source=rss&utm_medium=rss&utm_campaign=&utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "发布 Gemini 4 Argon，先向网络防御者开放测试"
+        }
+      },
+      "label": {
+        "expected_event_id": "76228821e504",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 2,
+        "provenance": {
+          "claim_id": "clm_ed35400f8cdde817",
+          "report_id": "r-520446bad534db8a45c5d09a",
+          "report_title": "发布 Gemini 4 Argon，先向网络防御者开放测试",
+          "report_url": "https://www.ifanr.com/1682780?utm_source=rss&utm_medium=rss&utm_campaign=",
+          "source_name": "爱范儿",
+          "source_role": "unconfirmed",
+          "published": "2026-10-01T00:43:49+00:00",
+          "cursor_up_to_report_id": "r-b2ecf94c17864a4275cf0f21",
+          "cursor_source_name": "Business Insider·科技",
+          "cursor_revision_id": "76228821e504@r1:491af1a57887",
+          "annotation_note": "Post-cursor claim from 爱范儿 (2026-10-01); novelty=0.85 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-054138ba7448-duplicate",
+      "split": "test",
+      "event_id": "ce-054138ba7448",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-054138ba7448",
+        "cursor": {
+          "up_to_report_id": "r-ebf2af3cc3d376b0acda07e4",
+          "seen_revision": "ce-054138ba7448@r13:762a591a2e43",
+          "seen_report_ids": [
+            "r-92f6f9886c6885a205db83d8",
+            "r-1282fc8fd2b06434d7b063e5",
+            "r-d8b88841c31a565164a235a1",
+            "r-e7d0babd070f1b43246cea11",
+            "r-c1c64e8509ea7799fec2a901",
+            "r-2cfba456dd28ca5a9fcbebf1",
+            "r-36c8fd168154c473157938dc",
+            "r-9b5376af8340397c3225f0c8",
+            "r-9a45cc9c88aeea1977722ba8",
+            "r-b3fd89d5bd549425204fb6e3",
+            "r-e542d330066d3dfb2eb3a992",
+            "r-43d30fa95b6408eb79ce2854",
+            "r-ebf2af3cc3d376b0acda07e4"
+          ],
+          "source_name": "凤凰网·科技",
+          "read_at": "2026-12-14T04:40:43+00:00"
+        },
+        "probe_claim": {
+          "text": "12月14日，Faraday Future Intelligent Electric Inc.宣布，计划整体出售整车业务和相关资产，正式退出整车制造业务。",
+          "report_id": "r-92f6f9886c6885a205db83d8",
+          "source_name": "DoNews·快讯",
+          "published": "2026-12-14T00:00:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-92f6f9886c6885a205db83d8",
+          "title": "法拉第未来计划出"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-054138ba7448",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 9,
+        "provenance": {
+          "claim_id": "clm_e98571d005398c4c",
+          "report_id": "r-92f6f9886c6885a205db83d8",
+          "report_title": "法拉第未来计划出售整车业务",
+          "report_url": "https://www.donews.com/news/detail/8/6799037.html",
+          "source_name": "DoNews·快讯",
+          "source_role": "unconfirmed",
+          "published": "2026-12-14T00:00:00+00:00",
+          "cursor_up_to_report_id": "r-ebf2af3cc3d376b0acda07e4",
+          "cursor_source_name": "凤凰网·科技",
+          "cursor_revision_id": "ce-054138ba7448@r13:762a591a2e43",
+          "annotation_note": "Probe is a real already-read claim (evidence report inside read cursor)."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-054138ba7448-negmatch_duplicate",
+      "split": "test",
+      "event_id": "ce-054138ba7448",
+      "case_type": "duplicate_negative_match",
+      "inputs": {
+        "event_id": "ce-054138ba7448",
+        "cursor": {
+          "up_to_report_id": "r-ebf2af3cc3d376b0acda07e4",
+          "seen_revision": "ce-054138ba7448@r13:762a591a2e43",
+          "seen_report_ids": [
+            "r-92f6f9886c6885a205db83d8",
+            "r-1282fc8fd2b06434d7b063e5",
+            "r-d8b88841c31a565164a235a1",
+            "r-e7d0babd070f1b43246cea11",
+            "r-c1c64e8509ea7799fec2a901",
+            "r-2cfba456dd28ca5a9fcbebf1",
+            "r-36c8fd168154c473157938dc",
+            "r-9b5376af8340397c3225f0c8",
+            "r-9a45cc9c88aeea1977722ba8",
+            "r-b3fd89d5bd549425204fb6e3",
+            "r-e542d330066d3dfb2eb3a992",
+            "r-43d30fa95b6408eb79ce2854",
+            "r-ebf2af3cc3d376b0acda07e4"
+          ],
+          "source_name": "凤凰网·科技",
+          "read_at": "2026-12-14T04:40:43+00:00"
+        },
+        "probe_claim": {
+          "text": "公司表示，将进一步聚焦机器人产业链AI技术和AI视舱应用及Physical AI投资控股业务。",
+          "report_id": "r-92f6f9886c6885a205db83d8",
+          "source_name": "DoNews·快讯",
+          "published": "2026-12-14T00:00:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://example.invalid/notes/ba7448-2",
+          "title": "Bicycle Maintenance Log and Trail Photos"
+        }
+      },
+      "label": {
+        "expected_event_id": null,
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 9,
+        "provenance": {
+          "claim_id": "clm_6fb6dddf8e2dc7e3",
+          "report_id": "r-92f6f9886c6885a205db83d8",
+          "report_title": "法拉第未来计划出售整车业务",
+          "report_url": "https://www.donews.com/news/detail/8/6799037.html",
+          "source_name": "DoNews·快讯",
+          "source_role": "unconfirmed",
+          "published": "2026-12-14T00:00:00+00:00",
+          "cursor_up_to_report_id": "r-ebf2af3cc3d376b0acda07e4",
+          "cursor_source_name": "凤凰网·科技",
+          "cursor_revision_id": "ce-054138ba7448@r13:762a591a2e43",
+          "annotation_note": "Already-read real claim + unrelated negative URL/title probe; expected_event_id is null."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-054138ba7448-new_fact",
+      "split": "test",
+      "event_id": "ce-054138ba7448",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-054138ba7448",
+        "cursor": {
+          "up_to_report_id": "r-92f6f9886c6885a205db83d8",
+          "seen_revision": "ce-054138ba7448@r1:762a591a2e43",
+          "seen_report_ids": [
+            "r-92f6f9886c6885a205db83d8"
+          ],
+          "source_name": "DoNews·快讯",
+          "read_at": "2026-12-14T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "贾跃亭预测，未来三年，95%的车企可能都会消失，汽车行业的工作岗位可能减少超过80%。",
+          "report_id": "r-36c8fd168154c473157938dc",
+          "source_name": "凤凰网·科技",
+          "published": "2026-12-14T01:58:32+00:00"
+        },
+        "match_probe": {
+          "url": "https://tech.ifeng.com/c/8yqNmhNGVBK?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "贾跃亭宣布法拉第未来放弃造车 12年花费近40亿美元转向具身机器人"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-054138ba7448",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 2,
+        "provenance": {
+          "claim_id": "clm_bd3a644934ec4913",
+          "report_id": "r-36c8fd168154c473157938dc",
+          "report_title": "贾跃亭宣布法拉第未来放弃造车 12年花费近40亿美元转向具身机器人",
+          "report_url": "https://tech.ifeng.com/c/8yqNmhNGVBK",
+          "source_name": "凤凰网·科技",
+          "source_role": "unconfirmed",
+          "published": "2026-12-14T01:58:32+00:00",
+          "cursor_up_to_report_id": "r-92f6f9886c6885a205db83d8",
+          "cursor_source_name": "DoNews·快讯",
+          "cursor_revision_id": "ce-054138ba7448@r1:762a591a2e43",
+          "annotation_note": "Post-cursor claim from 凤凰网·科技 (2026-12-14); novelty=0.90 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-3e5f5304b3c4-duplicate",
+      "split": "test",
+      "event_id": "ce-3e5f5304b3c4",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-3e5f5304b3c4",
+        "cursor": {
+          "up_to_report_id": "r-24aa79d60626230200f11e39",
+          "seen_revision": "ce-3e5f5304b3c4@r1:e63f456ce44a",
+          "seen_report_ids": [
+            "r-24aa79d60626230200f11e39"
+          ],
+          "source_name": "Cognition / Devin Blog",
+          "read_at": "2026-12-11T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "OpenAI发布GPT-6.3 Astra，定位为更聪明、更快速、更善于协作的旗舰模型，能力覆盖编程、视觉设计和专业工作。",
+          "report_id": "r-a619601c47706b4d8b5fd367",
+          "source_name": "IT之家",
+          "published": "2026-12-11T22:48:04+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-a619601c47706b4d8b5fd367",
+          "title": "OpenAI 最强 AI 模型：GPT-6.3 Astra 速度飙升"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-3e5f5304b3c4",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 3,
+        "provenance": {
+          "claim_id": "clm_fd6e137a43dbeb2b",
+          "report_id": "r-a619601c47706b4d8b5fd367",
+          "report_title": "OpenAI 最强 AI 模型：GPT-6.3 Astra 速度飙升 25%，首次解锁原生音视频理解",
+          "report_url": "https://www.ithome.com/1/040/785.htm",
+          "source_name": "IT之家",
+          "source_role": "unconfirmed",
+          "published": "2026-12-11T22:48:04+00:00",
+          "cursor_up_to_report_id": "r-24aa79d60626230200f11e39",
+          "cursor_source_name": "Cognition / Devin Blog",
+          "cursor_revision_id": "ce-3e5f5304b3c4@r1:e63f456ce44a",
+          "annotation_note": "Post-cursor claim restates earlier read fact (similarity=0.45); must not be surfaced as new progress."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-3e5f5304b3c4-negmatch_duplicate",
+      "split": "test",
+      "event_id": "ce-3e5f5304b3c4",
+      "case_type": "duplicate_negative_match",
+      "inputs": {
+        "event_id": "ce-3e5f5304b3c4",
+        "cursor": {
+          "up_to_report_id": "r-383c53f70d313e4da5710766",
+          "seen_revision": "ce-3e5f5304b3c4@r13:e63f456ce44a",
+          "seen_report_ids": [
+            "r-24aa79d60626230200f11e39",
+            "r-a7f5528af22646e03ce1afc2",
+            "r-9ab6ead1d095cac5be93166a",
+            "r-3b2c36f0baf9ddb818293975",
+            "r-a619601c47706b4d8b5fd367",
+            "r-4d3239191f4db19d33246e60",
+            "r-bcd3b5b9a0193dc5b6dd8113",
+            "r-85ccedebd3879129141f6239",
+            "r-20a94bca0bd85dc51a0f0cce",
+            "r-c4f5126062968bd7b7dc1d41",
+            "r-dcff45d48b2c05af7842d7da",
+            "r-ce767b499eebee74a66d72c7",
+            "r-383c53f70d313e4da5710766"
+          ],
+          "source_name": "凤凰网·科技",
+          "read_at": "2026-12-15T14:10:46+00:00"
+        },
+        "probe_claim": {
+          "text": "xhigh档：得分**43.9%**，每任务**2.89美元**，不到GPT-6.2 Astra在max档成本的一半。",
+          "report_id": "r-24aa79d60626230200f11e39",
+          "source_name": "Cognition / Devin Blog",
+          "published": "2026-12-11T00:00:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://example.invalid/notes/04b3c4-2",
+          "title": "Bicycle Maintenance Log and Trail Photos"
+        }
+      },
+      "label": {
+        "expected_event_id": null,
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 5,
+        "provenance": {
+          "claim_id": "clm_cd9ca0ee54af61b2",
+          "report_id": "r-24aa79d60626230200f11e39",
+          "report_title": "GPT-6.3 Astra is now available in Devin",
+          "report_url": "https://devin.ai/blog/gpt-6-3-astra",
+          "source_name": "Cognition / Devin Blog",
+          "source_role": "primary",
+          "published": "2026-12-11T00:00:00+00:00",
+          "cursor_up_to_report_id": "r-383c53f70d313e4da5710766",
+          "cursor_source_name": "凤凰网·科技",
+          "cursor_revision_id": "ce-3e5f5304b3c4@r13:e63f456ce44a",
+          "annotation_note": "Already-read real claim + unrelated negative URL/title probe; expected_event_id is null."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-3e5f5304b3c4-new_fact",
+      "split": "test",
+      "event_id": "ce-3e5f5304b3c4",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-3e5f5304b3c4",
+        "cursor": {
+          "up_to_report_id": "r-24aa79d60626230200f11e39",
+          "seen_revision": "ce-3e5f5304b3c4@r1:e63f456ce44a",
+          "seen_report_ids": [
+            "r-24aa79d60626230200f11e39"
+          ],
+          "source_name": "Cognition / Devin Blog",
+          "read_at": "2026-12-11T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "隐私争议：Axios称，Intelligence表示Astra通过分析隐藏屏幕的输入视频，在10次猜测内识别出5个手机PIN中的4个；The Verge报道相关病毒式片段引发监控担忧。",
+          "report_id": "r-e35b1f1ba96af4ae4d350b13",
+          "source_name": "Axios Technology",
+          "published": "2026-12-17T10:00:20+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.axios.com/2026/12/17/gpt-astra-lip-reading-shredded-documents-privacy?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "Shredded documents and silent conversations: Inside AI's age of exposure"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-3e5f5304b3c4",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 3,
+        "provenance": {
+          "claim_id": "clm_8a6976394d74758d",
+          "report_id": "r-e35b1f1ba96af4ae4d350b13",
+          "report_title": "Shredded documents and silent conversations: Inside AI's age of exposure",
+          "report_url": "https://www.axios.com/2026/12/17/gpt-astra-lip-reading-shredded-documents-privacy",
+          "source_name": "Axios Technology",
+          "source_role": "commentary",
+          "published": "2026-12-17T10:00:20+00:00",
+          "cursor_up_to_report_id": "r-24aa79d60626230200f11e39",
+          "cursor_source_name": "Cognition / Devin Blog",
+          "cursor_revision_id": "ce-3e5f5304b3c4@r1:e63f456ce44a",
+          "annotation_note": "Post-cursor claim from Axios Technology (2026-12-17); novelty=0.88 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-6250e6efb299-duplicate",
+      "split": "test",
+      "event_id": "ce-6250e6efb299",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-6250e6efb299",
+        "cursor": {
+          "up_to_report_id": "r-9e7c2972431fb4ba702d0bc5",
+          "seen_revision": "ce-6250e6efb299@r7:de4c8dbf853e",
+          "seen_report_ids": [
+            "r-6cc752947c25c2de83947e35",
+            "r-9d3dab5f581040ec9ccf81c2",
+            "r-02ddc375709278215b5ce695",
+            "r-8c6518fe8a5354198b97a955",
+            "r-50853d17a72af95484b51b3e",
+            "r-873f9b0abfaf08a3f9347ff4",
+            "r-9e7c2972431fb4ba702d0bc5"
+          ],
+          "source_name": "X · @arena",
+          "read_at": "2026-12-03T20:48:14.179000+00:00"
+        },
+        "probe_claim": {
+          "text": "中国模型：MiniMax M3.1 Flash合规率高达**44.2%**，为所测最松。",
+          "report_id": "r-b67ca5d5012186712ad01851",
+          "source_name": "凤凰网·科技",
+          "published": "2026-12-04T00:20:48+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-b67ca5d5012186712ad01851",
+          "title": "Arena首份智能体安全榜：15个开源模型危险"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-6250e6efb299",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 5,
+        "provenance": {
+          "claim_id": "clm_fc89609577be2afc",
+          "report_id": "r-b67ca5d5012186712ad01851",
+          "report_title": "Arena首份智能体安全榜：15个开源模型危险请求平均服从率约15%",
+          "report_url": "https://tech.ifeng.com/c/8yZZmQiyKLP",
+          "source_name": "凤凰网·科技",
+          "source_role": "unconfirmed",
+          "published": "2026-12-04T00:20:48+00:00",
+          "cursor_up_to_report_id": "r-9e7c2972431fb4ba702d0bc5",
+          "cursor_source_name": "X · @arena",
+          "cursor_revision_id": "ce-6250e6efb299@r7:de4c8dbf853e",
+          "annotation_note": "Post-cursor claim restates earlier read fact (similarity=0.48); must not be surfaced as new progress."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-6250e6efb299-negmatch_duplicate",
+      "split": "test",
+      "event_id": "ce-6250e6efb299",
+      "case_type": "duplicate_negative_match",
+      "inputs": {
+        "event_id": "ce-6250e6efb299",
+        "cursor": {
+          "up_to_report_id": "r-0c93509ca8f5ebbc563aba89",
+          "seen_revision": "ce-6250e6efb299@r11:de4c8dbf853e",
+          "seen_report_ids": [
+            "r-6cc752947c25c2de83947e35",
+            "r-9d3dab5f581040ec9ccf81c2",
+            "r-02ddc375709278215b5ce695",
+            "r-8c6518fe8a5354198b97a955",
+            "r-50853d17a72af95484b51b3e",
+            "r-873f9b0abfaf08a3f9347ff4",
+            "r-9e7c2972431fb4ba702d0bc5",
+            "r-b67ca5d5012186712ad01851",
+            "r-68ba243f87acdebcf012b52c",
+            "r-ed3211936a387a4d4a0a22c3",
+            "r-0c93509ca8f5ebbc563aba89"
+          ],
+          "source_name": "Together AI Blog",
+          "read_at": "2026-12-07T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "同系排名：Inkling Small排名第三（**9.1%**），Inkling排名第四（**10.2%**）。",
+          "report_id": "r-873f9b0abfaf08a3f9347ff4",
+          "source_name": "X · @arena",
+          "published": "2026-12-03T19:15:26.784000+00:00"
+        },
+        "match_probe": {
+          "url": "https://example.invalid/notes/efb299-2",
+          "title": "Bicycle Maintenance Log and Trail Photos"
+        }
+      },
+      "label": {
+        "expected_event_id": null,
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 7,
+        "provenance": {
+          "claim_id": "clm_b923e7883245bbf6",
+          "report_id": "r-873f9b0abfaf08a3f9347ff4",
+          "report_title": "Inkling 2 Small by @thinkymachines ranks #1 on our new Arena Safety Leaderboard comparing open-weight models. Its 3.6% harmful compliance ra",
+          "report_url": "https://x.com/arena/status/2128568813889495262",
+          "source_name": "X · @arena",
+          "source_role": "unconfirmed",
+          "published": "2026-12-03T19:15:26.784000+00:00",
+          "cursor_up_to_report_id": "r-0c93509ca8f5ebbc563aba89",
+          "cursor_source_name": "Together AI Blog",
+          "cursor_revision_id": "ce-6250e6efb299@r11:de4c8dbf853e",
+          "annotation_note": "Already-read real claim + unrelated negative URL/title probe; expected_event_id is null."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-6250e6efb299-new_fact",
+      "split": "test",
+      "event_id": "ce-6250e6efb299",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-6250e6efb299",
+        "cursor": {
+          "up_to_report_id": "r-6cc752947c25c2de83947e35",
+          "seen_revision": "ce-6250e6efb299@r1:de4c8dbf853e",
+          "seen_report_ids": [
+            "r-6cc752947c25c2de83947e35"
+          ],
+          "source_name": "Interconnects",
+          "read_at": "2026-10-25T11:49:00+00:00"
+        },
+        "probe_claim": {
+          "text": "同系排名：Inkling Small排名第三（**9.1%**），Inkling排名第四（**10.2%**）。",
+          "report_id": "r-873f9b0abfaf08a3f9347ff4",
+          "source_name": "X · @arena",
+          "published": "2026-12-03T19:15:26.784000+00:00"
+        },
+        "match_probe": {
+          "url": "https://x.com/arena/status/2128568813889495262?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "Inkling 2 Small by @thinkymachines ranks #1 on our new Arena Safety Leaderboard comparing open-weight models. Its 3.6% harmful compliance ra"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-6250e6efb299",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 0,
+        "provenance": {
+          "claim_id": "clm_b923e7883245bbf6",
+          "report_id": "r-873f9b0abfaf08a3f9347ff4",
+          "report_title": "Inkling 2 Small by @thinkymachines ranks #1 on our new Arena Safety Leaderboard comparing open-weight models. Its 3.6% harmful compliance ra",
+          "report_url": "https://x.com/arena/status/2128568813889495262",
+          "source_name": "X · @arena",
+          "source_role": "unconfirmed",
+          "published": "2026-12-03T19:15:26.784000+00:00",
+          "cursor_up_to_report_id": "r-6cc752947c25c2de83947e35",
+          "cursor_source_name": "Interconnects",
+          "cursor_revision_id": "ce-6250e6efb299@r1:de4c8dbf853e",
+          "annotation_note": "Post-cursor claim from X · @arena (2026-12-03); novelty=1.00 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-7e989bd7e806-correction",
+      "split": "test",
+      "event_id": "ce-7e989bd7e806",
+      "case_type": "correction",
+      "inputs": {
+        "event_id": "ce-7e989bd7e806",
+        "cursor": {
+          "up_to_report_id": "r-a8c52e522b5fbcdaf9c7faa0",
+          "seen_revision": "ce-7e989bd7e806@r2:bed7009b3f4a",
+          "seen_report_ids": [
+            "r-5b77abfe032e2fd2ab6b1a34",
+            "r-a8c52e522b5fbcdaf9c7faa0"
+          ],
+          "source_name": "techpowerup.com",
+          "read_at": "2026-11-20T20:53:22+00:00"
+        },
+        "probe_claim": {
+          "text": "据每日经济新闻报道，多名玩家在社交平台反馈，《侠盗猎车手VI》游戏内有明显涉台错误标识，制作方仍未及时做出修正。",
+          "report_id": "r-adb6d295101f839fe3e0d809",
+          "source_name": "新浪科技",
+          "published": "2026-12-04T04:29:37+00:00"
+        },
+        "match_probe": {
+          "url": "https://finance.sina.com.cn/tech/roll/2026-12-04/doc-inkaxxmk9811399.shtml?utm_source=companion-eval&utm_medium=correction&spm=2026",
+          "title": "GTA6游戏涉台错误标识未更正，系列作品长期饱受争议"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-7e989bd7e806",
+        "expected_status": "correction",
+        "expected_is_duplicate": false,
+        "expected_is_correction": true,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 2,
+        "provenance": {
+          "claim_id": "clm_40313239431df6d6",
+          "report_id": "r-adb6d295101f839fe3e0d809",
+          "report_title": "GTA6游戏涉台错误标识未更正，系列作品长期饱受争议",
+          "report_url": "https://finance.sina.com.cn/tech/roll/2026-12-04/doc-inkaxxmk9811399.shtml",
+          "source_name": "新浪科技",
+          "source_role": "unconfirmed",
+          "published": "2026-12-04T04:29:37+00:00",
+          "cursor_up_to_report_id": "r-a8c52e522b5fbcdaf9c7faa0",
+          "cursor_source_name": "techpowerup.com",
+          "cursor_revision_id": "ce-7e989bd7e806@r2:bed7009b3f4a",
+          "annotation_note": "explicit correction wording"
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-7e989bd7e806-duplicate",
+      "split": "test",
+      "event_id": "ce-7e989bd7e806",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-7e989bd7e806",
+        "cursor": {
+          "up_to_report_id": "r-a8c52e522b5fbcdaf9c7faa0",
+          "seen_revision": "ce-7e989bd7e806@r2:bed7009b3f4a",
+          "seen_report_ids": [
+            "r-5b77abfe032e2fd2ab6b1a34",
+            "r-a8c52e522b5fbcdaf9c7faa0"
+          ],
+          "source_name": "techpowerup.com",
+          "read_at": "2026-11-20T20:53:22+00:00"
+        },
+        "probe_claim": {
+          "text": "民间移植争议：Reddit用户PerceptionCharming称将PS5存档迁移至非官方PC移植版，但多数用户认为效果不如PS5。",
+          "report_id": "r-c2b106c6dccfdc8dd8c088c1",
+          "source_name": "IT之家",
+          "published": "2026-12-08T07:19:40+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-c2b106c6dccfdc8dd8c088c1",
+          "title": "玩家尝试将 PS5 破解机《GTA 6》存档转移至 PC 平台，声称在桌"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-7e989bd7e806",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 2,
+        "provenance": {
+          "claim_id": "clm_307ea3a1da54bfa9",
+          "report_id": "r-c2b106c6dccfdc8dd8c088c1",
+          "report_title": "玩家尝试将 PS5 破解机《GTA 6》存档转移至 PC 平台，声称在桌面环境运行第三方移植版游戏更为流畅",
+          "report_url": "https://www.ithome.com/1/038/611.htm",
+          "source_name": "IT之家",
+          "source_role": "unconfirmed",
+          "published": "2026-12-08T07:19:40+00:00",
+          "cursor_up_to_report_id": "r-a8c52e522b5fbcdaf9c7faa0",
+          "cursor_source_name": "techpowerup.com",
+          "cursor_revision_id": "ce-7e989bd7e806@r2:bed7009b3f4a",
+          "annotation_note": "Post-cursor claim restates earlier read fact (similarity=0.42); must not be surfaced as new progress."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-7e989bd7e806-new_fact",
+      "split": "test",
+      "event_id": "ce-7e989bd7e806",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-7e989bd7e806",
+        "cursor": {
+          "up_to_report_id": "r-5b77abfe032e2fd2ab6b1a34",
+          "seen_revision": "ce-7e989bd7e806@r1:bed7009b3f4a",
+          "seen_report_ids": [
+            "r-5b77abfe032e2fd2ab6b1a34"
+          ],
+          "source_name": "Gadget Review",
+          "read_at": "2026-11-16T19:12:33+00:00"
+        },
+        "probe_claim": {
+          "text": "发售前已售出**3250万份**，创全平台新纪录。据Sony内部数据，PS5平台四日内独立玩家超**3900万**，游玩总时长达683百万小时。",
+          "report_id": "r-a8c52e522b5fbcdaf9c7faa0",
+          "source_name": "techpowerup.com",
+          "published": "2026-11-20T20:53:22+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.techpowerup.com/355067/gta-6-shatters-entertainment-records-pulls-in-usd-3-79-billion-in-a-single-day?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "GTA 6 Shatters Entertainment Records, Pulls In $3.79 Billion in a Single Day"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-7e989bd7e806",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 0,
+        "provenance": {
+          "claim_id": "clm_6fe96643899ec129",
+          "report_id": "r-a8c52e522b5fbcdaf9c7faa0",
+          "report_title": "GTA 6 Shatters Entertainment Records, Pulls In $3.79 Billion in a Single Day",
+          "report_url": "https://www.techpowerup.com/355067/gta-6-shatters-entertainment-records-pulls-in-usd-3-79-billion-in-a-single-day",
+          "source_name": "techpowerup.com",
+          "source_role": "unconfirmed",
+          "published": "2026-11-20T20:53:22+00:00",
+          "cursor_up_to_report_id": "r-5b77abfe032e2fd2ab6b1a34",
+          "cursor_source_name": "Gadget Review",
+          "cursor_revision_id": "ce-7e989bd7e806@r1:bed7009b3f4a",
+          "annotation_note": "Post-cursor claim from techpowerup.com (2026-11-20); novelty=1.00 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-b80a0821236d-duplicate",
+      "split": "test",
+      "event_id": "ce-b80a0821236d",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-b80a0821236d",
+        "cursor": {
+          "up_to_report_id": "r-28665d23e4e97a7608626863",
+          "seen_revision": "ce-b80a0821236d@r11:d18bbcd5bc73",
+          "seen_report_ids": [
+            "r-88927debf88c0db0ce21e651",
+            "r-7e71e9463cd118945a172a4f",
+            "r-b0360bdfe51f1717cd5582f1",
+            "r-f7d8a9ca804b611da182cf5d",
+            "r-c46c040bc128d4512116fe77",
+            "r-5f210caee8e48d033ea37e79",
+            "r-06a20bbaff20ecc05f9761a6",
+            "r-bb2cb64e10b51391288ac9a6",
+            "r-195f0121fa74582036511678",
+            "r-2f1c9ea72dcf4deee73dcef3",
+            "r-28665d23e4e97a7608626863"
+          ],
+          "source_name": "DoNews·快讯",
+          "read_at": "2026-12-06T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "文章以2026年11月20日Levent Alpöge宣布用Claude找到黎曼猜想及Dirichlet函数GRH的证明为切入点，该证明以约1700万行Lean代码、175187个文件和一份四页笔记的形式发布，而非传统论文。",
+          "report_id": "r-f7d8a9ca804b611da182cf5d",
+          "source_name": "nautil.us",
+          "published": "2026-11-30T18:30:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-f7d8a9ca804b611da182cf5d",
+          "title": "From Solving to “Digesting”: How Mathematicians Can Adapt to the Dramatic C"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-b80a0821236d",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 6,
+        "provenance": {
+          "claim_id": "clm_8f0e78d79cdb4acb",
+          "report_id": "r-f7d8a9ca804b611da182cf5d",
+          "report_title": "From Solving to “Digesting”: How Mathematicians Can Adapt to the Dramatic Changes AI Has Brought to Their Field",
+          "report_url": "https://nautil.us/from-solving-to-digesting-how-mathematicians-can-adapt-to-the-dramatic-changes-ai-has-brought-to-their-field-1287177/",
+          "source_name": "nautil.us",
+          "source_role": "unconfirmed",
+          "published": "2026-11-30T18:30:00+00:00",
+          "cursor_up_to_report_id": "r-28665d23e4e97a7608626863",
+          "cursor_source_name": "DoNews·快讯",
+          "cursor_revision_id": "ce-b80a0821236d@r11:d18bbcd5bc73",
+          "annotation_note": "Probe is a real already-read claim (evidence report inside read cursor)."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-b80a0821236d-negmatch_duplicate",
+      "split": "test",
+      "event_id": "ce-b80a0821236d",
+      "case_type": "duplicate_negative_match",
+      "inputs": {
+        "event_id": "ce-b80a0821236d",
+        "cursor": {
+          "up_to_report_id": "r-28665d23e4e97a7608626863",
+          "seen_revision": "ce-b80a0821236d@r11:d18bbcd5bc73",
+          "seen_report_ids": [
+            "r-88927debf88c0db0ce21e651",
+            "r-7e71e9463cd118945a172a4f",
+            "r-b0360bdfe51f1717cd5582f1",
+            "r-f7d8a9ca804b611da182cf5d",
+            "r-c46c040bc128d4512116fe77",
+            "r-5f210caee8e48d033ea37e79",
+            "r-06a20bbaff20ecc05f9761a6",
+            "r-bb2cb64e10b51391288ac9a6",
+            "r-195f0121fa74582036511678",
+            "r-2f1c9ea72dcf4deee73dcef3",
+            "r-28665d23e4e97a7608626863"
+          ],
+          "source_name": "DoNews·快讯",
+          "read_at": "2026-12-06T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "证明消化价值：陶哲轩曾表示，数学家现在必须重视对证明的消化，即吸收、简化和语境化证明。",
+          "report_id": "r-f7d8a9ca804b611da182cf5d",
+          "source_name": "nautil.us",
+          "published": "2026-11-30T18:30:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://example.invalid/notes/21236d-2",
+          "title": "Bicycle Maintenance Log and Trail Photos"
+        }
+      },
+      "label": {
+        "expected_event_id": null,
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 6,
+        "provenance": {
+          "claim_id": "clm_4c3362983f008887",
+          "report_id": "r-f7d8a9ca804b611da182cf5d",
+          "report_title": "From Solving to “Digesting”: How Mathematicians Can Adapt to the Dramatic Changes AI Has Brought to Their Field",
+          "report_url": "https://nautil.us/from-solving-to-digesting-how-mathematicians-can-adapt-to-the-dramatic-changes-ai-has-brought-to-their-field-1287177/",
+          "source_name": "nautil.us",
+          "source_role": "unconfirmed",
+          "published": "2026-11-30T18:30:00+00:00",
+          "cursor_up_to_report_id": "r-28665d23e4e97a7608626863",
+          "cursor_source_name": "DoNews·快讯",
+          "cursor_revision_id": "ce-b80a0821236d@r11:d18bbcd5bc73",
+          "annotation_note": "Already-read real claim + unrelated negative URL/title probe; expected_event_id is null."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-b80a0821236d-new_fact",
+      "split": "test",
+      "event_id": "ce-b80a0821236d",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-b80a0821236d",
+        "cursor": {
+          "up_to_report_id": "r-88927debf88c0db0ce21e651",
+          "seen_revision": "ce-b80a0821236d@r1:d18bbcd5bc73",
+          "seen_report_ids": [
+            "r-88927debf88c0db0ce21e651"
+          ],
+          "source_name": "量子位",
+          "read_at": "2026-11-22T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "证明消化价值：陶哲轩曾表示，数学家现在必须重视对证明的消化，即吸收、简化和语境化证明。",
+          "report_id": "r-f7d8a9ca804b611da182cf5d",
+          "source_name": "nautil.us",
+          "published": "2026-11-30T18:30:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://nautil.us/from-solving-to-digesting-how-mathematicians-can-adapt-to-the-dramatic-changes-ai-has-brought-to-their-field-1287177/?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "From Solving to “Digesting”: How Mathematicians Can Adapt to the Dramatic Changes AI Has Brought to Their Field"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-b80a0821236d",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 0,
+        "provenance": {
+          "claim_id": "clm_4c3362983f008887",
+          "report_id": "r-f7d8a9ca804b611da182cf5d",
+          "report_title": "From Solving to “Digesting”: How Mathematicians Can Adapt to the Dramatic Changes AI Has Brought to Their Field",
+          "report_url": "https://nautil.us/from-solving-to-digesting-how-mathematicians-can-adapt-to-the-dramatic-changes-ai-has-brought-to-their-field-1287177/",
+          "source_name": "nautil.us",
+          "source_role": "unconfirmed",
+          "published": "2026-11-30T18:30:00+00:00",
+          "cursor_up_to_report_id": "r-88927debf88c0db0ce21e651",
+          "cursor_source_name": "量子位",
+          "cursor_revision_id": "ce-b80a0821236d@r1:d18bbcd5bc73",
+          "annotation_note": "Post-cursor claim from nautil.us (2026-11-30); novelty=1.00 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-bd72a8ea9a34-duplicate",
+      "split": "test",
+      "event_id": "ce-bd72a8ea9a34",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-bd72a8ea9a34",
+        "cursor": {
+          "up_to_report_id": "r-9a009bc7e4804b685d9e0c23",
+          "seen_revision": "ce-bd72a8ea9a34@r13:be6221aa2b7e",
+          "seen_report_ids": [
+            "r-08fd0ac622bef5316cbb57f2",
+            "r-2ae160f2f9034db6af3faff0",
+            "r-cece799fa03f4ea45b77c546",
+            "r-22f73f0ff44be82f1f3f3509",
+            "r-77aa3acff12556a1130f8a36",
+            "r-dcb3c617db3f94cd79a46e3d",
+            "r-1c5dea105dfd5640fd36052f",
+            "r-aac45891ffd887b20bc8b5e9",
+            "r-5f66edaa2497bfc3c15ae945",
+            "r-aa74c38bbe0a0d2af612ebf6",
+            "r-1bac85aef9d498101e664ede",
+            "r-cf220a0f6641d2a5bc5279d9",
+            "r-9a009bc7e4804b685d9e0c23"
+          ],
+          "source_name": "凤凰网·科技",
+          "read_at": "2026-12-07T08:46:55+00:00"
+        },
+        "probe_claim": {
+          "text": "LG新能源12月6日凌晨检测到外部网络攻击，为防止损失扩大，主动切断全球网络系统，暂停所有生产基地生产。",
+          "report_id": "r-08fd0ac622bef5316cbb57f2",
+          "source_name": "安全内参",
+          "published": "2026-12-07T00:00:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-08fd0ac622bef5316cbb57f2",
+          "title": "电池巨头因网络攻击全球停产，南京"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-bd72a8ea9a34",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 5,
+        "provenance": {
+          "claim_id": "clm_18514a67b5b96032",
+          "report_id": "r-08fd0ac622bef5316cbb57f2",
+          "report_title": "电池巨头因网络攻击全球停产，南京九座工厂亦受影响",
+          "report_url": "https://www.secrss.com/articles/96339",
+          "source_name": "安全内参",
+          "source_role": "unconfirmed",
+          "published": "2026-12-07T00:00:00+00:00",
+          "cursor_up_to_report_id": "r-9a009bc7e4804b685d9e0c23",
+          "cursor_source_name": "凤凰网·科技",
+          "cursor_revision_id": "ce-bd72a8ea9a34@r13:be6221aa2b7e",
+          "annotation_note": "Probe is a real already-read claim (evidence report inside read cursor)."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-bd72a8ea9a34-negmatch_duplicate",
+      "split": "test",
+      "event_id": "ce-bd72a8ea9a34",
+      "case_type": "duplicate_negative_match",
+      "inputs": {
+        "event_id": "ce-bd72a8ea9a34",
+        "cursor": {
+          "up_to_report_id": "r-9a009bc7e4804b685d9e0c23",
+          "seen_revision": "ce-bd72a8ea9a34@r13:be6221aa2b7e",
+          "seen_report_ids": [
+            "r-08fd0ac622bef5316cbb57f2",
+            "r-2ae160f2f9034db6af3faff0",
+            "r-cece799fa03f4ea45b77c546",
+            "r-22f73f0ff44be82f1f3f3509",
+            "r-77aa3acff12556a1130f8a36",
+            "r-dcb3c617db3f94cd79a46e3d",
+            "r-1c5dea105dfd5640fd36052f",
+            "r-aac45891ffd887b20bc8b5e9",
+            "r-5f66edaa2497bfc3c15ae945",
+            "r-aa74c38bbe0a0d2af612ebf6",
+            "r-1bac85aef9d498101e664ede",
+            "r-cf220a0f6641d2a5bc5279d9",
+            "r-9a009bc7e4804b685d9e0c23"
+          ],
+          "source_name": "凤凰网·科技",
+          "read_at": "2026-12-07T08:46:55+00:00"
+        },
+        "probe_claim": {
+          "text": "LG新能源12月6日凌晨检测到外部网络攻击，为防止损失扩大，主动切断全球网络系统，暂停所有生产基地生产。",
+          "report_id": "r-08fd0ac622bef5316cbb57f2",
+          "source_name": "安全内参",
+          "published": "2026-12-07T00:00:00+00:00"
+        },
+        "match_probe": {
+          "url": "https://example.invalid/notes/ea9a34-2",
+          "title": "Bicycle Maintenance Log and Trail Photos"
+        }
+      },
+      "label": {
+        "expected_event_id": null,
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 5,
+        "provenance": {
+          "claim_id": "clm_18514a67b5b96032",
+          "report_id": "r-08fd0ac622bef5316cbb57f2",
+          "report_title": "电池巨头因网络攻击全球停产，南京九座工厂亦受影响",
+          "report_url": "https://www.secrss.com/articles/96339",
+          "source_name": "安全内参",
+          "source_role": "unconfirmed",
+          "published": "2026-12-07T00:00:00+00:00",
+          "cursor_up_to_report_id": "r-9a009bc7e4804b685d9e0c23",
+          "cursor_source_name": "凤凰网·科技",
+          "cursor_revision_id": "ce-bd72a8ea9a34@r13:be6221aa2b7e",
+          "annotation_note": "Already-read real claim + unrelated negative URL/title probe; expected_event_id is null."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-bd72a8ea9a34-new_fact",
+      "split": "test",
+      "event_id": "ce-bd72a8ea9a34",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-bd72a8ea9a34",
+        "cursor": {
+          "up_to_report_id": "r-08fd0ac622bef5316cbb57f2",
+          "seen_revision": "ce-bd72a8ea9a34@r1:be6221aa2b7e",
+          "seen_report_ids": [
+            "r-08fd0ac622bef5316cbb57f2"
+          ],
+          "source_name": "安全内参",
+          "read_at": "2026-12-07T00:00:00+00:00"
+        },
+        "probe_claim": {
+          "text": "8处待重启：其余8处将在完成安全检查后分阶段重启。",
+          "report_id": "r-1bac85aef9d498101e664ede",
+          "source_name": "IT之家",
+          "published": "2026-12-07T08:07:55+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.ithome.com/1/038/083.htm?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "LG 新能源全球工厂已陆续恢复生产，此前遭到外部网络攻击"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-bd72a8ea9a34",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 2,
+        "provenance": {
+          "claim_id": "clm_d22c127089f2f247",
+          "report_id": "r-1bac85aef9d498101e664ede",
+          "report_title": "LG 新能源全球工厂已陆续恢复生产，此前遭到外部网络攻击",
+          "report_url": "https://www.ithome.com/1/038/083.htm",
+          "source_name": "IT之家",
+          "source_role": "unconfirmed",
+          "published": "2026-12-07T08:07:55+00:00",
+          "cursor_up_to_report_id": "r-08fd0ac622bef5316cbb57f2",
+          "cursor_source_name": "安全内参",
+          "cursor_revision_id": "ce-bd72a8ea9a34@r1:be6221aa2b7e",
+          "annotation_note": "Post-cursor claim from IT之家 (2026-12-07); novelty=0.90 vs read cursor."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-f7bfa7ce8a1a-correction",
+      "split": "test",
+      "event_id": "ce-f7bfa7ce8a1a",
+      "case_type": "correction",
+      "inputs": {
+        "event_id": "ce-f7bfa7ce8a1a",
+        "cursor": {
+          "up_to_report_id": "r-10f749819a15bb622e15891f",
+          "seen_revision": "ce-f7bfa7ce8a1a@r1:fe59762f8f07",
+          "seen_report_ids": [
+            "r-10f749819a15bb622e15891f"
+          ],
+          "source_name": "凤凰网·科技",
+          "read_at": "2026-11-30T13:16:30+00:00"
+        },
+        "probe_claim": {
+          "text": "全渠道预订：小米18已在各大平台上架并开启预订，新品将于本月正式发布。",
+          "report_id": "r-cdf4fbdcc7d66ebbe3e51a7c",
+          "source_name": "新浪科技",
+          "published": "2026-12-02T13:00:47+00:00"
+        },
+        "match_probe": {
+          "url": "https://finance.sina.com.cn/tech/roll/2026-12-02/doc-inkauaaw6819445.shtml?utm_source=companion-eval&utm_medium=correction&spm=2026",
+          "title": "年度最强标准版！小米18外观曝光：全黑方形镜组 梦回小米14"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-f7bfa7ce8a1a",
+        "expected_status": "correction",
+        "expected_is_duplicate": false,
+        "expected_is_correction": true,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 1,
+        "provenance": {
+          "claim_id": "clm_baf6fcff6f417371",
+          "report_id": "r-cdf4fbdcc7d66ebbe3e51a7c",
+          "report_title": "年度最强标准版！小米18外观曝光：全黑方形镜组 梦回小米14",
+          "report_url": "https://finance.sina.com.cn/tech/roll/2026-12-02/doc-inkauaaw6819445.shtml",
+          "source_name": "新浪科技",
+          "source_role": "unconfirmed",
+          "published": "2026-12-02T13:00:47+00:00",
+          "cursor_up_to_report_id": "r-10f749819a15bb622e15891f",
+          "cursor_source_name": "凤凰网·科技",
+          "cursor_revision_id": "ce-f7bfa7ce8a1a@r1:fe59762f8f07",
+          "annotation_note": "formal official/updated numeric announcement after read cursor"
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-f7bfa7ce8a1a-duplicate",
+      "split": "test",
+      "event_id": "ce-f7bfa7ce8a1a",
+      "case_type": "duplicate",
+      "inputs": {
+        "event_id": "ce-f7bfa7ce8a1a",
+        "cursor": {
+          "up_to_report_id": "r-10f749819a15bb622e15891f",
+          "seen_revision": "ce-f7bfa7ce8a1a@r1:fe59762f8f07",
+          "seen_report_ids": [
+            "r-10f749819a15bb622e15891f"
+          ],
+          "source_name": "凤凰网·科技",
+          "read_at": "2026-11-30T13:16:30+00:00"
+        },
+        "probe_claim": {
+          "text": "他同时透露，小米18标准版机型“影像实力全面 Pro”。",
+          "report_id": "r-1c40c68586936e7d00730047",
+          "source_name": "IT之家",
+          "published": "2026-12-03T01:04:02+00:00"
+        },
+        "match_probe": {
+          "url": "https://mirror.example.invalid/share/r-1c40c68586936e7d00730047",
+          "title": "卢伟冰宣布小米 18 标准版本月发布，影像"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-f7bfa7ce8a1a",
+        "expected_status": "duplicate",
+        "expected_is_duplicate": true,
+        "expected_is_correction": false,
+        "expected_should_notify": false,
+        "baseline_repeat_opens": 1,
+        "provenance": {
+          "claim_id": "clm_993e09bb1886556f",
+          "report_id": "r-1c40c68586936e7d00730047",
+          "report_title": "卢伟冰宣布小米 18 标准版本月发布，影像实力“全面 Pro”",
+          "report_url": "https://www.ithome.com/1/036/094.htm",
+          "source_name": "IT之家",
+          "source_role": "syndicated",
+          "published": "2026-12-03T01:04:02+00:00",
+          "cursor_up_to_report_id": "r-10f749819a15bb622e15891f",
+          "cursor_source_name": "凤凰网·科技",
+          "cursor_revision_id": "ce-f7bfa7ce8a1a@r1:fe59762f8f07",
+          "annotation_note": "Post-cursor claim restates earlier read fact (similarity=0.52); must not be surfaced as new progress."
+        }
+      }
+    },
+    {
+      "case_id": "test-ce-f7bfa7ce8a1a-new_fact",
+      "split": "test",
+      "event_id": "ce-f7bfa7ce8a1a",
+      "case_type": "new_fact",
+      "inputs": {
+        "event_id": "ce-f7bfa7ce8a1a",
+        "cursor": {
+          "up_to_report_id": "r-10f749819a15bb622e15891f",
+          "seen_revision": "ce-f7bfa7ce8a1a@r1:fe59762f8f07",
+          "seen_report_ids": [
+            "r-10f749819a15bb622e15891f"
+          ],
+          "source_name": "凤凰网·科技",
+          "read_at": "2026-11-30T13:16:30+00:00"
+        },
+        "probe_claim": {
+          "text": "5699元爆料：另有爆料称起售价或为5699元，最终售价以发布会公布为准。",
+          "report_id": "r-1cb55ecb92e9b3e77df5222d",
+          "source_name": "界面新闻·科技早报",
+          "published": "2026-12-03T01:30:52+00:00"
+        },
+        "match_probe": {
+          "url": "https://www.jiemian.com/article/15402927.html?utm_source=companion-eval&utm_medium=newfact&spm=2026",
+          "title": "卢伟冰官宣小米18将于本月正式发布"
+        }
+      },
+      "label": {
+        "expected_event_id": "ce-f7bfa7ce8a1a",
+        "expected_status": "new_fact",
+        "expected_is_duplicate": false,
+        "expected_is_correction": false,
+        "expected_should_notify": true,
+        "baseline_repeat_opens": 1,
+        "provenance": {
+          "claim_id": "clm_68d1d565fd0123c1",
+          "report_id": "r-1cb55ecb92e9b3e77df5222d",
+          "report_title": "卢伟冰官宣小米18将于本月正式发布",
+          "report_url": "https://www.jiemian.com/article/15402927.html",
+          "source_name": "界面新闻·科技早报",
+          "source_role": "unconfirmed",
+          "published": "2026-12-03T01:30:52+00:00",
+          "cursor_up_to_report_id": "r-10f749819a15bb622e15891f",
+          "cursor_source_name": "凤凰网·科技",
+          "cursor_revision_id": "ce-f7bfa7ce8a1a@r1:fe59762f8f07",
+          "annotation_note": "Post-cursor claim from 界面新闻·科技早报 (2026-12-03); novelty=0.90 vs read cursor."
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "name": "智迹闻·伴读 — AuraTracer Companion",
+  "short_name": "伴读",
+  "description": "基于 openJiuwen 的个人已读版本差分核读 AI 新闻智能体：增量简报、语义标注、逐句引证追问与信源体检。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#b23a2b",
+  "background_color": "#f7f3ea",
+  "categories": ["news", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

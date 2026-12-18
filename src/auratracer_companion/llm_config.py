@@ -39,7 +39,7 @@ from openjiuwen.core.foundation.llm.schema.tool_call import ToolCall
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_USAGE_LEDGER = _REPO_ROOT / "data" / "runtime" / "demo-usage.jsonl"
 
-SUBQ_MODEL = "subq/subq-savant-1.4"
+SUBQ_MODEL = "subq-savant-1.4"
 SUBQ_BASE_URL = "https://api.subq.ai/v1"
 SUBQ_REASONING_EFFORT = "low"
 SUBQ_TEMPERATURE = 1

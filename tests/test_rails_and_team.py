@@ -420,7 +420,7 @@ def test_subq_config_and_usage_ledger_are_wired_without_hardcoded_secrets(tmp_pa
     ledger = tmp_path / "demo-usage.jsonl"
     cfg = load_llm_config(env={"SUBQ_API_KEY": "test-key-not-real"}, usage_ledger_path=ledger)
     assert cfg.configured is True
-    assert cfg.model_name == "subq/subq-savant-1.4"
+    assert cfg.model_name == "subq-savant-1.4"
     assert cfg.base_url == "https://api.subq.ai/v1"
     assert cfg.reasoning_effort == "low"
     assert cfg.temperature == 1.0
@@ -431,7 +431,7 @@ def test_subq_config_and_usage_ledger_are_wired_without_hardcoded_secrets(tmp_pa
     model = build_subq_model(cfg)
     assert isinstance(model, UsageLedgerModel)
     assert model.execution_mode == "openjiuwen_live_llm"
-    assert model.model_config.model_name == "subq/subq-savant-1.4"
+    assert model.model_config.model_name == "subq-savant-1.4"
     assert model.model_config.temperature == 1.0
     assert model.model_config.max_tokens == 16384
     assert model.model_config.reasoning.effort == "low"
@@ -461,7 +461,7 @@ def test_subq_config_and_usage_ledger_are_wired_without_hardcoded_secrets(tmp_pa
     assert len(lines) == 1
     rec = json.loads(lines[0])
     assert rec["execution_mode"] == "openjiuwen_live_llm"
-    assert rec["model"] == "subq/subq-savant-1.4"
+    assert rec["model"] == "subq-savant-1.4"
     assert rec["base_url"] == "https://api.subq.ai/v1"
     assert rec["reasoning_effort"] == "low"
     assert rec["temperature"] == 1.0

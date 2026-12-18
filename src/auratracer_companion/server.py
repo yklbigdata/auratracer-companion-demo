@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import Any
 
 import openjiuwen
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .corpus import AuraTracerCorpus, sanitize_public_payload
@@ -27,6 +29,10 @@ from .schema import ReadCursor
 from .team import CompanionAgentSystem, build_briefing
 
 _USER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_WEB_DIR = Path(__file__).resolve().parent / "web"
+_DEFAULT_EVAL_REPORT = _REPO_ROOT / "data" / "eval_report.json"
+_DEFAULT_SAMPLE_OPML = _REPO_ROOT / "data" / "sample_feeds.opml"
 
 
 class ReadRequest(BaseModel):
@@ -128,6 +134,8 @@ def create_app(
     usage_ledger_path: str | Path | None = None,
     memory_db_path: str | Path | None = None,
     thresholds: DiffThresholds | None = None,
+    eval_report_path: str | Path | None = None,
+    sample_opml_path: str | Path | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="AuraTracer Companion",
@@ -461,13 +469,28 @@ def create_app(
                     "was injected. Refusing to fabricate LLM output."
                 ),
             )
-        response = await system.qa(
-            user_id=user_id,
-            question=body.question,
-            event_id=body.event_id,
-            conversation_id=body.conversation_id,
-            session_id=body.session_id,
-        )
+        try:
+            response = await system.qa(
+                user_id=user_id,
+                question=body.question,
+                event_id=body.event_id,
+                conversation_id=body.conversation_id,
+                session_id=body.session_id,
+            )
+        except HTTPException:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            message = f"{type(exc).__name__}: {exc}"[:400]
+            api_key = getattr(system.llm_config, "api_key", "") or ""
+            if api_key and len(api_key) >= 6 and api_key in message:
+                message = message.replace(api_key, "[REDACTED]")
+            raise HTTPException(
+                status_code=502,
+                detail=(
+                    "LLM_CALL_FAILED: configured model call failed; refusing to "
+                    f"fabricate output. ({message})"
+                ),
+            ) from exc
         return sanitize_public_payload(response.model_dump(mode="json"))
 
     # ------------------------------------------------------------------ #
@@ -547,6 +570,80 @@ def create_app(
         user_id = _resolve_user(request)
         data = await memory.delete_user_data(user_id)
         return sanitize_public_payload(data)
+
+    # ------------------------------------------------------------------ #
+    # D6 evaluation summary + built-in sample OPML
+    # ------------------------------------------------------------------ #
+    @app.get("/api/companion/eval-summary")
+    async def eval_summary() -> dict[str, Any]:
+        report_path = (
+            Path(eval_report_path) if eval_report_path else _DEFAULT_EVAL_REPORT
+        )
+        if not report_path.is_file():
+            raise HTTPException(
+                status_code=404,
+                detail=(
+                    "EVAL_REPORT_NOT_FOUND: run "
+                    "`.venv/Scripts/python.exe scripts/run_eval_rsi.py` to generate "
+                    "data/eval_report.json"
+                ),
+            )
+        try:
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise HTTPException(
+                status_code=500, detail=f"EVAL_REPORT_INVALID_JSON: {exc}"
+            ) from exc
+        return sanitize_public_payload(report)
+
+    @app.get("/api/companion/sample-opml")
+    async def sample_opml() -> Response:
+        opml_path = (
+            Path(sample_opml_path) if sample_opml_path else _DEFAULT_SAMPLE_OPML
+        )
+        if not opml_path.is_file():
+            raise HTTPException(status_code=404, detail="SAMPLE_OPML_NOT_FOUND")
+        return Response(
+            content=opml_path.read_text(encoding="utf-8"),
+            media_type="application/xml; charset=utf-8",
+        )
+
+    # ------------------------------------------------------------------ #
+    # D5 Web UI + installable PWA static shell (registered after API routes)
+    # ------------------------------------------------------------------ #
+    if _WEB_DIR.is_dir():
+        _icons_dir = _WEB_DIR / "icons"
+
+        @app.get("/", include_in_schema=False)
+        async def web_index() -> FileResponse:
+            return FileResponse(
+                _WEB_DIR / "index.html", media_type="text/html; charset=utf-8"
+            )
+
+        @app.get("/manifest.json", include_in_schema=False)
+        async def web_manifest() -> FileResponse:
+            return FileResponse(
+                _WEB_DIR / "manifest.json",
+                media_type="application/manifest+json; charset=utf-8",
+            )
+
+        @app.get("/sw.js", include_in_schema=False)
+        async def web_service_worker() -> FileResponse:
+            response = FileResponse(
+                _WEB_DIR / "sw.js",
+                media_type="application/javascript; charset=utf-8",
+            )
+            response.headers["Service-Worker-Allowed"] = "/"
+            response.headers["Cache-Control"] = "no-cache"
+            return response
+
+        if _icons_dir.is_dir():
+            app.mount(
+                "/icons",
+                StaticFiles(directory=str(_icons_dir)),
+                name="web-icons",
+            )
+        app.mount("/static", StaticFiles(directory=str(_WEB_DIR)), name="web-static")
 
     return app
 
