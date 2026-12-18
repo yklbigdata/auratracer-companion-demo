@@ -1,0 +1,20 @@
+== AuraTracer Companion upstream repro #1 ==
+title: import openjiuwen.rsi raises ModuleNotFoundError for opentelemetry.exporter
+python: C:\Users\kyle\Downloads\auratracer-companion-demo\.venv\Scripts\python.exe
+openjiuwen version: 0.1.20.post1
+declared dependency opentelemetry-exporter-otlp-proto-common: NOT DECLARED
+  installed: NO
+declared dependency opentelemetry-exporter-otlp-proto-grpc: ["opentelemetry-exporter-otlp-proto-grpc >=1.25.0 ; extra == 'observability'"]
+  installed: NO
+declared dependency opentelemetry-exporter-otlp-proto-http: ["opentelemetry-exporter-otlp-proto-http >=1.25.0 ; extra == 'observability'"]
+  installed: NO
+command: python -c "import openjiuwen.rsi"
+returncode: 1
+stderr tail:
+    File "C:\Users\kyle\Downloads\auratracer-companion-demo\.venv\Lib\site-packages\openjiuwen\extensions\observability\span_record_processor.py", line 20, in <module>
+      from openjiuwen.extensions.observability.otlp_codec import (
+    File "C:\Users\kyle\Downloads\auratracer-companion-demo\.venv\Lib\site-packages\openjiuwen\extensions\observability\otlp_codec.py", line 14, in <module>
+      from opentelemetry.exporter.otlp.proto.common._internal.trace_encoder import encode_spans
+  ModuleNotFoundError: No module named 'opentelemetry.exporter'
+expected_error: ModuleNotFoundError: No module named 'opentelemetry.exporter'
+REPRODUCED: True

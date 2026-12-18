@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,7 +30,7 @@ from .schema import ReadCursor
 from .team import CompanionAgentSystem, build_briefing
 
 _USER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
-_REPO_ROOT = Path(__file__).resolve().parents[2]
+_REPO_ROOT = Path(os.environ.get("COMPANION_REPO_ROOT") or Path(__file__).resolve().parents[2])
 _WEB_DIR = Path(__file__).resolve().parent / "web"
 _DEFAULT_EVAL_REPORT = _REPO_ROOT / "data" / "eval_report.json"
 _DEFAULT_SAMPLE_OPML = _REPO_ROOT / "data" / "sample_feeds.opml"

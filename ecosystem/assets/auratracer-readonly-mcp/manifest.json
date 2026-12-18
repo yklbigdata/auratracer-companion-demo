@@ -1,0 +1,113 @@
+{
+  "schema": "openjiuwen-agentic-hub-asset-v1",
+  "asset_id": "auratracer-readonly-mcp",
+  "asset_type": "connector",
+  "subtype": "mcp_server",
+  "name": "auratracer-readonly-mcp",
+  "display_name": "AuraTracer Read-Only MCP Connector",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "description": "Standalone stdlib-only stdio JSON-RPC 2.0 MCP server exposing four read-only AuraTracer tools. Runs offline against data/seed_events.json or remotely against a read-only AuraTracer public API; strips private content_text and rejects cross-origin redirects and oversized responses.",
+  "entrypoint": "server.py",
+  "runtime": {
+    "python": ">=3.11",
+    "dependencies": [],
+    "transport": "stdio",
+    "protocol": "MCP JSON-RPC 2.0 (protocolVersion 2024-11-05)"
+  },
+  "compatibility": {
+    "openjiuwen": ">=0.1.20.post1"
+  },
+  "cli": {
+    "command": [
+      "python",
+      "ecosystem/assets/auratracer-readonly-mcp/server.py"
+    ],
+    "options": [
+      {
+        "flag": "--seed-path",
+        "default": "data/seed_events.json",
+        "description": "Offline corpus seed path."
+      },
+      {
+        "flag": "--base-url",
+        "default": "",
+        "description": "Optional remote read-only API base URL (https or loopback http). Overrides seed."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "name": "auratracer_search",
+      "description": "Search published event projections by keyword.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "maxLength": 200},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 20}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "auratracer_get_event",
+      "description": "Read one event with reports, versions, primary source basis and claims; no content_text.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "auratracer_version_diff",
+      "description": "Compare current claims against a stateless read boundary and return new facts, corrections, caveats and excluded already-read claims.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "event_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+          "up_to_report_id": {"type": "string", "maxLength": 120},
+          "up_to_source_name": {"type": "string", "maxLength": 200},
+          "seen_report_ids": {
+            "type": "array",
+            "items": {"type": "string", "maxLength": 120},
+            "maxItems": 500
+          }
+        },
+        "required": ["event_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "auratracer_opml_audit",
+      "description": "Audit OPML feeds against the public corpus; separates match_count from sample_size and enforces min_sample.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opml_xml": {"type": "string", "maxLength": 1000000},
+          "window_days": {"type": "integer", "minimum": 1, "maximum": 365},
+          "min_sample": {"type": "integer", "minimum": 1, "maximum": 1000}
+        },
+        "required": ["opml_xml"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "limits": {
+    "max_input_line_bytes": 65536,
+    "max_response_bytes": 2097152,
+    "max_tool_result_bytes": 524288,
+    "max_opml_bytes": 1000000,
+    "cross_origin_redirect": "rejected",
+    "private_content_text": "recursively stripped"
+  },
+  "safety": {
+    "read_only": true,
+    "no_private_content_text": true,
+    "untrusted_web_content": true,
+    "no_secrets": true
+  },
+  "publish_status": "待发布 / 仓库内附完整源码与验证脚本"
+}

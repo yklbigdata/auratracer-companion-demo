@@ -1,0 +1,12 @@
+== AuraTracer Companion upstream repro #2 ==
+title: SimpleMemoryIndex silently drops memory notes with IDs > 24 chars
+_BYTE_NUM_PER_ID: 24
+short_id length: 24 (mmmmmmmmmmmmmmmmmmmmmmmm)
+long_id  length: 34 (note-mmmmmmmmmmmmmmmmmmmmmmmmmmmmm)
+list_memories(user-short) returned: 1 doc(s)
+list_memories(user-long)  returned: 0 doc(s)
+get_by_id(user-long, long_id) found: True
+tracking key raw value length: 34 (not a multiple of 24: True)
+note: LongTermMemory.get_user_mem_by_page -> SearchManager.list_user_mem -> SimpleMemoryIndex.list_memories
+silent_drop_detected: True
+REPRODUCED: True

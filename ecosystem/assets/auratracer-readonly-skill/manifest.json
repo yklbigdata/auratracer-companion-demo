@@ -1,0 +1,79 @@
+{
+  "schema": "openjiuwen-agentic-hub-asset-v1",
+  "asset_id": "auratracer-readonly-skill",
+  "asset_type": "skill",
+  "name": "auratracer-readonly",
+  "display_name": "AuraTracer Read-Only Skill",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "description": "Read-only skill for querying AuraTracer public event projections: event search, event detail with evidence citations, and read-cursor delta briefings. Enforces pagination build_id/409 restart, citation contract, and prompt-injection boundaries.",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "openjiuwen": ">=0.1.20.post1",
+    "python": ">=3.11"
+  },
+  "inputs": [
+    {
+      "name": "base_url",
+      "type": "string",
+      "required": true,
+      "description": "Companion or public AuraTracer read-only base URL."
+    },
+    {
+      "name": "query",
+      "type": "string",
+      "required": false,
+      "description": "Keyword or topic for GET /api/companion/events?q=."
+    },
+    {
+      "name": "event_id",
+      "type": "string",
+      "required": false,
+      "description": "Public event id, e.g. ce-b529285c262b."
+    },
+    {
+      "name": "user_id",
+      "type": "string",
+      "required": false,
+      "description": "Header X-Companion-User for read cursor and briefing endpoints."
+    },
+    {
+      "name": "build_id",
+      "type": "string",
+      "required": false,
+      "description": "Public API publication build; keep unchanged across pagination."
+    }
+  ],
+  "outputs": [
+    {
+      "name": "events",
+      "type": "array",
+      "description": "Public event summaries without private content_text."
+    },
+    {
+      "name": "citations",
+      "type": "array",
+      "description": "Objects with evidence_id and http(s) source_url."
+    },
+    {
+      "name": "briefing",
+      "type": "object",
+      "description": "Personalized delta briefing entries including unchanged events."
+    }
+  ],
+  "invocation": {
+    "mode": "skill_prompt",
+    "instructions": "Load SKILL.md as the skill instructions, then call the documented read-only endpoints with the provided base_url."
+  },
+  "examples": "examples/sample_queries.json",
+  "safety": {
+    "read_only": true,
+    "no_private_content_text": true,
+    "untrusted_web_content": true,
+    "citation_required": true,
+    "reject_unsafe_opml_declarations": true,
+    "fail_closed_on_missing_evidence": true,
+    "secrets_included": false
+  },
+  "publish_status": "待发布 / 仓库内附完整源码与验证脚本"
+}

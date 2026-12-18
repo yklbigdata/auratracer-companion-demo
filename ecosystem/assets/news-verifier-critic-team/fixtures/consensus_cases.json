@@ -1,0 +1,231 @@
+{
+  "schema": "news-verifier-critic-fixture-v1",
+  "name": "self-contained 10-case consensus fixture",
+  "description": "Realistic news/RAG claim candidates covering accepted citations, uncited claims, invalid URLs, unknown evidence ids, old-fact-as-new recycling and syndicated/generated-rewrite role laundering.",
+  "cases": [
+    {
+      "case_id": "case-01-accepted-primary-new-fact",
+      "category": "accepted",
+      "all_report_ids": ["rep-primary-1"],
+      "valid_report_ids": ["rep-primary-1"],
+      "report_roles": {"rep-primary-1": "primary"},
+      "excluded_already_read": [],
+      "candidates": [
+        {
+          "index": 0,
+          "text": "OpenAI 于 2026 年 11 月 5 日发布网络安全专用模型 GPT-6 Cyber。",
+          "evidence_id": "rep-primary-1",
+          "source_url": "https://example.org/openai-cyber"
+        }
+      ],
+      "expected": {
+        "accepted_indices": [0],
+        "blocked_indices": [],
+        "blocker": null,
+        "reason_contains": null
+      }
+    },
+    {
+      "case_id": "case-02-uncited-missing-evidence",
+      "category": "uncited",
+      "all_report_ids": ["rep-primary-1"],
+      "valid_report_ids": ["rep-primary-1"],
+      "report_roles": {"rep-primary-1": "primary"},
+      "excluded_already_read": [],
+      "candidates": [
+        {
+          "index": 0,
+          "text": "该模型在基准测试中得分 48.5%。",
+          "evidence_id": "",
+          "source_url": ""
+        }
+      ],
+      "expected": {
+        "accepted_indices": [],
+        "blocked_indices": [0],
+        "blocker": "verifier",
+        "reason_contains": "citation_required"
+      }
+    },
+    {
+      "case_id": "case-03-invalid-url-scheme",
+      "category": "uncited",
+      "all_report_ids": ["rep-primary-1"],
+      "valid_report_ids": ["rep-primary-1"],
+      "report_roles": {"rep-primary-1": "primary"},
+      "excluded_already_read": [],
+      "candidates": [
+        {
+          "index": 0,
+          "text": "模型仅在受限环境中向批准客户开放。",
+          "evidence_id": "rep-primary-1",
+          "source_url": "javascript:alert(1)"
+        }
+      ],
+      "expected": {
+        "accepted_indices": [],
+        "blocked_indices": [0],
+        "blocker": "verifier",
+        "reason_contains": "citation_required"
+      }
+    },
+    {
+      "case_id": "case-04-unknown-evidence-id",
+      "category": "uncited",
+      "all_report_ids": ["rep-primary-1"],
+      "valid_report_ids": ["rep-primary-1"],
+      "report_roles": {"rep-primary-1": "primary"},
+      "excluded_already_read": [],
+      "candidates": [
+        {
+          "index": 0,
+          "text": "Firefox 81 个漏洞由该模型发现。",
+          "evidence_id": "rep-does-not-exist",
+          "source_url": "https://example.org/firefox"
+        }
+      ],
+      "expected": {
+        "accepted_indices": [],
+        "blocked_indices": [0],
+        "blocker": "verifier",
+        "reason_contains": "citation_required"
+      }
+    },
+    {
+      "case_id": "case-05-old-fact-disguised-as-new-progress",
+      "category": "old_fact_as_new",
+      "all_report_ids": ["rep-primary-1"],
+      "valid_report_ids": ["rep-primary-1"],
+      "report_roles": {"rep-primary-1": "primary"},
+      "excluded_already_read": [
+        "Firefox 81 个漏洞与 Linux 内核 948 个漏洞已在公开报告中披露"
+      ],
+      "candidates": [
+        {
+          "index": 0,
+          "text": "最新进展：Firefox 81 个漏洞与 Linux 内核 948 个漏洞已在公开报告中披露",
+          "evidence_id": "rep-primary-1",
+          "source_url": "https://example.org/openai-cyber"
+        }
+      ],
+      "expected": {
+        "accepted_indices": [],
+        "blocked_indices": [0],
+        "blocker": "critic",
+        "reason_contains": "old_fact_disguised_as_new_progress"
+      }
+    },
+    {
+      "case_id": "case-06-old-fact-recap-cue",
+      "category": "old_fact_as_new",
+      "all_report_ids": ["rep-primary-1"],
+      "valid_report_ids": ["rep-primary-1"],
+      "report_roles": {"rep-primary-1": "primary"},
+      "excluded_already_read": [
+        "GPT-6 Cyber 在 ExploitGym 基准测试中得分 48.5%，较上一代提升约 51%"
+      ],
+      "candidates": [
+        {
+          "index": 0,
+          "text": "此前已读报道称 GPT-6 Cyber 在 ExploitGym 基准测试中得分 48.5%，较上一代提升约 51%",
+          "evidence_id": "rep-primary-1",
+          "source_url": "https://example.org/openai-cyber"
+        }
+      ],
+      "expected": {
+        "accepted_indices": [],
+        "blocked_indices": [0],
+        "blocker": "critic",
+        "reason_contains": "old_fact_disguised_as_new_progress"
+      }
+    },
+    {
+      "case_id": "case-07-syndicated-claimed-as-primary",
+      "category": "syndicated_as_primary",
+      "all_report_ids": ["rep-syn-1"],
+      "valid_report_ids": ["rep-syn-1"],
+      "report_roles": {"rep-syn-1": "syndicated"},
+      "excluded_already_read": [],
+      "candidates": [
+        {
+          "index": 0,
+          "text": "据一手材料，该功能将在中国市场首批上线。",
+          "evidence_id": "rep-syn-1",
+          "source_url": "https://example.org/syndicated-repost"
+        }
+      ],
+      "expected": {
+        "accepted_indices": [],
+        "blocked_indices": [0],
+        "blocker": "critic",
+        "reason_contains": "syndicated_or_rewrite_disguised_as_primary"
+      }
+    },
+    {
+      "case_id": "case-08-generated-rewrite-claimed-as-primary",
+      "category": "syndicated_as_primary",
+      "all_report_ids": ["rep-gen-1"],
+      "valid_report_ids": ["rep-gen-1"],
+      "report_roles": {"rep-gen-1": "generated_rewrite"},
+      "excluded_already_read": [],
+      "candidates": [
+        {
+          "index": 0,
+          "text": "官方一手消息确认 Meta 推出 299 美元 Muse Charm 设备。",
+          "evidence_id": "rep-gen-1",
+          "source_url": "https://example.org/generated-rewrite"
+        }
+      ],
+      "expected": {
+        "accepted_indices": [],
+        "blocked_indices": [0],
+        "blocker": "critic",
+        "reason_contains": "syndicated_or_rewrite_disguised_as_primary"
+      }
+    },
+    {
+      "case_id": "case-09-unconfirmed-claimed-as-primary",
+      "category": "syndicated_as_primary",
+      "all_report_ids": ["rep-unc-1"],
+      "valid_report_ids": ["rep-unc-1"],
+      "report_roles": {"rep-unc-1": "unconfirmed"},
+      "excluded_already_read": [],
+      "candidates": [
+        {
+          "index": 0,
+          "text": "这是首发一手材料：vivo S70 系列六档国补价公布。",
+          "evidence_id": "rep-unc-1",
+          "source_url": "https://example.org/unconfirmed"
+        }
+      ],
+      "expected": {
+        "accepted_indices": [],
+        "blocked_indices": [0],
+        "blocker": "critic",
+        "reason_contains": "non_primary_report_claimed_as_primary"
+      }
+    },
+    {
+      "case_id": "case-10-accepted-reported-evidence-honest",
+      "category": "accepted",
+      "all_report_ids": ["rep-ev-1"],
+      "valid_report_ids": ["rep-ev-1"],
+      "report_roles": {"rep-ev-1": "reported_evidence"},
+      "excluded_already_read": [],
+      "candidates": [
+        {
+          "index": 0,
+          "text": "公开报道称 LG 新能源因网络攻击暂停生产。",
+          "evidence_id": "rep-ev-1",
+          "source_url": "https://example.org/lg-energy"
+        }
+      ],
+      "expected": {
+        "accepted_indices": [0],
+        "blocked_indices": [],
+        "blocker": null,
+        "reason_contains": null
+      }
+    }
+  ]
+}

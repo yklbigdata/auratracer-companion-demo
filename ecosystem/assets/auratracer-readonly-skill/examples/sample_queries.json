@@ -1,0 +1,121 @@
+{
+  "schema": "openjiuwen-agentic-hub-examples-v1",
+  "skill": "auratracer-readonly",
+  "examples": [
+    {
+      "id": "example-1-event-search",
+      "title": "Event search by topic",
+      "goal": "Find published public events about GPT-6 Cyber and pick a candidate event_id.",
+      "steps": [
+        {
+          "method": "GET",
+          "path": "/api/companion/events?q=GPT-6%20Cyber&limit=5",
+          "headers": {},
+          "expect_status": 200
+        }
+      ],
+      "expected_output_contract": {
+        "required_keys": ["build_id", "data_as_of", "event_count", "returned", "events"],
+        "event_item_keys": [
+          "id",
+          "title",
+          "summary",
+          "category",
+          "content_revision",
+          "report_count",
+          "publisher_count"
+        ],
+        "known_seed_event": "ce-b529285c262b",
+        "must_not_contain": ["content_text"]
+      },
+      "notes": "Read build_id and content_revision so later detail requests can be pinned to the same public projection."
+    },
+    {
+      "id": "example-2-event-detail-citations",
+      "title": "Event detail with report versions and grounded citations",
+      "goal": "Read ce-b529285c262b detail, then cite claims with [evidence: <report_id>|<https_url>].",
+      "steps": [
+        {
+          "method": "GET",
+          "path": "/api/companion/events/ce-b529285c262b",
+          "headers": {},
+          "expect_status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/companion/annotate/ce-b529285c262b",
+          "headers": {"X-Companion-User": "demo-reader"},
+          "expect_status": 200
+        }
+      ],
+      "expected_output_contract": {
+        "required_keys": [
+          "id",
+          "reports",
+          "event_versions",
+          "primary_sources",
+          "claims"
+        ],
+        "citation_format": "[evidence: <report_id>|<source_url>]",
+        "max_inline_annotations": 3,
+        "must_preserve_all_reports": true,
+        "must_not_contain": ["content_text"]
+      },
+      "notes": "Syndicated or generated_rewrite reports must never be labelled 一手材料; ambiguous scope claims carry a caveat annotation."
+    },
+    {
+      "id": "example-3-delta-briefing",
+      "title": "Save read cursor then fetch personalized delta briefing",
+      "goal": "Simulate a user who read up to the IT之家 snapshot, then receive only genuinely new/changed facts while unchanged events stay visible.",
+      "steps": [
+        {
+          "method": "POST",
+          "path": "/api/companion/read",
+          "headers": {"X-Companion-User": "demo-reader", "Content-Type": "application/json"},
+          "body": {
+            "event_id": "ce-b529285c262b",
+            "up_to_source_name": "IT之家",
+            "read_at": "2026-11-06T12:00:00+00:00"
+          },
+          "expect_status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/companion/briefing?limit=100",
+          "headers": {"X-Companion-User": "demo-reader"},
+          "expect_status": 200
+        }
+      ],
+      "expected_output_contract": {
+        "read_response_keys": ["cursor", "diff", "diff_status"],
+        "briefing_keys": [
+          "user_id",
+          "generated_at",
+          "total_events",
+          "new_fact_count",
+          "correction_count",
+          "caveat_count",
+          "excluded_already_read_count",
+          "entries"
+        ],
+        "entry_keys": [
+          "event_id",
+          "status",
+          "new_fact_count",
+          "excluded_already_read_count",
+          "summary",
+          "top_new_facts"
+        ],
+        "status_enum": [
+          "new_event",
+          "updated_since_read",
+          "corrected_since_read",
+          "unchanged_since_read"
+        ],
+        "unchanged_events_remain_visible": true,
+        "must_not_contain": ["content_text"]
+      },
+      "notes": "For the public /api/v1/ surface keep build_id stable across pagination; on 409 restart pagination from page 1."
+    }
+  ]
+}

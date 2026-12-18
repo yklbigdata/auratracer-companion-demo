@@ -333,6 +333,7 @@ class AuraTracerCorpus:
     ) -> None:
         self.seed_path = Path(
             seed_path
+            or os.environ.get("COMPANION_SEED_PATH")
             or os.environ.get("AURATRACER_SEED_PATH")
             or _DEFAULT_SEED_PATH
         )

@@ -613,11 +613,11 @@ class CompanionMemory:
     backend_name = "sqlite+openjiuwen.LongTermMemory"
 
     def __init__(self, db_path: str | Path | None = None, *, scope_id: str = "companion") -> None:
-        path = (
-            db_path
-            or os.environ.get("AURATRACER_MEMORY_DB")
-            or _DEFAULT_DB_PATH
-        )
+        data_dir = os.environ.get("COMPANION_DATA_DIR")
+        env_db = os.environ.get("COMPANION_MEMORY_DB") or os.environ.get("AURATRACER_MEMORY_DB")
+        if not env_db and data_dir:
+            env_db = str(Path(data_dir) / "companion_memory.db")
+        path = db_path or env_db or _DEFAULT_DB_PATH
         self.db_path = Path(path)
         self.scope_id = scope_id
         self.kv = SQLiteKVStore(self.db_path)

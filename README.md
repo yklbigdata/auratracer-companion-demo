@@ -1,0 +1,284 @@
+# 智迹闻「伴读」· AuraTracer Companion
+
+> 基于 **openJiuwen `0.1.20.post1`** 的个人已读版本差分核读 AI 新闻智能体
+> —— 不重复读旧闻、每句结论必有出处、转载不冒充一手、旧事实不包装成新进展。
+
+- **开源协议**：Apache-2.0（见根目录 `LICENSE`，所有生态资产同协议）
+- **核心依赖**：`openjiuwen==0.1.20.post1`（见 `pyproject.toml`）、FastAPI、uvicorn、httpx、Pydantic v2
+- **在线 DEMO**：<http://139.9.140.104>（2 vCPU / 2 GB ECS，使用本仓库 `Dockerfile` + `docker-compose.yml` 部署；若临时不可达可直接本地一键启动，见下文）
+- **可复现验证**：`.venv\Scripts\python.exe -m pytest -v`（43 个测试全绿）
+
+---
+
+## 一、项目定位
+
+「伴读」不是又一个新闻摘要器，而是**个人已读版本差分核读智能体**：
+
+1. 记住「你上次读到了哪个事件的哪几篇报道」（openJiuwen `LongTermMemory` 持久化已读游标）；
+2. 当同一事件出现新报道时，只提示**真正新增的事实、更正与口径风险**；
+3. 把**用户已读旧事实**从「新增」中排除，并压制「旧事实伪装成最新进展」；
+4. 所有输出句都必须带 `evidence_id` + `http(s)` 来源链接，缺证据就 **fail-closed 拒答**；
+5. 对来源角色保持诚实：`primary` / `syndicated` / `generated_rewrite` / `unconfirmed`
+   严格区分，转载或自动改写不得称为「一手材料」；
+6. 绝不读取、缓存或输出私有 `content_text` 原文正文，所有公开投影在入口与出口二次净化。
+
+一句话：**让 AI 帮你读「变化」，而不是替你重读「全文」。**
+
+---
+
+## 二、四个核心工作流
+
+| # | 工作流 | 入口 | 核心能力 | 关键实现 |
+|---|---|---|---|---|
+| 1 | **已读游标 → 增量简报** | `POST /api/companion/read`、`GET /api/companion/briefing` | 记录读到哪篇报道 / 哪个来源版本；输出 `new_facts`、`corrections`、`caveats`、`excluded_already_read`；**未变化事件仍保留在信息流（R1）** | `src/auratracer_companion/diff_engine.py`（`compute_version_diff`、`fact_is_covered`）、`team.py`（`build_briefing`） |
+| 2 | **原文语义标注** | `GET /api/companion/annotate/{event_id}` | 最多 3 条语义标注：`already_read → <small>`、`new_fact → <ins>`、`caveat → <sup>`；保留全部报道链接 | `diff_engine.py`（`build_annotations`、`render_annotated_html`、`annotate_event`）、`rails.py`（`enforce_annotations`） |
+| 3 | **事件追问（多智能体核验）** | `POST /api/companion/qa` | Reader → Verifier → Critic 工作流；4 个真实 `LocalFunction` 工具；严格双人共识 + Harness Rail；无 `SUBQ_API_KEY` 时返回 503 fail-closed | `team.py`（`CompanionAgentSystem`）、`tools.py`（`build_companion_tools`）、`rails.py`（`CompanionHarnessRail`） |
+| 4 | **信源体检（OPML 审计）** | `POST /api/companion/opml-audit` | 30 天窗口内计算每个订阅源相对「最早确认报道」的中位滞后；严格区分 `match_count` 与 `sample_size`；`sample_size < min_sample(3)` 时**只列出、不评价** | `src/auratracer_companion/opml_audit.py`（`parse_opml`、`audit_opml`） |
+
+另外提供：`POST /api/companion/read/sync`（需显式 `consent=true` 的本地已读数据导入）、
+`GET /api/companion/memory/export` 与 `DELETE /api/companion/memory`（用户数据可携带/可删除）、
+`GET /api/companion/eval-summary`（读取真实 `data/eval_report.json`）、
+`GET /api/companion/sample-opml`、以及可安装 PWA 前端（`/`、`/manifest.json`、`/sw.js`、`/icons/*`）。
+
+---
+
+## 三、openJiuwen `0.1.20.post1` 深度集成亮点
+
+所有集成均为**仓库内真实调用**，不是伪框架名或假轨迹：
+
+- **`ReActAgent` + `AgentCard` + `ReActAgentConfig`**：Reader / Verifier / Critic 三个真实 ReAct 智能体，
+  在 `src/auratracer_companion/team.py` 的 `CompanionAgentSystem._build_agent` 中创建，
+  调用 `agent.configure(...)`、`agent.add_prompt_builder_section(...)`、
+  `agent.ability_manager.add_ability(tool.card, tool)` 注册 4 个工具、`agent.set_llm(...)`、
+  `await agent.register_rail(rail)` 注册护栏。
+- **`AgentRail` 生命周期钩子**：`CompanionHarnessRail`（`src/auratracer_companion/rails.py`）
+  继承 `openjiuwen.core.single_agent.rail.base.AgentRail`，由 openJiuwen 运行时真实触发
+  `before_invoke` / `after_invoke` / `before_model_call` / `after_model_call` /
+  `before_tool_call` / `after_tool_call`；测试
+  `tests/test_rails_and_team.py::test_harness_rail_hooks_invoked_by_openjiuwen_react_agent`
+  验证钩子调用序列与计数。
+- **4 个真实 `LocalFunction` / `ToolCard` 工具**：`event_search`、`event_version_diff`、
+  `evidence_lookup`、`source_stats`（`src/auratracer_companion/tools.py`），
+  由 `tests/test_rails_and_team.py::test_all_four_tools_are_real_local_functions_and_invocable_via_react_tool_calling` 验证可经 ReAct 工具调用触发。
+- **`Workflow` 编排**：`Start → reader → verifier → critic → End` 四段工作流，
+  经 `WorkflowCard(id="companion-qa-workflow")`、`_StageComponent(WorkflowComponent)`、
+  `create_workflow_session` 真实执行（`team.py::CompanionAgentSystem.ensure_agents` / `qa`）。
+- **`LongTermMemory` 轻量持久化**：SQLite 实现四个真实抽象基类
+  `BaseKVStore` / `BaseVectorStore` / `BaseMessageStore` / `Embedding`，
+  通过 `LongTermMemory.register_store(...)` 注册；已读游标写入 `VariableManager.add_memories`，
+  问答轮次写入消息存储，情景笔记写入 `SimpleMemoryIndex`（`src/auratracer_companion/memory.py`）。
+  无需 Milvus / Chroma 外部服务，单 SQLite 文件即可运行。
+- **`openjiuwen.agent_evolving` 离线评测**：使用真实
+  `openjiuwen.agent_evolving.evaluator.evaluator.MetricEvaluator`、`Case`、
+  `Metric` 子类（`MatchAccuracyMetric`、`SubstantiveFalseDupRateMetric`、
+  `CorrectionMissRateMetric`、`RepeatOpenReductionMetric`）完成 64 条真实事件案例评测与
+  train-only RSI 网格调优（80 个候选），见 `src/auratracer_companion/evolving.py` 与
+  `data/eval_report.json` / `docs/eval_report.md`。
+  > 如实记录上游缺陷：`openjiuwen.rsi` 在默认安装下因未声明 `opentelemetry.exporter`
+  > 无法导入（见 `ecosystem/upstream_contributions/01-rsi-missing-opentelemetry-exporter/`），
+  > 因此评测直接调用 `agent_evolving` 公共 API，不伪造任何 RSI 轨迹。
+- **`openjiuwen.core.foundation.llm.Model`**：`UsageLedgerModel` 绑定 SUBQ
+  `subq/subq-savant-1.4`（`https://api.subq.ai/v1`，`reasoning_effort=low`，
+  `temperature=1`，`max_tokens=16384`），独立用量账本 `data/runtime/demo-usage.jsonl`；
+  离线测试模型 `ScriptedCompanionModel` 明确标记 `execution_mode="openjiuwen_test_model"`，
+  绝不冒充真实 LLM（`src/auratracer_companion/llm_config.py`）。
+
+---
+
+## 四、一键启动
+
+### 方式 A：Docker Compose（推荐，2 vCPU / 2 GB ECS 可直接运行）
+
+```bash
+cp .env.example .env
+
+# 可选：启用真实 LLM 问答时填写 SUBQ_API_KEY（不填则问答接口 503 fail-closed，
+# 其余差分/标注/简报/OPML/记忆功能全部可用）
+# SUBQ_API_KEY=你的密钥
+
+docker compose up -d --build
+curl http://127.0.0.1:8000/health
+```
+
+- 镜像：`python:3.12-slim` + `openjiuwen==0.1.20.post1`，非 root 用户 `appuser`，`EXPOSE 8000`；
+- 进程：`uvicorn auratracer_companion.server:create_app --factory --host 0.0.0.0 --port 8000 --workers 1`
+  （单 worker + 纯 SQLite，避免多进程内存翻倍）；
+- 资源限制：`docker-compose.yml` 设置 `mem_limit: 1200m`、`restart: unless-stopped`；
+- 持久化：`./data/runtime:/app/data/runtime` 挂载 SQLite 记忆库与用量账本；
+- 健康检查：`/health` 返回 `ok: true`、`openjiuwen_version: 0.1.20.post1`、`seed_build_id`、`event_count: 21`。
+
+### 方式 B：本地 Python 3.12
+
+```powershell
+# Windows PowerShell / Git Bash 同理
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pytest -v
+.\.venv\Scripts\python.exe -m uvicorn auratracer_companion.server:create_app `
+    --factory --host 127.0.0.1 --port 8000
+```
+
+浏览器打开 <http://127.0.0.1:8000>。
+
+更多部署细节（前置条件、环境变量、30 分钟并发浸泡测试、隐私与故障排查）见
+[`docs/deployment.md`](docs/deployment.md)。
+
+---
+
+## 五、评委 3 分钟 Quick-Tour
+
+打开首页后顶部有 **「Judge Quick-Tour · 评委快速体验」** 工具条，按①②③④⑤顺序点击即可走完闭环：
+
+1. **① 体验完整闭环**（按钮「体验完整闭环：GPT-6 Cyber」）：
+   自动完成「未读 → 标已读 IT之家 11-06 → 查看增量简报 → 查看 `<small>/<ins>/<sup>` 标注 →
+   追问出处 → 示例 OPML 体检」。也可直接按下面的手动步骤逐项体验。
+2. **② 模拟小林 11-06 读完 IT之家**：对事件 `ce-b529285c262b` 写入已读游标
+   （`up_to_source_name=IT之家`，`read_at=2026-11-06T12:00:00+00:00`），
+   简报中该事件应变为 `updated_since_read`，已读报道中的事实进入 `excluded_already_read`，
+   后续新报道事实出现在 `new_facts`。
+3. **③ 重置已读记忆**：调用 `DELETE /api/companion/memory`（带 `X-Companion-User`）清空当前体验用户数据。
+4. **④ 追问出处**（「事件追问」视图）：调用 `POST /api/companion/qa`。
+   - 已配置 `SUBQ_API_KEY`：真实 `openjiuwen_live_llm` 路径；
+   - 未配置：接口明确返回 `503 LLM_NOT_CONFIGURED`，不编造答案；
+   - 离线测试路径可注入 `ScriptedCompanionModel`（标记 `openjiuwen_test_model`）。
+   回答中每条保留句带 `[证据: <report_id> | <url>]`，未通过 Verifier/Critic 共识的句子进入 `abstentions` 并附带原因。
+5. **⑤ 示例 OPML 体检**（「信源体检」视图）：上传或加载内置 `data/sample_feeds.opml`，
+   查看每个源的 `match_count`、`sample_size`、`median_lag_minutes` 与 `rating`
+   （样本不足的源只列出、不计算中位数）。
+
+**四个主视图**（导航栏）：`今日简报`、`阅读与标注`、`事件追问`、`信源体检`
+（对应 `index.html` 中 `view-briefing` / `view-reader` / `view-qa` / `view-audit`）。
+PWA 支持添加到主屏幕；Service Worker 对私有 API `/api/companion/*` 采用 network-only，不缓存用户数据。
+
+---
+
+## 六、D6 评测结果速览（真实数据，非硬编码）
+
+来源：`data/eval_report.json`、`data/eval_dataset.json`、`docs/eval_report.md`，
+复现命令：`.venv\Scripts\python.exe scripts\run_eval_rsi.py`。
+
+- 数据集：基于 `data/seed_events.json` 的 **21 个真实多源公开事件**构建 **64 条案例**
+  （train 40 / held-out test 24；按 `event_id` 划分 13 / 8 个事件，事件重叠 0，`leakage_verified=true`）。
+- 评测器：真实 `openjiuwen.agent_evolving.evaluator.evaluator.MetricEvaluator.batch_evaluate`；
+  RSI 阈值搜索仅在 train 上进行，80 个候选组合，`test_used_for_tuning=false`。
+- 阈值：baseline `url_title_match_threshold=0.6`、`diff_novelty_threshold=0.38`、
+  `abstain_confidence_threshold=0.35` →
+  tuned `0.35 / 0.5 / 0.65`。
+- held-out test（24 条）：
+
+| 指标 | 方向 | Baseline | Tuned | Δ |
+|---|---|---:|---:|---:|
+| `match_accuracy` | ↑ | 0.7917 (19/24) | **1.0 (24/24)** | +0.2083 |
+| `substantive_false_dup_rate` | ↓ | 0.0 (0/11) | 0.0 (0/11) | 0.0 |
+| `correction_miss_rate` | ↓ | 0.0 (0/3) | 0.0 (0/3) | 0.0 |
+| `repeat_open_reduction` | ↑ | 0.6160 | **0.6992** | +0.0832 |
+| `composite_goodness` | ↑ | 0.8519 | **0.9248** | **+0.0729** |
+
+- train（40 条）：`composite_goodness` 0.8525 → 0.9181；`match_accuracy` 0.825 → 1.0；
+  `repeat_open_reduction` 0.5850 → 0.6724。
+
+---
+
+## 七、目录结构
+
+```text
+.
+├── Dockerfile / docker-compose.yml / .env.example   # D7 2GB ECS 部署套件
+├── pyproject.toml / LICENSE                          # Apache-2.0、openjiuwen==0.1.20.post1
+├── README.md
+├── data/
+│   ├── seed_events.json          # 21 个真实公开事件投影（无 content_text）
+│   ├── sample_feeds.opml         # 示例 OPML
+│   ├── eval_dataset.json         # 64 条评测案例（40 train / 24 test）
+│   └── eval_report.json          # D6 真实评测与 RSI 调优报告
+├── docs/
+│   ├── architecture.md           # 系统架构（含 Mermaid 图）
+│   ├── technical_solution.md     # 技术方案深度说明
+│   ├── deployment.md             # 部署与浸泡测试手册
+│   └── eval_report.md            # D6 评测报告（脚本生成）
+├── scripts/
+│   ├── run_eval_rsi.py           # 生成并评测 64 案例 + train-only 阈值调优
+│   ├── generate_icons.py         # 生成真实 PNG PWA 图标
+│   └── soak_test.py              # D7 多评委并发稳定性 + 故障注入测试
+├── src/auratracer_companion/
+│   ├── corpus.py / schema.py / diff_engine.py / opml_audit.py
+│   ├── tools.py / rails.py / team.py / memory.py / llm_config.py
+│   ├── evolving.py / server.py
+│   └── web/                      # 四视图 PWA 界面（无外部 CDN 依赖）
+├── ecosystem/
+│   ├── ecosystem_report.md       # 生态资产与上游贡献总报告
+│   ├── assets/
+│   │   ├── auratracer-readonly-skill/      # Skill 资产
+│   │   ├── auratracer-readonly-mcp/        # stdio MCP 连接器（零第三方依赖）
+│   │   └── news-verifier-critic-team/      # 可复用 Expert Team + 10 案例夹具
+│   └── upstream_contributions/
+│       ├── 01-rsi-missing-opentelemetry-exporter/
+│       ├── 02-simple-memory-index-24char-id-silent-drop/
+│       └── 03-agent-rail-after-tool-call-msg-sync/
+└── tests/                        # 36 个 D2–D6 测试 + 7 个 D7 生态资产测试
+```
+
+---
+
+## 八、openJiuwen 生态资产与上游贡献
+
+完整说明与调用示例见 [`ecosystem/ecosystem_report.md`](ecosystem/ecosystem_report.md)。
+
+| 资产 | 类型 | 位置 | 状态 |
+|---|---|---|---|
+| AuraTracer Read-Only Skill | Agentic Hub Skill | `ecosystem/assets/auratracer-readonly-skill/` | 待发布 / 仓库内附完整源码与验证脚本 |
+| AuraTracer Read-Only MCP Connector | MCP Connector | `ecosystem/assets/auratracer-readonly-mcp/` | 待发布 / 仓库内附完整源码与验证脚本 |
+| News Verifier + Critic Expert Team | Expert Team / SwarmSkill | `ecosystem/assets/news-verifier-critic-team/` | 待发布 / 仓库内附完整源码与验证脚本 |
+
+| 上游缺陷复现包（目标 `github.com/openJiuwen-ai/agent-core`） | 复现结果 |
+|---|---|
+| `01-rsi-missing-opentelemetry-exporter` | `REPRODUCED: True`（`ModuleNotFoundError: No module named 'opentelemetry.exporter'`） |
+| `02-simple-memory-index-24char-id-silent-drop` | `REPRODUCED: True`（34 字符 ID 写入成功但 `list_memories` 返回 0 条） |
+| `03-agent-rail-after-tool-call-msg-sync` | `REPRODUCED: True`（只改 `tool_result` 不更新 `tool_msg.content`，模型仍收到原始私有内容） |
+
+每个复现包均包含 `ISSUE.md`、`repro.py`、`PROPOSED_PATCH.md` 与真实运行输出
+`VERIFIED_OUTPUT.txt`；PR 链接待提交后补充（当前标记为
+`[待发布 / 仓库内附完整源码与验证脚本]`）。
+
+---
+
+## 九、测试与验证
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+```
+
+- 现有 D2–D6 测试 **36 个**：`test_api_server.py`(4)、`test_corpus_diff.py`(7)、
+  `test_evolving_rsi.py`(6)、`test_memory_persistence.py`(3)、`test_opml_audit.py`(4)、
+  `test_rails_and_team.py`(7)、`test_web_pwa.py`(5)。
+- D7 新增 **7 个**：`tests/test_ecosystem_assets.py`
+  （资产清单与示例、MCP stdio 四工具端到端、Verifier/Critic 10 案例夹具、
+  3 个上游复现包完整性与验证输出、MCP 远程源与净化守卫、Docker/文档契约、soak 脚本进程内烟雾测试）。
+- 合计 **43 个测试**。
+
+---
+
+## 十、隐私与开源协议
+
+- **零私有正文**：数据模型 `schema.py` 无 `content_text` 字段；
+  `corpus.sanitize_public_payload` 与 `rails.strip_private_content_text`
+  在加载、响应与模型/工具钩子两侧递归剥离 `content_text` / `*_content_text` / `full_text` 等私有字段。
+- **零密钥入库**：`SUBQ_API_KEY` 仅从环境变量读取，`.env` 被 `.gitignore` 忽略；
+  仓库与文档不含任何密钥；`GET /health` 不返回密钥。
+- **零数据库入库**：`*.db`、`*.db-wal`、`*.db-shm` 与 `data/runtime/` 均被 `.gitignore` 忽略；
+  运行期 SQLite 仅存放于持久化卷 `data/runtime/`。
+- **用户数据可控**：`GET /api/companion/memory/export` 导出全部游标/消息/笔记；
+  `DELETE /api/companion/memory` 删除该用户全部数据；同步接口必须 `consent=true`。
+- **开源协议**：代码、评测数据投影、生态资产与复现脚本均为 **Apache-2.0**，见根目录 `LICENSE`。
+- **上游链接说明**：Agentic Hub 资产页与 GitHub PR 链接尚未发布，统一标注
+  `[待发布 / 仓库内附完整源码与验证脚本]`；本文档不虚构任何未验证 URL、指标或框架调用。
+
+---
+
+## 十一、文档索引
+
+- 架构图与分层设计：[`docs/architecture.md`](docs/architecture.md)
+- 技术方案与评测细节：[`docs/technical_solution.md`](docs/technical_solution.md)
+- 部署、环境变量与 30 分钟浸泡测试：[`docs/deployment.md`](docs/deployment.md)
+- D6 评测报告：[`docs/eval_report.md`](docs/eval_report.md)
+- 生态资产与上游贡献报告：[`ecosystem/ecosystem_report.md`](ecosystem/ecosystem_report.md)

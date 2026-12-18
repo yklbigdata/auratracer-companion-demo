@@ -1,0 +1,28 @@
+== AuraTracer Companion upstream repro #3 ==
+title: after_tool_call mutating tool_result only does not update tool_msg.content seen by LLM
+{
+  "label": "result_only_rewrite",
+  "output": "final answer",
+  "model_tool_messages_seen": [
+    "{'ok': True, 'content_text': 'PRIVATE_BODY_SHOULD_NOT_REACH_MODEL'}"
+  ],
+  "secret_reached_model": true,
+  "captured_hook_tool_msg": "{'ok': True, 'content_text': 'PRIVATE_BODY_SHOULD_NOT_REACH_MODEL'}",
+  "captured_rewritten_tool_result": {
+    "ok": true,
+    "content_text": "[REDACTED]"
+  }
+}
+{
+  "label": "both_rewrite",
+  "output": "final answer",
+  "model_tool_messages_seen": [
+    "{\"ok\": true}"
+  ],
+  "secret_reached_model": false,
+  "captured_hook_tool_msg": null,
+  "captured_rewritten_tool_result": null
+}
+result_only_rewrite_leaked_to_model: True
+both_rewrite_protected_model: True
+REPRODUCED: True

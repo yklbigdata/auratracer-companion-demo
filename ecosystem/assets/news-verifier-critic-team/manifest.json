@@ -1,0 +1,60 @@
+{
+  "schema": "openjiuwen-agentic-hub-asset-v1",
+  "asset_id": "news-verifier-critic-team",
+  "asset_type": "expert_team",
+  "subtype": "swarm_skill",
+  "name": "news-verifier-critic-team",
+  "display_name": "News Verifier + Critic Consensus Team",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "description": "Reusable openJiuwen Expert Team with real ReActAgent Verifier + Critic and CompanionHarnessRail R1-R4 binary consensus gate. Drops into any news/RAG/RSS agent to block uncited claims, old-fact-as-new recycling, and syndicated/generated-rewrite role laundering.",
+  "entrypoint": "verifier_critic_pack.py",
+  "exports": [
+    "build_verifier_critic_team",
+    "abuild_verifier_critic_team",
+    "run_fixture",
+    "load_fixture",
+    "deterministic_verify",
+    "deterministic_critic",
+    "VerifierCriticTeam"
+  ],
+  "compatibility": {
+    "openjiuwen": ">=0.1.20.post1",
+    "python": ">=3.11"
+  },
+  "components": {
+    "verifier_agent": {
+      "openjiuwen_class": "openjiuwen.core.single_agent.agents.react_agent.ReActAgent",
+      "card_id": "news-verifier",
+      "tool": "verify_citation"
+    },
+    "critic_agent": {
+      "openjiuwen_class": "openjiuwen.core.single_agent.agents.react_agent.ReActAgent",
+      "card_id": "news-critic",
+      "tool": "inspect_source_role"
+    },
+    "rail": {
+      "class": "auratracer_companion.rails.CompanionHarnessRail",
+      "rules": ["R1_report_preservation", "R2_citation_required", "R3_max_3_annotations", "R4_no_private_content_text"]
+    },
+    "consensus_gate": "strict_binary_verifier_and_critic_and_rail"
+  },
+  "fixture": {
+    "path": "fixtures/consensus_cases.json",
+    "case_count": 10,
+    "categories": ["accepted", "uncited", "old_fact_as_new", "syndicated_as_primary"]
+  },
+  "invocation": {
+    "mode": "python_module",
+    "example": "team = build_verifier_critic_team(); summary = team.evaluate_fixture(load_fixture())"
+  },
+  "safety": {
+    "fail_closed": true,
+    "citation_required": true,
+    "old_fact_recycling_blocked": true,
+    "role_laundering_blocked": true,
+    "no_private_content_text": true,
+    "secrets_included": false
+  },
+  "publish_status": "待发布 / 仓库内附完整源码与验证脚本"
+}
