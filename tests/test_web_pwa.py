@@ -230,3 +230,22 @@ def test_sample_opml_endpoint_and_web_workflow_end_to_end(corpus, tmp_path):
         assert qjson["team_audit"]["workflow_state"] == "COMPLETED"
         assert qjson["rail_trace"]["before_invoke_count"] >= 1
         assert_no_content_text(qjson)
+
+
+def test_packaging_ledger_and_workflow_timeout_guards():
+    import tomllib
+
+    from auratracer_companion.llm_config import load_llm_config
+
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    pkg_data = pyproject["tool"]["setuptools"]["package-data"]["auratracer_companion"]
+    assert "web/*" in pkg_data and "web/icons/*" in pkg_data
+
+    cfg = load_llm_config(env={"COMPANION_DATA_DIR": "/opt/auratracer-companion/data/runtime"})
+    assert cfg.usage_ledger_path.replace("\\", "/").endswith(
+        "/opt/auratracer-companion/data/runtime/demo-usage.jsonl"
+    )
+
+    team_src = (ROOT / "src" / "auratracer_companion" / "team.py").read_text(encoding="utf-8")
+    assert "WORKFLOW_EXECUTE_TIMEOUT: 300.0" in team_src
+    assert "timeout=120.0" in team_src

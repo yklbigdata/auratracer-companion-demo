@@ -37,7 +37,12 @@ from openjiuwen.core.foundation.llm.schema.message import AssistantMessage
 from openjiuwen.core.foundation.llm.schema.tool_call import ToolCall
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_USAGE_LEDGER = _REPO_ROOT / "data" / "runtime" / "demo-usage.jsonl"
+_ENV_DATA_DIR = os.environ.get("COMPANION_DATA_DIR", "").strip()
+DEFAULT_USAGE_LEDGER = (
+    Path(_ENV_DATA_DIR) / "demo-usage.jsonl"
+    if _ENV_DATA_DIR
+    else _REPO_ROOT / "data" / "runtime" / "demo-usage.jsonl"
+)
 
 SUBQ_MODEL = "subq-savant-1.4"
 SUBQ_BASE_URL = "https://api.subq.ai/v1"
@@ -88,7 +93,11 @@ def load_llm_config(
     api_key = str(source.get("SUBQ_API_KEY") or "").strip()
     base_url = str(source.get("SUBQ_BASE_URL") or SUBQ_BASE_URL).strip()
     model_name = str(source.get("SUBQ_MODEL") or SUBQ_MODEL).strip()
-    ledger = str(usage_ledger_path or source.get("COMPANION_USAGE_LEDGER") or DEFAULT_USAGE_LEDGER)
+    data_dir = str(source.get("COMPANION_DATA_DIR") or "").strip()
+    fallback_ledger = (
+        Path(data_dir) / "demo-usage.jsonl" if data_dir else DEFAULT_USAGE_LEDGER
+    )
+    ledger = str(usage_ledger_path or source.get("COMPANION_USAGE_LEDGER") or fallback_ledger)
     return LLMConfig(
         api_key=api_key,
         base_url=base_url,

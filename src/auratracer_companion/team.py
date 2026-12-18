@@ -16,6 +16,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from openjiuwen.core.session import WORKFLOW_EXECUTE_TIMEOUT
 from openjiuwen.core.single_agent import ReActAgentConfig
 from openjiuwen.core.single_agent.agents.react_agent import ReActAgent
 from openjiuwen.core.single_agent.schema.agent_card import AgentCard
@@ -317,6 +318,7 @@ class CompanionAgentSystem:
             _StageComponent("reader", self._run_reader_stage),
             inputs_schema={"payload": "${start.payload}"},
             outputs_schema={"payload": "${payload}"},
+            timeout=120.0,
             name="reader_stage",
         )
         wf.add_workflow_comp(
@@ -324,6 +326,7 @@ class CompanionAgentSystem:
             _StageComponent("verifier", self._run_verifier_stage),
             inputs_schema={"payload": "${reader.payload}"},
             outputs_schema={"payload": "${payload}"},
+            timeout=120.0,
             name="verifier_stage",
         )
         wf.add_workflow_comp(
@@ -331,6 +334,7 @@ class CompanionAgentSystem:
             _StageComponent("critic", self._run_critic_stage),
             inputs_schema={"payload": "${verifier.payload}"},
             outputs_schema={"payload": "${payload}"},
+            timeout=120.0,
             name="critic_stage",
         )
         wf.set_end_comp(
@@ -839,7 +843,10 @@ class CompanionAgentSystem:
         started = time.perf_counter()
         wf_out = await self.workflow.invoke(
             {"payload": payload},
-            create_workflow_session(session_id=workflow_session_id),
+            create_workflow_session(
+                session_id=workflow_session_id,
+                envs={WORKFLOW_EXECUTE_TIMEOUT: 300.0},
+            ),
         )
         workflow_elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
         wf_result = getattr(wf_out, "result", None)

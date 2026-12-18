@@ -7,7 +7,7 @@ name = "auratracer-companion"
 version = "0.1.0"
 description = "智迹闻「伴读」— 基于 openJiuwen 的个人已读版本差分核读 AI 新闻智能体"
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
     "openjiuwen==0.1.20.post1",
@@ -26,6 +26,9 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+auratracer_companion = ["web/*", "web/icons/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
