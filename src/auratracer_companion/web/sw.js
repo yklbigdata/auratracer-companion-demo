@@ -5,7 +5,7 @@
  * - Static app shell uses cache-first with network fallback; navigations use
  *   network-first falling back to the cached shell.
  */
-const CACHE_VERSION = 'companion-shell-v1';
+const CACHE_VERSION = 'companion-shell-v8-1';
 const APP_SHELL = [
   '/',
   '/manifest.json',

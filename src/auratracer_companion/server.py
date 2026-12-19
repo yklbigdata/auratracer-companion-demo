@@ -48,6 +48,10 @@ class ReadRequest(BaseModel):
     read_at: str | None = None
 
 
+class ReadUndoRequest(BaseModel):
+    event_id: str
+
+
 class SyncRequest(BaseModel):
     consent: bool = False
     payload: Any = None
@@ -157,6 +161,7 @@ def create_app(
     app.state.memory = memory
     app.state.system = system
     app.state.thresholds = thresholds or DiffThresholds()
+    app.state.cursor_undo: dict[tuple[str, str], dict[str, Any] | None] = {}
 
     # ------------------------------------------------------------------ #
     # Health
@@ -218,6 +223,7 @@ def create_app(
                     "publisher_count": ev.publisher_count,
                     "entities": ev.entities,
                     "source_role_counts": _role_counts(ev),
+                    "review_state": getattr(ev, "review_state", None),
                 }
                 for ev in events
             ],
@@ -228,13 +234,87 @@ def create_app(
         ev = corpus.get_event(event_id)
         if ev is None:
             raise HTTPException(status_code=404, detail=f"EVENT_NOT_FOUND:{event_id}")
+        review_state = getattr(ev, "review_state", None)
         payload = corpus.public_event_dict(ev, include_versions=True)
+        payload["review_state"] = review_state
+        if review_state:
+            payload["event_versions"] = []
+            payload["primary_sources"] = corpus.primary_sources_for_event(event_id)
+            payload["claims"] = []
+            return sanitize_public_payload(payload)
         payload["event_versions"] = corpus.event_versions(event_id)
         payload["primary_sources"] = corpus.primary_sources_for_event(event_id)
         payload["claims"] = [
             c.model_dump(mode="json") for c in extract_claims(ev, thresholds=app.state.thresholds)
         ]
         return sanitize_public_payload(payload)
+
+    @app.get("/api/companion/events/{event_id}/cached-qa")
+    async def cached_qa(event_id: str) -> dict[str, Any]:
+        """Zero-LLM public cached Q&A grounded strictly in structured facts/domains."""
+        ev = corpus.get_event(event_id)
+        if ev is None:
+            raise HTTPException(status_code=404, detail=f"EVENT_NOT_FOUND:{event_id}")
+        review_state = getattr(ev, "review_state", None)
+        if review_state:
+            return sanitize_public_payload({
+                "event_id": ev.id,
+                "review_state": review_state,
+                "cached": True,
+                "llm_invoked": False,
+                "cost_note": "free_public_cache",
+                "items": [],
+            })
+        claims = extract_claims(ev, thresholds=app.state.thresholds)
+        primary_sources = corpus.primary_sources_for_event(event_id)
+        domains: list[str] = []
+        for rep in ev.reports:
+            url = str(rep.url or "")
+            m = re.match(r"^https?://(?:www\.)?([^/:?#]+)", url, flags=re.IGNORECASE)
+            if m:
+                dom = m.group(1).lower()
+                if dom not in domains:
+                    domains.append(dom)
+        primary_names = [
+            str(s.get("source_name") or "") for s in primary_sources if s.get("source_name")
+        ][:3]
+        first_claim = claims[0].text if claims else (ev.summary or ev.title)
+        second_claim = (
+            claims[1].text
+            if len(claims) > 1
+            else (
+                f"当前共收录 {len(ev.reports)} 篇报道、{ev.publisher_count} 个发布方，最新报道时间为 {ev.latest_report_at or ev.news_time or '待核'}。"
+            )
+        )
+        items = [
+            {
+                "id": "q-diff",
+                "question": "一手来源与主流报道核心说了什么？",
+                "answer": (
+                    f"{first_claim}"
+                    + (f"（一手或核心来源：{', '.join(primary_names)}）" if primary_names else "")
+                ),
+                "citations": domains[:2],
+                "verified_count": min(2, len(domains)) if domains else 0,
+                "cached": True,
+            },
+            {
+                "id": "q-timeline",
+                "question": "目前有多少方跟进，关键时间点是什么？",
+                "answer": f"{second_claim}",
+                "citations": domains[:2],
+                "verified_count": min(2, len(domains)) if domains else 0,
+                "cached": True,
+            },
+        ]
+        return sanitize_public_payload({
+            "event_id": ev.id,
+            "review_state": None,
+            "cached": True,
+            "llm_invoked": False,
+            "cost_note": "free_public_cache",
+            "items": items,
+        })
 
     # ------------------------------------------------------------------ #
     # Read cursor + consent-based sync
@@ -306,10 +386,63 @@ def create_app(
             source_name=source_name,
             up_to_report_id=up_to_report_id,
         )
+        previous = await memory.get_read_cursor(user_id, ev.id, trace=memory_trace)
+        app.state.cursor_undo[(user_id, ev.id)] = (
+            previous.model_dump(mode="json") if previous is not None else None
+        )
         await memory.save_read_cursor(cursor, trace=memory_trace)
         diff = compute_version_diff(ev, cursor, thresholds=app.state.thresholds)
         return sanitize_public_payload({
             "cursor": cursor.model_dump(mode="json"),
+            "previous_cursor": previous.model_dump(mode="json") if previous is not None else None,
+            "undo_available": True,
+            "diff": diff.model_dump(mode="json"),
+            "diff_status": diff.status,
+            "memory_trace": memory_trace,
+        })
+
+    @app.post("/api/companion/read/undo")
+    async def undo_read(request: Request, body: ReadUndoRequest) -> dict[str, Any]:
+        user_id = _resolve_user(request)
+        ev = corpus.get_event(body.event_id)
+        if ev is None:
+            raise HTTPException(status_code=404, detail=f"EVENT_NOT_FOUND:{body.event_id}")
+        key = (user_id, ev.id)
+        if key not in app.state.cursor_undo:
+            raise HTTPException(status_code=404, detail="UNDO_SNAPSHOT_NOT_FOUND")
+        prev_raw = app.state.cursor_undo.pop(key)
+        memory_trace: list[dict[str, Any]] = []
+        if prev_raw is None:
+            # Remove only this event's cursor variable by resetting via delete/save?
+            # OpenJiuwen VariableManager does not expose single-key delete in 0.1.20.post1,
+            # so record a cleared empty snapshot or preserve via user data export minus this event.
+            current_data = await memory.export_user_data(user_id)
+            keep_cursors = [
+                c for c in (current_data.get("read_cursors") or [])
+                if c.get("event_id") != ev.id
+            ]
+            await memory.delete_user_data(user_id)
+            for item in keep_cursors:
+                try:
+                    await memory.save_read_cursor(ReadCursor.model_validate(item), trace=memory_trace)
+                except ValueError:
+                    continue
+            diff = compute_version_diff(ev, None, thresholds=app.state.thresholds)
+            return sanitize_public_payload({
+                "restored": True,
+                "cursor": None,
+                "undo_available": False,
+                "diff": diff.model_dump(mode="json"),
+                "diff_status": diff.status,
+                "memory_trace": memory_trace,
+            })
+        restored = ReadCursor.model_validate(prev_raw)
+        await memory.save_read_cursor(restored, trace=memory_trace)
+        diff = compute_version_diff(ev, restored, thresholds=app.state.thresholds)
+        return sanitize_public_payload({
+            "restored": True,
+            "cursor": restored.model_dump(mode="json"),
+            "undo_available": False,
             "diff": diff.model_dump(mode="json"),
             "diff_status": diff.status,
             "memory_trace": memory_trace,
@@ -452,6 +585,7 @@ def create_app(
             [r.id for r in ev.reports], result["report_ids_preserved"]
         )
         result["diff"] = diff.model_dump(mode="json") if hasattr(diff, "model_dump") else diff
+        result["cursor"] = cursor.model_dump(mode="json") if hasattr(cursor, "model_dump") else cursor
         result["rail_trace"] = rail.snapshot_trace()
         result["memory_trace"] = memory_trace
         return sanitize_public_payload(result)
@@ -569,6 +703,9 @@ def create_app(
     @app.delete("/api/companion/memory")
     async def delete_memory(request: Request) -> dict[str, Any]:
         user_id = _resolve_user(request)
+        stale_keys = [k for k in app.state.cursor_undo if k[0] == user_id]
+        for k in stale_keys:
+            app.state.cursor_undo.pop(k, None)
         data = await memory.delete_user_data(user_id)
         return sanitize_public_payload(data)
 

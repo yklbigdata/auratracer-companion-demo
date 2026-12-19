@@ -1,1577 +1,1451 @@
-/* 智迹闻·伴读 AuraTracer Companion — vanilla ES module frontend
- * No build step, no external CDN. Talks directly to the real FastAPI endpoints.
+/* 智迹闻 · AuraTracer v8「群青纪要 · Editorial Monograph」双态前端
+ * Vanilla ES module, ZERO build step, ZERO external CDN.
+ * Talks strictly to local FastAPI /api/companion/* & /health endpoints.
  */
 
-const state = {
-  user: 'demo-xiaolin',
-  health: null,
-  events: [],
-  selectedEventId: 'ce-b529285c262b',
-  eventDetail: null,
-  annotate: null,
-  activeView: 'briefing',
-  qaThread: [],
-  qaConversationId: `web-${Date.now().toString(36)}`,
-  evalSummary: null,
-  memoryData: null,
-  tourBusy: false,
-  lastQaErrorStatus: null,
-};
-
+const READING_KEY = 'auratracer-reading-v1';
+const MIGRATED_KEY = 'auratracer_migrated_v1';
 const DEFAULT_EVENT_ID = 'ce-b529285c262b';
 const IT_HOME_READ_AT = '2026-11-06T12:00:00+00:00';
+const VALID_USER_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+
+const DEMO_MODELS = [
+  { id: 'o3-pro', name: 'OpenAI o3-pro', org: 'OpenAI', ctx: '200K · 文/图', score: '86.4', price: '输入 ¥145 / 输出 ¥580', change: '批处理缓存延至 24h', alert: true, open: false, tab: 'composite', followed: true },
+  { id: 'seed-2-2', name: 'Seed 2.2 Turbo', org: '字节跳动', ctx: '256K · 文/图', score: '84.2', price: '输入 ¥6.0 / 输出 ¥18.0', change: '较上周 +2.1', alert: false, open: false, tab: 'composite', followed: true },
+  { id: 'mistral-5', name: 'Mistral 5 Flash', org: 'Mistral AI', ctx: '1M · 文/图', score: '81.7', price: '输入 ¥3.5 / 输出 ¥10.5', change: '接入首批云平台', alert: false, open: false, tab: 'eval', followed: false },
+  { id: 'deepseek-v4', name: 'DeepSeek-V4', org: 'DeepSeek', ctx: '128K · 文/代码', score: '80.9', price: '开源权重 · ¥2.0 起', change: '补充复现误差表', alert: false, open: true, tab: 'eval', followed: true },
+  { id: 'claude-4', name: 'Claude 4 Sonnet', org: 'Anthropic', ctx: '200K · 文/图', score: '80.3', price: '输入 ¥21.5 / 输出 ¥108', change: '无近期变动', alert: false, open: false, tab: 'composite', followed: false },
+  { id: 'jev-1-16', name: 'Jev 1.16', org: '开源社区', ctx: '64K · 文本', score: '—', price: '开源权重', change: '12-16 刚发布 · 待测', alert: false, open: true, tab: 'recent', followed: false },
+];
+
+const DEMO_APPS = [
+  { id: 'claude-code', name: 'Claude Code', org: 'Anthropic', cat: '编程', date: '12-18', desc: '终端原生代码代理，支持跨文件重构与测试闭环。', url: 'https://www.anthropic.com' },
+  { id: 'cursor', name: 'Cursor', org: 'Anysphere', cat: '编程', date: '12-16', desc: '基于代码库索引的桌面 AI 编辑器与多文件补全。', url: 'https://www.cursor.com' },
+  { id: 'perplexity', name: 'Perplexity', org: 'Perplexity AI', cat: '检索', date: '12-15', desc: '实时联网问答引擎，每条结论附来源域名与引证。', url: 'https://www.perplexity.ai' },
+  { id: 'notebooklm', name: 'NotebookLM', org: 'Google', cat: '研究', date: '12-14', desc: '锁定上传文档来源的笔记助手，支持原文回跳核对。', url: 'https://notebooklm.google' },
+  { id: 'readwise', name: 'Readwise Reader', org: 'Readwise', cat: '阅读', date: '12-12', desc: '稍后阅读与 RSS 工作台，支持高亮同步与批注导出。', url: 'https://readwise.io/read' },
+  { id: 'folo', name: 'Folo', org: 'RSS3 / DIYgod', cat: '订阅', date: '12-11', desc: '开源跨平台信息阅读器，聚合 RSS 与多形态信源。', url: 'https://follow.is' },
+];
+
+const DEMO_SERVICES = [
+  { id: 'openai', name: 'OpenAI API', status: '正常', verified: '14:00', note: '近期无未恢复事故', comps: [['Chat & Responses API', '正常'], ['Batch API', '正常']], url: 'https://status.openai.com', followed: true },
+  { id: 'anthropic', name: 'Anthropic API', status: '正常', verified: '14:00', note: '09:15 延迟已恢复', comps: [['Messages API', '正常'], ['Claude Console', '正常']], url: 'https://status.anthropic.com', followed: true },
+  { id: 'deepseek', name: 'DeepSeek API', status: '正常', verified: '13:58', note: '近期无未恢复事故', comps: [['Chat Completions', '正常'], ['Reasoner 端点', '正常']], url: 'https://status.deepseek.com', followed: true },
+  { id: 'google', name: 'Google AI Studio', status: '正常', verified: '13:59', note: '近期无未恢复事故', comps: [['Gemini API', '正常'], ['Batch Inference', '正常']], url: 'https://status.cloud.google.com', followed: true },
+  { id: 'mistral', name: 'Mistral La Plateforme', status: '正常', verified: '13:57', note: '近期无未恢复事故', comps: [['Inference API', '正常'], ['Fine-tuning', '正常']], url: 'https://status.mistral.ai', followed: false },
+  { id: 'xai', name: 'xAI API', status: '正常', verified: '13:57', note: '近期无未恢复事故', comps: [['Grok API', '正常'], ['Console Billing', '正常']], url: 'https://status.x.ai', followed: false },
+  { id: 'cohere', name: 'Cohere API', status: '正常', verified: '13:56', note: '近期无未恢复事故', comps: [['Chat & Embed', '正常'], ['Rerank', '正常']], url: 'https://status.cohere.com', followed: false },
+  { id: 'groq', name: 'Groq Cloud', status: '正常', verified: '13:56', note: '近期无未恢复事故', comps: [['Inference API', '正常'], ['Batch Queue', '正常']], url: 'https://groqstatus.com', followed: false },
+];
 
 const ROLE_LABELS = {
-  primary: '一手来源',
-  reported_evidence: '报道证据',
-  commentary: '评论',
-  syndicated: '转述',
-  generated_rewrite: '转述',
-  unconfirmed: '待核实',
+  primary: '一手',
+  reported_evidence: '一线',
+  commentary: '观点',
+  syndicated: '转载',
+  generated_rewrite: '改写',
+  unconfirmed: '待核',
 };
 
-const ROLE_BADGE = {
-  primary: 'badge-primary',
-  reported_evidence: 'badge-teal',
-  commentary: 'badge-purple',
-  syndicated: 'badge-amber',
-  generated_rewrite: 'badge-amber',
-  unconfirmed: 'badge-grey',
-};
-
-const STATUS_META = {
-  new_event: { label: '未读新事件', cls: 'badge-teal' },
-  updated_since_read: { label: '已读后新增', cls: 'badge-primary' },
-  corrected_since_read: { label: '读后更正', cls: 'badge-amber' },
-  unchanged_since_read: { label: '无新进展', cls: 'badge-grey' },
+const state = {
+  user: null, // null = Guest; string = Authenticated account ID
+  activeView: 'feed',
+  feedFilter: 'all',
+  feedQuery: '',
+  feedUnreadOnly: false,
+  briefingUnreadOnly: false,
+  modelsTab: 'composite',
+  modelsFollowOnly: false,
+  appsTab: 'dir',
+  appsFollowOnly: false,
+  appsCompareIds: new Set(),
+  auditTab: 'channels',
+  takeawayMode: 'all', // 'all' | 'new' (NEVER mutates read state)
+  roleFilter: 'all',
+  health: null,
+  events: [],
+  briefing: null,
+  selectedEventId: DEFAULT_EVENT_ID,
+  eventDetail: null,
+  annotate: null,
+  cachedQa: null,
+  cachedQaSelectedIdx: 0,
+  undoAvailable: {}, // eventId -> boolean
+  qaDraft: '',
+  qaThread: [],
+  qaConversationId: `web-${Date.now().toString(36)}`,
+  channelMode: 'default', // 'default' | 'byok'
+  byokSession: { baseUrl: '', model: '', apiKey: '' }, // strictly in-memory, NEVER persisted
+  evalSummary: null,
+  drawerEventId: null,
+  tourBusy: false,
+  localReading: loadLocalReading(),
 };
 
 const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+const safeUrl = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '#');
+const fmtTime = (s) => {
+  const m = String(s || '').match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
+  return m ? `${m[1]} ${m[2]}` : (String(s || '').slice(0, 16) || '日期待核');
+};
+const fmtShortDate = (s) => {
+  const m = String(s || '').match(/^\d{4}-(\d{2}-\d{2})/);
+  return m ? m[1] : (String(s || '').slice(0, 10) || '—');
+};
+const domainOf = (u) => {
+  const m = String(u || '').match(/^https?:\/\/(?:www\.)?([^/:?#]+)/i);
+  return m ? m[1].toLowerCase() : '';
+};
 
-function esc(value) {
-  return String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
+function emptyLocal() { return { schema: READING_KEY, read: {}, saved: {} }; }
+
+function loadLocalReading() {
+  try {
+    const raw = localStorage.getItem(READING_KEY);
+    if (!raw) return emptyLocal();
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.schema === READING_KEY && parsed.read && parsed.saved) return parsed;
+  } catch { /* ignore corrupt */ }
+  return emptyLocal();
 }
 
-function safeUrl(url) {
-  const s = String(url || '').trim();
-  return /^https?:\/\//i.test(s) ? s : '#';
+function saveLocalReading(next) {
+  state.localReading = next;
+  try { localStorage.setItem(READING_KEY, JSON.stringify(next)); } catch { /* ignore */ }
 }
 
-function fmtTime(value) {
-  const s = String(value || '').trim();
-  if (!s) return '—';
-  const m = s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
-  if (m) return `${m[1]} ${m[2]}`;
-  return s.slice(0, 24);
-}
-
-function toast(message, isError = false) {
+function toast(msg, isErr = false) {
   const el = $('toast');
   if (!el) return;
-  el.textContent = message;
-  el.classList.toggle('is-err', Boolean(isError));
+  el.textContent = msg;
+  el.classList.toggle('is-err', Boolean(isErr));
   el.hidden = false;
-  clearTimeout(toast._timer);
-  toast._timer = setTimeout(() => { el.hidden = true; }, 3600);
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.hidden = true; }, 3400);
 }
 
-function setStatus(el, message, kind = '') {
-  if (typeof el === 'string') el = $(el);
-  if (!el) return;
-  el.textContent = message;
-  el.classList.remove('is-busy', 'is-ok', 'is-err');
-  if (kind) el.classList.add(`is-${kind}`);
-}
-
-function setTourStatus(message, kind = '') {
+function setTourStatus(msg, kind = '') {
   const el = $('tour-status');
   if (!el) return;
-  el.textContent = message;
-  el.classList.remove('is-busy', 'is-ok', 'is-err');
+  el.textContent = msg;
+  el.classList.remove('is-ok', 'is-err');
   if (kind) el.classList.add(`is-${kind}`);
 }
 
-function setBusy(btn, busy) {
-  if (!btn) return;
-  btn.setAttribute('aria-busy', busy ? 'true' : 'false');
-  btn.disabled = Boolean(busy);
+function normalizeUser(raw) {
+  const cleaned = String(raw || '').trim().replace(/@.*/, '').replace(/[^A-Za-z0-9_.-]/g, '-').slice(0, 64);
+  if (!cleaned || !VALID_USER_RE.test(cleaned)) return 'demo-xiaolin';
+  return cleaned;
 }
 
-async function api(path, { method = 'GET', body, formData } = {}) {
+async function api(path, { method = 'GET', body, formData, requireUser = false } = {}) {
   const headers = {};
-  if (path.startsWith('/api/companion/')) {
+  if (state.user && path.startsWith('/api/companion/')) {
     headers['X-Companion-User'] = state.user;
+  } else if (requireUser && !state.user) {
+    throw new Error('请先登录后使用此功能');
   }
   const opts = { method, headers };
-  if (formData) {
-    opts.body = formData;
-  } else if (body !== undefined) {
+  if (formData) opts.body = formData;
+  else if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
   const res = await fetch(path, opts);
   const ct = res.headers.get('content-type') || '';
-  let data;
-  if (ct.includes('application/json')) {
-    data = await res.json();
-  } else {
-    data = await res.text();
-  }
+  const data = ct.includes('application/json') ? await res.json() : await res.text();
   if (!res.ok) {
-    let detail = data;
-    if (data && typeof data === 'object' && data.detail) {
-      detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
-    }
-    const err = new Error(String(detail || `HTTP ${res.status}`));
+    const detail = data && typeof data === 'object' && data.detail ? data.detail : data;
+    const err = new Error(typeof detail === 'string' ? detail : JSON.stringify(detail || `HTTP ${res.status}`));
     err.status = res.status;
-    err.data = data;
     throw err;
   }
   return data;
 }
 
-function pretty(value) {
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
+// ---------------------------------------------------------------------------
+// Dual-State Chrome (Guest <-> Auth)
+// ---------------------------------------------------------------------------
+function updateAuthChrome() {
+  const isAuth = Boolean(state.user);
+  const navReading = $('nav-reading');
+  const authBtn = $('btn-auth-action');
+  const syncPill = $('mast-sync-pill');
+  if (navReading) navReading.textContent = isAuth ? '我的情报台' : '我的阅读';
+  if (authBtn) {
+    authBtn.hidden = isAuth;
+    authBtn.textContent = '登录';
+  }
+  if (syncPill) {
+    syncPill.hidden = !isAuth;
+    syncPill.innerHTML = `<i aria-hidden="true"></i>已同步`;
+  }
+  const tabUpdated = $('tab-feed-updated');
+  const btnUnread = $('btn-feed-unread');
+  const briefUnread = $('btn-briefing-unread-only');
+  const modelsFol = $('btn-models-follow-filter');
+  const appsFol = $('btn-apps-follow-filter');
+  if (tabUpdated) tabUpdated.hidden = !isAuth;
+  if (btnUnread) btnUnread.hidden = !isAuth;
+  if (briefUnread) briefUnread.hidden = !isAuth;
+  if (modelsFol) modelsFol.hidden = !isAuth;
+  if (appsFol) appsFol.hidden = !isAuth;
+  if ($('audit-guest-wrap')) $('audit-guest-wrap').hidden = isAuth;
+  if ($('audit-auth-wrap')) $('audit-auth-wrap').hidden = !isAuth;
+  if ($('auth-user-lead') && isAuth) $('auth-user-lead').textContent = `当前账号：${state.user}（阅读、同步与提醒全部免费）`;
+  const savedCount = Object.keys(state.localReading.saved || {}).length;
+  if ($('merge-local-label')) {
+    $('merge-local-label').textContent = savedCount > 0
+      ? `首次登录后手动合并本机 ${savedCount} 条收藏到当前账号（默认不勾选，可跳过，登出不串号）`
+      : '首次登录后不会自动导入任何其他账号记录，登出不串号';
+  }
+  const qaCh = $('qa-channel-label');
+  if (qaCh) {
+    if (!isAuth) qaCh.textContent = '当前状态：未登录（预置公共缓存免费体验）';
+    else if (state.channelMode === 'byok') qaCh.textContent = `当前通道：自有渠道 BYOK（平台 0 功能费 · ${state.byokSession.model || '未填模型'}）`;
+    else qaCh.textContent = '当前通道：网站默认模型（金额示意 · 可用余额 ¥12.40）';
   }
 }
 
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+async function loginAs(rawAccount, { mergeLocal = false } = {}) {
+  const nextUser = normalizeUser(rawAccount);
+  state.user = nextUser;
+  state.qaThread = [];
+  state.briefing = null;
+  state.annotate = null;
+  state.undoAvailable = {};
+  state.channelMode = 'default';
+  if ($('user-input')) $('user-input').value = nextUser;
 
-function roleLabel(role, fallbackLabel) {
-  return ROLE_LABELS[role] || fallbackLabel || role || '待核实';
-}
-
-function roleBadge(role, fallbackLabel) {
-  const cls = ROLE_BADGE[role] || 'badge-grey';
-  return `<span class="badge ${cls}">${esc(roleLabel(role, fallbackLabel))}</span>`;
-}
-
-/** Read a version list from the loaded event detail. */
-function versionsOf(detail) {
-  return Array.isArray(detail?.event_versions) ? detail.event_versions : [];
-}
-
-function findITHomeVersion(detail) {
-  return versionsOf(detail).find((v) => String(v.up_to_source_name || '').includes('IT之家')) || null;
-}
-
-function findVersionByRevision(detail, revision) {
-  if (!revision) return null;
-  return versionsOf(detail).find((v) => v.revision_id === revision || v.version_id === revision) || null;
-}
-
-// ---------------------------------------------------------------------------
-// Tabs
-// ---------------------------------------------------------------------------
-function switchView(view, { focus = false } = {}) {
-  const views = ['briefing', 'reader', 'qa', 'audit'];
-  if (!views.includes(view)) view = 'briefing';
-  state.activeView = view;
-  for (const name of views) {
-    const section = $(`view-${name}`);
-    if (section) section.hidden = name !== view;
-    const tab = $(`tab-${name}`);
-    if (tab) {
-      const selected = name === view;
-      tab.setAttribute('aria-selected', selected ? 'true' : 'false');
-      tab.tabIndex = selected ? 0 : -1;
-      if (selected && focus) tab.focus();
+  // Anti-cross-account one-way migration guard (NEVER auto-merge without explicit checkbox)
+  if (mergeLocal) {
+    let migrated = null;
+    try { migrated = JSON.parse(localStorage.getItem(MIGRATED_KEY) || 'null'); } catch { migrated = null; }
+    const savedEntries = Object.entries(state.localReading.saved || {}).map(([id, v]) => ({
+      event_id: id,
+      read_at: new Date(v.at || Date.now()).toISOString(),
+    }));
+    if (savedEntries.length && (!migrated || migrated.accountId !== nextUser)) {
+      try {
+        await api('/api/companion/read/sync', {
+          method: 'POST',
+          body: { consent: true, payload: { schema: READING_KEY, cursors: savedEntries } },
+          requireUser: true,
+        });
+        localStorage.setItem(MIGRATED_KEY, JSON.stringify({ accountId: nextUser, mergedAt: new Date().toISOString() }));
+        toast(`已合并本机 ${savedEntries.length} 条记录至 ${nextUser}`);
+      } catch (err) {
+        toast(`合并未完成：${err.message}`, true);
+      }
     }
   }
-  try {
-    history.replaceState(null, '', `#${view}`);
-  } catch { /* ignore */ }
-  if (view === 'qa') {
-    updateQaEventLabel();
-    renderQaBanner();
-  }
-  if (view === 'audit' && !state.evalSummary) {
-    loadEvalSummary().catch(() => {});
-  }
+  updateAuthChrome();
+  await refreshActiveAccountData();
+  // IMPORTANT: NEVER auto-submit draft QA question after login (avoid unexpected paid call)
+  if (state.qaDraft && $('qa-input')) $('qa-input').value = state.qaDraft;
+  renderAllCurrent();
 }
 
-function initTabs() {
-  const tabs = Array.from(document.querySelectorAll('.tab-btn'));
-  tabs.forEach((tab, idx) => {
-    tab.addEventListener('click', () => switchView(tab.dataset.view));
-    tab.addEventListener('keydown', (ev) => {
-      if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
-      ev.preventDefault();
-      const nextIdx = ev.key === 'ArrowRight' ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
-      const next = tabs[nextIdx];
-      switchView(next.dataset.view, { focus: true });
-    });
-  });
+function logout() {
+  state.user = null;
+  state.briefing = null;
+  state.annotate = null;
+  state.undoAvailable = {};
+  state.qaThread = [];
+  state.feedUnreadOnly = false;
+  state.briefingUnreadOnly = false;
+  if (state.feedFilter === 'updated') state.feedFilter = 'all';
+  state.byokSession = { baseUrl: '', model: '', apiKey: '' };
+  state.channelMode = 'default';
+  if ($('byok-key')) $('byok-key').value = '';
+  updateAuthChrome();
+  renderAllCurrent();
+  toast('已退出登录，不会把上个账号状态带入后续会话');
+}
+
+async function refreshActiveAccountData() {
+  if (!state.user) return;
+  try {
+    state.briefing = await api('/api/companion/briefing?limit=100', { requireUser: true });
+    if ($('auth-sync-time')) $('auth-sync-time').textContent = `上次同步 · ${new Date().toTimeString().slice(0, 5)}`;
+  } catch (err) {
+    toast(`简报加载失败：${err.message}`, true);
+  }
+  if (state.selectedEventId) {
+    try {
+      state.annotate = await api(`/api/companion/annotate/${encodeURIComponent(state.selectedEventId)}`, { requireUser: true });
+    } catch { state.annotate = null; }
+  }
 }
 
 // ---------------------------------------------------------------------------
-// Health
+// Navigation
+// ---------------------------------------------------------------------------
+const VIEWS = ['feed', 'briefing', 'reader', 'qa', 'panorama', 'models', 'apps', 'audit'];
+
+function switchView(view, { push = true } = {}) {
+  if (!VIEWS.includes(view)) view = 'feed';
+  state.activeView = view;
+  for (const name of VIEWS) {
+    const el = $(`view-${name}`);
+    if (el) el.hidden = name !== view;
+  }
+  document.querySelectorAll('[data-nav]').forEach((btn) => {
+    const active = btn.dataset.nav === view || (view === 'reader' && btn.dataset.nav === 'feed');
+    btn.classList.toggle('active', active);
+    if (active) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+  $('mast-nav')?.classList.remove('open');
+  if (push) {
+    try { history.replaceState(null, '', `#${view}`); } catch { /* ignore */ }
+  }
+  if (view === 'reader' && state.selectedEventId) openEventPage(state.selectedEventId, { switchToView: false });
+  if (view === 'qa') renderQaView();
+  if (view === 'audit') renderAuditView();
+  if (view === 'briefing') renderBriefing();
+  if (view === 'models') renderModels();
+  if (view === 'apps') renderApps();
+  if (view === 'panorama') renderPanorama();
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+// ---------------------------------------------------------------------------
+// Health & Events Load
 // ---------------------------------------------------------------------------
 async function loadHealth() {
-  const container = $('health-chips');
+  const el = $('health-chips');
   try {
-    const health = await api('/health');
-    state.health = health;
-    const chips = [];
-    chips.push(`<span class="chip">openJiuwen ${esc(health.openjiuwen_version || 'unknown')}</span>`);
-    chips.push(`<span class="chip">语料 ${esc(health.event_count)} 事件 · 截至 ${esc(fmtTime(health.data_as_of))}</span>`);
-    chips.push(`<span class="chip">记忆 ${esc(String(health.memory_backend || '').replace('sqlite+openjiuwen.', 'SQLite+openJiuwen.'))}</span>`);
-    chips.push('<span class="chip">不存正文 content_text</span>');
-    if (health.llm_configured) {
-      if (health.llm_execution_mode === 'openjiuwen_live_llm') {
-        chips.push(`<span class="chip chip-live">live LLM · ${esc(health.llm?.model || 'subq')}</span>`);
-      } else if (health.llm_execution_mode === 'openjiuwen_test_model') {
-        chips.push('<span class="chip chip-warn">openjiuwen_test_model（确定性测试模型）</span>');
-      } else {
-        chips.push(`<span class="chip chip-ok">LLM ${esc(health.llm_execution_mode)}</span>`);
-      }
-    } else {
-      chips.push('<span class="chip chip-warn">Q&amp;A 未配置 SUBQ_API_KEY（fail-closed 503）</span>');
+    const h = await api('/health');
+    state.health = h;
+    if (el) {
+      el.innerHTML = [
+        `<span class="chip">openJiuwen ${esc(h.openjiuwen_version || 'unknown')}</span>`,
+        `<span class="chip">语料 ${esc(h.event_count)} 事件</span>`,
+        `<span class="chip">不存正文 content_text</span>`,
+        h.llm_configured
+          ? `<span class="chip chip-ok">LLM ${esc(h.llm_execution_mode)}</span>`
+          : `<span class="chip chip-warn">未配 SUBQ_API_KEY（fail-closed 503）</span>`,
+      ].join('');
     }
-    container.innerHTML = chips.join('');
+    if ($('feed-date-meta')) $('feed-date-meta').textContent = `数据截至 ${fmtShortDate(h.data_as_of)} · 共 ${h.event_count} 件事件`;
   } catch (err) {
-    container.innerHTML = `<span class="chip chip-warn">健康检查失败：${esc(err.message)}</span>`;
+    if (el) el.innerHTML = `<span class="chip chip-warn">健康检查失败：${esc(err.message)}</span>`;
   }
-  renderQaBanner();
 }
 
-// ---------------------------------------------------------------------------
-// Events + Reader
-// ---------------------------------------------------------------------------
 async function loadEvents() {
   const data = await api('/api/companion/events?limit=100');
   state.events = data.events || [];
-  const select = $('event-select');
-  const prev = state.selectedEventId;
-  const preferred = state.events.find((e) => e.id === DEFAULT_EVENT_ID)
-    ? DEFAULT_EVENT_ID
-    : (state.events[0]?.id || '');
-  if (!state.events.some((e) => e.id === prev)) state.selectedEventId = preferred;
-  select.innerHTML = state.events.map((ev) => (
-    `<option value="${esc(ev.id)}"${ev.id === state.selectedEventId ? ' selected' : ''}>` +
-    `${esc(ev.title)}（${esc(ev.report_count)} 篇 · ${esc(ev.category || '综合')}）</option>`
-  )).join('');
+  if (!state.events.some((e) => e.id === state.selectedEventId)) {
+    state.selectedEventId = state.events.some((e) => e.id === DEFAULT_EVENT_ID) ? DEFAULT_EVENT_ID : (state.events[0]?.id || '');
+  }
+  const sel = $('event-select');
+  if (sel) {
+    sel.innerHTML = state.events.map((e) => `<option value="${esc(e.id)}"${e.id === state.selectedEventId ? ' selected' : ''}>${esc(e.title.slice(0, 38))}</option>`).join('');
+  }
 }
 
-async function loadEventDetail(eventId) {
-  const detail = await api(`/api/companion/events/${encodeURIComponent(eventId)}`);
-  state.eventDetail = detail;
-  renderVersionSelect(detail);
-  updateQaEventLabel();
+function briefingEntryMap() {
+  const map = new Map();
+  for (const e of (state.briefing?.entries || [])) map.set(e.event_id, e);
+  return map;
+}
+
+// ---------------------------------------------------------------------------
+// G1 / A1: Feed Ledger
+// ---------------------------------------------------------------------------
+function renderFeed() {
+  const isAuth = Boolean(state.user);
+  const bMap = briefingEntryMap();
+  const leadEl = $('feed-lead');
+  if (leadEl) {
+    if (!isAuth) {
+      leadEl.innerHTML = `每条 AI 情报均带多源核验与更正。阅读与同步免费，<button type="button" class="inline-link" id="btn-feed-login-hint">无密码登录开启读后差分 →</button>`;
+      $('btn-feed-login-hint')?.addEventListener('click', () => switchView('audit'));
+    } else {
+      const updCount = (state.briefing?.entries || []).filter((e) => e.status === 'updated_since_read' || e.status === 'corrected_since_read').length;
+      const newCount = (state.briefing?.entries || []).filter((e) => e.status === 'new_event').length;
+      leadEl.innerHTML = `当前账号 ${esc(state.user)}：${updCount} 件已读有新进展 · ${newCount} 件未读新事件（真实游标计算） <button type="button" class="inline-link" id="btn-feed-go-brief">查看增量简报 →</button>`;
+      $('btn-feed-go-brief')?.addEventListener('click', () => switchView('briefing'));
+    }
+  }
+
+  // Focus strip (top 4 real events)
+  const focus = $('focus-bar');
+  if (focus && state.events.length) {
+    const items = state.events.slice(0, 4).map((ev) => {
+      const entry = bMap.get(ev.id);
+      const cls = isAuth && entry && entry.status === 'updated_since_read' ? 'fol' : '';
+      return `<button type="button" class="${cls}" data-open-ev="${esc(ev.id)}">${esc(ev.title.slice(0, 14))}</button>`;
+    }).join('<span class="slash">/</span>');
+    focus.innerHTML = `<strong>今日焦点</strong>${items}`;
+    focus.querySelectorAll('[data-open-ev]').forEach((b) => b.addEventListener('click', () => openQuickDrawer(b.dataset.openEv)));
+  }
+
+  // Filtering
+  const q = state.feedQuery.trim().toLowerCase();
+  let rows = state.events.filter((ev) => {
+    if (q && !(`${ev.title} ${ev.summary} ${ev.category} ${(ev.entities || []).join(' ')}`).toLowerCase().includes(q)) return false;
+    if (state.feedFilter === 'primary' && !(ev.source_role_counts?.primary > 0)) return false;
+    if (state.feedFilter === 'multi' && ev.report_count < 3) return false;
+    if (state.feedFilter === 'updated' && isAuth) {
+      const en = bMap.get(ev.id);
+      return en && (en.status === 'updated_since_read' || en.status === 'corrected_since_read');
+    }
+    if (isAuth && state.feedUnreadOnly) {
+      const en = bMap.get(ev.id);
+      if (en && en.status === 'unchanged_since_read') return false;
+    }
+    return true;
+  });
+
+  const updEvents = isAuth ? rows.filter((ev) => {
+    const st = bMap.get(ev.id)?.status;
+    return st === 'updated_since_read' || st === 'corrected_since_read';
+  }) : [];
+  if ($('tab-feed-updated')) $('tab-feed-updated').textContent = `有新进展 ${updEvents.length}`;
+  if ($('feed-count-meta')) $('feed-count-meta').textContent = `${rows.length} 件事件`;
+
+  const ledger = $('feed-ledger');
+  if (!ledger) return;
+  if (!rows.length) {
+    ledger.innerHTML = `<p style="padding:28px 0;color:var(--muted);">当前筛选下暂无匹配事件，可切换「精选」或清空关键词。</p>`;
+  } else {
+    let oxUsed = 0; // cap oxblood dots on first screen <= 2
+    ledger.innerHTML = rows.slice(0, 12).map((ev) => {
+      const en = isAuth ? bMap.get(ev.id) : null;
+      let flagHtml = '';
+      if (isAuth && en && (en.status === 'updated_since_read' || en.status === 'corrected_since_read')) {
+        const showDot = oxUsed < 2;
+        if (showDot) oxUsed++;
+        flagHtml = `<span class="flag new">${showDot ? '<i class="ox-dot" aria-hidden="true"></i>' : ''}${en.status === 'corrected_since_read' ? '读后更正' : '读后新增'}</span>`;
+      } else if (ev.source_role_counts?.primary > 0) {
+        flagHtml = `<span class="flag ok">一手已核</span>`;
+      } else {
+        flagHtml = `<span class="flag">多源收录</span>`;
+      }
+      const desc = isAuth && en && en.status === 'updated_since_read' && en.top_new_facts?.[0]
+        ? `你读到 ${en.cursor_source_name || '前次位置'} 之后：${en.top_new_facts[0]}`
+        : (ev.summary || ev.title);
+      return `<article class="entry">
+        <div class="gutter">
+          <span>${esc(fmtShortDate(ev.latest_report_at || ev.news_time))}</span>
+          <span class="cat">${esc(ev.category || '综合')}</span>
+          ${flagHtml}
+        </div>
+        <div>
+          <h2 class="entry-title"><button type="button" data-quick-ev="${esc(ev.id)}">${esc(ev.title)}</button></h2>
+          <p class="entry-desc">${esc(desc)}</p>
+          <div class="entry-foot">
+            <span>${esc(ev.report_count)} 篇报道 · ${esc(ev.publisher_count)} 个发布方</span>
+            <div class="entry-acts">
+              <button type="button" class="muted-act" data-quick-ev="${esc(ev.id)}">快读预览</button>
+              <button type="button" data-page-ev="${esc(ev.id)}">${isAuth && en?.status === 'updated_since_read' ? '增量核读 →' : '阅读档案 →'}</button>
+            </div>
+          </div>
+        </div>
+      </article>`;
+    }).join('');
+    ledger.querySelectorAll('[data-quick-ev]').forEach((b) => b.addEventListener('click', () => openQuickDrawer(b.dataset.quickEv)));
+    ledger.querySelectorAll('[data-page-ev]').forEach((b) => b.addEventListener('click', () => openEventPage(b.dataset.pageEv)));
+  }
+
+  // Folded unchanged read items (Auth)
+  const fold = $('feed-read-fold');
+  if (fold) {
+    const unchanged = isAuth ? (state.briefing?.entries || []).filter((e) => e.status === 'unchanged_since_read') : [];
+    fold.hidden = !isAuth || !unchanged.length;
+    if (!fold.hidden) {
+      $('feed-read-summary').textContent = `已读 · 无新进展 (${unchanged.length}) — R1：不隐藏不删除`;
+      $('feed-read-list').innerHTML = unchanged.map((u) => `<div style="padding:8px 0;border-bottom:1px solid var(--rule);"><button type="button" class="btn-plain" data-page-ev="${esc(u.event_id)}">${esc(u.title)}</button></div>`).join('');
+      $('feed-read-list').querySelectorAll('[data-page-ev]').forEach((b) => b.addEventListener('click', () => openEventPage(b.dataset.pageEv)));
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// G2 / A2: Shared Event Dossier Renderer (P0-1, P0-2, P1-1, P2-2)
+// ---------------------------------------------------------------------------
+function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDrawer = false } = {}) {
+  const isAuth = Boolean(state.user);
+  // P0-1: HIGHEST-PRIORITY review_state gate (retired / under review)
+  if (detail.review_state) {
+    const retired = detail.review_state === 'reviewed_out_of_scope';
+    const links = (detail.reports || []).map((r) => `<li><a href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener noreferrer">${esc(r.source_name || '来源')} — ${esc(r.title || r.url)}</a> <span class="date-meta">${esc(fmtShortDate(r.published_at || r.published))}</span></li>`).join('');
+    return `<div class="ev-title-block">
+      <h2>${esc(detail.title)}</h2>
+    </div>
+    <div class="review-gate-box">
+      <strong>${retired ? '该条目已退出收录。' : '该条目正在复核。'}</strong>
+      <p style="margin-top:6px;font-size:13px;color:var(--secondary);">按 P0-1 优先门禁，已隐藏分类事实、阅读控件、伴读差分、问答与关联右栏，仅保留来源入口。</p>
+      <ul>${links || '<li>暂无外部来源链接。</li>'}</ul>
+    </div>`;
+  }
+
+  const reports = Array.isArray(detail.reports) ? detail.reports : [];
+  const singleSource = reports.length <= 1;
+  const claims = Array.isArray(detail.claims) ? detail.claims : [];
+  const versions = Array.isArray(detail.event_versions) ? detail.event_versions : [];
+  const saved = Boolean(state.localReading.saved?.[detail.id]);
+  const readLocal = Boolean(state.localReading.read?.[detail.id]);
+  const diff = annotate?.diff || null;
+  const cursor = annotate?.cursor || annotate?.read_cursor || state.cursorByEvent?.[detail.id] || null;
+  const cursorSourceName = cursor
+    ? (cursor.source_name || cursor.up_to_source_name || (cursor.up_to_report_id ? (reports.find((r) => r.id === cursor.up_to_report_id)?.source_name || '') : ''))
+    : '';
+  const hasDiffUpdates = isAuth && diff && (diff.status === 'updated_since_read' || diff.status === 'corrected_since_read');
+  const newFacts = (diff?.new_facts || []).slice(0, 4);
+  const oldFacts = (diff?.already_read_facts || []).slice(0, 4);
+  const caveats = (diff?.caveats || []).slice(0, 3);
+  const undoOk = Boolean(state.undoAvailable[detail.id]);
+
+  // Companion top bar (Auth + existing baseline)
+  let companionBar = '';
+  if (isAuth && (hasDiffUpdates || undoOk)) {
+    companionBar = `<div class="companion-bar">
+      <span>${hasDiffUpdates
+        ? `上次读到 <b>${esc(cursorSourceName || '历史位置')}</b> · 新增 ${newFacts.length} 条要点${caveats.length ? ` · ${caveats.length} 项口径提示` : ''}（全文完整保留）`
+        : '已更新至最新报道游标（全文完整保留）'
+      }</span>
+      <div class="acts">
+        ${hasDiffUpdates ? `<button type="button" class="btn btn-dark btn-sm" data-ev-latest="${esc(detail.id)}">我读到最新了</button>` : ''}
+        ${undoOk ? `<button type="button" class="btn-plain" data-ev-undo="${esc(detail.id)}">撤销</button>` : ''}
+      </div>
+    </div>`;
+  }
+
+  // Takeaways (Auth supports lossless 'all' vs 'new' filter — NEVER mutates read state)
+  const takeawayItems = [];
+  if (isAuth && hasDiffUpdates) {
+    newFacts.forEach((f, idx) => takeawayItems.push(`<li><span class="tag-new">${idx < 2 ? '● 新增' : '新增'}</span><ins class="companion-ann companion-ann-new_fact">${esc(f.text || f)}</ins></li>`));
+    if (state.takeawayMode === 'all') {
+      oldFacts.slice(0, 2).forEach((f) => takeawayItems.push(`<li><span class="tag-read">已读</span><small class="companion-ann companion-ann-already_read">${esc(f.text || f)}</small></li>`));
+    }
+  } else {
+    claims.slice(0, 3).forEach((c, i) => takeawayItems.push(`<li>${esc(c.text)}${singleSource ? '' : `<span class="sup-ref">[${i + 1}]</span>`}</li>`));
+  }
+  if (!takeawayItems.length && detail.summary) {
+    takeawayItems.push(`<li>${esc(detail.summary)}</li>`);
+  }
+
+  // KPI strip (deterministic real corpus metrics)
+  const primaryCount = reports.filter((r) => r.source_role === 'primary').length;
+  const kpiHtml = `<section class="kpi-strip" aria-label="关键数据">
+    <div class="kpi"><span class="kpi-label">收录报道</span><strong class="kpi-val">${esc(reports.length)} 篇</strong><span class="kpi-sub">跨时间完整保留</span></div>
+    <div class="kpi"><span class="kpi-label">发布方数</span><strong class="kpi-val">${esc(detail.publisher_count || 1)} 家</strong><span class="kpi-sub">多源独立核对</span></div>
+    <div class="kpi"><span class="kpi-label">一手来源</span><strong class="kpi-val">${esc(primaryCount)} 篇</strong><span class="kpi-sub">${primaryCount > 0 ? '含官方/首发依据' : '当前为二手报道'}</span></div>
+    <div class="kpi"><span class="kpi-label">结构化事实</span><strong class="kpi-val">${esc(claims.length)} 条</strong><span class="kpi-sub">${caveats.length ? `含 ${caveats.length} 项口径提示` : '无异常口径冲突'}</span></div>
+  </section>`;
+
+  // Semantic annotation HTML from real backend (preserves <small>/<ins>/<sup> + R1-R4)
+  const annotatedBlock = isAuth && annotate?.html
+    ? `<div class="prose-new-sec"><div class="new-sec-flag">CompanionHarnessRail 语义差分标注（R1：不隐藏任何报道）</div><div>${annotate.html}</div></div>`
+    : '';
+
+  // Data comparison table + clean cobalt/stone SVG chart
+  const roleCounts = {};
+  reports.forEach((r) => { const k = r.source_role || 'unconfirmed'; roleCounts[k] = (roleCounts[k] || 0) + 1; });
+  const maxRoleVal = Math.max(1, ...Object.values(roleCounts));
+  const chartRows = Object.entries(roleCounts).slice(0, 4).map(([role, count], idx) => {
+    const w = Math.max(12, Math.round((count / maxRoleVal) * 320));
+    const fill = idx === 0 ? 'var(--cobalt)' : (idx === 1 ? 'var(--chart-prev)' : 'var(--chart-base)');
+    return `<g transform="translate(0,${idx * 28})"><text x="0" y="15" font-size="12" fill="var(--secondary)">${esc(ROLE_LABELS[role] || role)}</text><rect x="110" y="3" width="${w}" height="14" fill="${fill}" rx="1"/><text x="${118 + w}" y="15" font-size="12" font-weight="600" fill="var(--ink)">${count}</text></g>`;
+  }).join('');
+
+  // Disagreement / caveats block
+  const disHtml = caveats.length || claims.some((c) => c.caveat)
+    ? `<section class="ev-block"><div class="block-head"><h3>口径提示与更正</h3><span>多源核验</span></div><div class="dis-box"><div class="dis-issue">需注意的自报或适用范围前提</div>${(caveats.length ? caveats : claims.filter((c) => c.caveat).slice(0, 2)).map((cv) => `<p class="corr-line">${esc(cv.text || cv.caveat || cv)}</p>`).join('')}</div></section>`
+    : '';
+
+  // Inline Q&A panel (free cached-qa for Guest; live qa + channel hint for Auth)
+  const qaItems = Array.isArray(cachedQa?.items) ? cachedQa.items : [];
+  const activeQa = qaItems[state.cachedQaSelectedIdx] || qaItems[0];
+  const qaPanel = `<section class="qa-panel" aria-label="就这件事提问">
+    <div class="qa-head"><b>就这件事提问</b><span>${isAuth ? '逐句核验引证' : '预置公共缓存 · 免费体验'}</span></div>
+    ${qaItems.length ? `<div class="qa-chips">${qaItems.map((it, idx) => `<button type="button" class="qa-chip${idx === state.cachedQaSelectedIdx ? ' on' : ''}" data-qa-chip="${idx}" aria-pressed="${idx === state.cachedQaSelectedIdx}">${esc(it.question)}</button>`).join('')}</div>
+      <p class="qa-ans">${esc(activeQa.answer)}${(activeQa.citations || []).map((d) => `<span class="cite-pill">${esc(d)}</span>`).join('')}</p>` : ''}
+    <form class="qa-input-row" data-inline-qa-form="${esc(detail.id)}">
+      <input type="text" value="${esc(state.qaDraft)}" data-inline-qa-input aria-label="继续追问" placeholder="${isAuth ? '针对这条情报继续追问…' : '输入问题，回车行内无密码登录（不自动发起付费请求）…'}">
+      <button type="submit" class="qa-send" aria-label="发送">↑</button>
+    </form>
+    <div class="qa-ch-bar">
+      <span>${isAuth ? (state.channelMode === 'byok' ? `当前通道：自有渠道 BYOK（平台 0 功能费）` : '当前通道：网站默认模型（金额示意 · 可用余额 ¥12.40）') : '预置公共缓存免费命中，无需登录即可体验。'}</span>
+      <button type="button" class="btn-plain" style="color:var(--cobalt);" data-nav-inline="${isAuth ? 'audit' : 'login'}">${isAuth ? '切换自有渠道 BYOK →' : '无密码登录 →'}</button>
+    </div>
+    <p class="qa-note">阅读与预置公共缓存问答免费。<br>仅实时追问调用模型：网站默认模型按量计费，自有渠道 BYOK 平台 0 功能费（供应商可能另收费）。</p>
+  </section>`;
+
+  // Bibliography (P1-1 native <details>, single-source suppression, P0-2 explicit button ONLY)
+  const filteredReports = reports.filter((r) => {
+    if (singleSource || state.roleFilter === 'all') return true;
+    if (state.roleFilter === 'primary') return r.source_role === 'primary';
+    if (state.roleFilter === 'reported') return r.source_role === 'reported_evidence';
+    if (state.roleFilter === 'analysis') return r.source_role === 'commentary';
+    return true;
+  });
+
+  const refsHtml = `<section class="ev-block" id="ev-sources">
+    <div class="block-head"><h3>${singleSource ? '原文来源' : '参考文献'}</h3><span>${singleSource ? '单源收录' : `${reports.length} 篇${isAuth ? ' · 仅点「设为读到这篇」移动游标' : ''}`}</span></div>
+    ${!singleSource ? `<div class="role-tabs" role="group" aria-label="来源角色筛选">
+      <button type="button" class="${state.roleFilter === 'all' ? 'on' : ''}" data-role-filter="all" aria-pressed="${state.roleFilter === 'all'}">全部 ${reports.length}</button>
+      <button type="button" class="${state.roleFilter === 'primary' ? 'on' : ''}" data-role-filter="primary" aria-pressed="${state.roleFilter === 'primary'}">一手官方</button>
+      <button type="button" class="${state.roleFilter === 'reported' ? 'on' : ''}" data-role-filter="reported" aria-pressed="${state.roleFilter === 'reported'}">一线报道</button>
+      <button type="button" class="${state.roleFilter === 'analysis' ? 'on' : ''}" data-role-filter="analysis" aria-pressed="${state.roleFilter === 'analysis'}">解读与评测</button>
+    </div>` : ''}
+    <ol class="ref-list">
+      ${filteredReports.map((r, i) => {
+        const isCursor = isAuth && cursor && (cursor.up_to_report_id === r.id || (!cursor.up_to_report_id && cursorSourceName === r.source_name));
+        const excerpt = r.excerpt || r.snippet || r.summary || '';
+        const roleTxt = ROLE_LABELS[r.source_role] || '报道';
+        return `<li class="ref-row${isCursor ? ' cursor' : ''}" id="report-${esc(r.id)}">
+          ${singleSource ? '<span></span>' : `<span class="ref-num">[${i + 1}]</span>`}
+          <div>
+            <div class="ref-meta">
+              <div class="ref-meta-l"><span>${esc(r.source_name || '未知来源')}</span><span>${esc(fmtShortDate(r.published_at || r.published))}</span><span class="role-tag${r.source_role === 'primary' ? ' p' : ''}">${esc(roleTxt)}</span></div>
+              ${isAuth && !singleSource ? `<button type="button" class="ref-cur-btn${isCursor ? ' on' : ''}" data-set-cursor-report="${esc(r.id)}" data-set-cursor-source="${esc(r.source_name || '')}">${isCursor ? '● 当前阅读游标' : '设为读到这篇'}</button>` : ''}
+            </div>
+            <div class="ref-title"><a href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener noreferrer">${esc(r.title || r.url)} ↗</a></div>
+            ${excerpt ? `<details class="ref-excerpt"><summary>${singleSource ? '原文摘录' : '引用摘录（1）'}</summary><p style="margin-top:4px;">${esc(excerpt)}</p></details>` : ''}
+          </div>
+        </li>`;
+      }).join('')}
+    </ol>
+    ${!singleSource && reports.length > 2 ? `<details class="same-src"><summary>同稿与版本关系（共 ${versions.length || reports.length} 个快照节点）</summary><p style="margin-top:6px;">按时间顺序保留全部报道，无隐藏或删除。</p></details>` : ''}
+  </section>`;
+
+  // Right aside (hidden inside narrow drawer to stay clean)
+  const asideHtml = isDrawer ? '' : `<aside class="ev-aside" aria-label="进展与关联">
+    ${isAuth ? `<section><h3>阅读游标</h3><div class="cursor-card"><strong>${cursor ? `你读到：${esc(cursorSourceName || '已标记版本')} · ${esc(fmtShortDate(cursor.read_at))}` : '尚未设定报道游标'}</strong>${cursor ? '打开详情或抽屉不会覆盖此基线；仅在参考文献中选择「设为读到这篇」才显式更新。' : '在左侧参考文献中选择「设为读到这篇」即可开启版本差分。'}</div></section>` : ''}
+    <section><h3>进展脉络</h3>
+      <ol class="stage-list">
+        ${versions.slice(-5).reverse().map((v, idx) => `<li class="${idx === 0 ? 'now' : ''}"><div class="stage-date">${esc(fmtShortDate(v.as_of || v.latest_report_at))}</div><h4>${esc(v.up_to_source_name || `版本 ${v.version_index || idx + 1}`)}</h4><p>累计 ${esc((v.report_ids || []).length)} 篇报道</p></li>`).join('') || '<li><div class="stage-date">当前快照</div><h4>完整事件档案</h4></li>'}
+      </ol>
+    </section>
+    <section><h3>关联实体</h3><div class="entities">${(detail.entities || []).slice(0, 8).map((ent) => `<button type="button" class="ent" data-ent-search="${esc(ent)}">${esc(ent)}</button>`).join('') || '<span class="date-meta">暂无提取实体</span>'}</div></section>
+    <section><h3>相关进展</h3><ul class="related-list">${state.events.filter((e) => e.id !== detail.id).slice(0, 3).map((e) => `<li><button type="button" data-page-ev="${esc(e.id)}">${esc(e.title)}</button></li>`).join('')}</ul></section>
+    ${!isAuth ? `<p style="font-size:12px;color:var(--muted);line-height:1.6;"><button type="button" class="btn-plain" style="color:var(--cobalt);padding:0;" data-nav-inline="login">登录</button>可免费记录读到哪篇、标亮读后新增要点，并跨设备同步收藏。</p>` : ''}
+  </aside>`;
+
+  return `<div class="${isDrawer ? '' : 'spread'}">
+    <article>
+      <div class="ev-title-block">
+        <h1>${esc(detail.title)}</h1>
+        <div class="byline">
+          <div class="facts-line">
+            <span>${esc(fmtTime(detail.latest_report_at || detail.news_time))}</span>
+            <span>${esc(detail.category || '综合')}</span>
+            <span>${esc(reports.length)} 篇报道</span>
+            <span>${esc(detail.publisher_count || 1)} 个发布方</span>
+          </div>
+          <div class="ev-controls">
+            <button type="button" class="ctrl-btn${saved ? ' on' : ''}" data-ev-save="${esc(detail.id)}" aria-pressed="${saved}">${saved ? (isAuth ? '★ 已收藏' : '★ 已收藏（本机）') : (isAuth ? '收藏' : '收藏（本机）')}</button>
+            <button type="button" class="ctrl-btn" data-ev-toggle-read="${esc(detail.id)}">${readLocal ? '标为未读' : '标为已读'}</button>
+          </div>
+        </div>
+      </div>
+      ${companionBar}
+      <section class="ev-block takeaways">
+        <div class="tw-head">
+          <span class="takeaways-label">核心要点</span>
+          ${isAuth && hasDiffUpdates ? `<div class="tw-switch">
+            <button type="button" data-tw-mode="all" aria-pressed="${state.takeawayMode === 'all'}">全文对照</button>
+            <button type="button" data-tw-mode="new" aria-pressed="${state.takeawayMode === 'new'}">仅看新增</button>
+          </div>` : ''}
+        </div>
+        <ul>${takeawayItems.join('')}</ul>
+      </section>
+      ${kpiHtml}
+      <section class="ev-block ev-prose">
+        <div class="block-head"><h3>新闻正文与摘要</h3><span>不存原文正文 · 仅结构化合成</span></div>
+        <p>${esc(detail.summary || detail.title)}</p>
+        ${annotatedBlock}
+      </section>
+      <section class="ev-block">
+        <div class="block-head"><h3>数据对照与来源构成</h3><span>当前快照</span></div>
+        <div class="ev-table-wrap"><table class="ev-table">
+          <thead><tr><th>来源角色</th><th>篇数</th><th>说明</th></tr></thead>
+          <tbody>${Object.entries(roleCounts).map(([role, count]) => `<tr><td>${esc(ROLE_LABELS[role] || role)}</td><td>${count}</td><td>${role === 'primary' ? '官方或首发来源' : '媒体/社区跟进'}</td></tr>`).join('')}</tbody>
+        </table></div>
+        <div class="chart-panel"><div class="chart-title">来源角色分布</div><svg width="100%" height="${Math.max(40, Object.keys(roleCounts).length * 28)}" viewBox="0 0 480 ${Math.max(40, Object.keys(roleCounts).length * 28)}" role="img" aria-label="来源角色分布图">${chartRows}</svg></div>
+      </section>
+      ${disHtml}
+      ${qaPanel}
+      ${refsHtml}
+    </article>
+    ${asideHtml}
+  </div>`;
+}
+
+function bindDossierEvents(root, detail, { isDrawer = false } = {}) {
+  if (!root || !detail) return;
+  root.querySelectorAll('[data-ev-save]').forEach((btn) => btn.addEventListener('click', () => {
+    const next = structuredClone(state.localReading);
+    if (next.saved[detail.id]) delete next.saved[detail.id];
+    else next.saved[detail.id] = { title: detail.title, at: Date.now() };
+    saveLocalReading(next);
+    updateAuthChrome();
+    rerenderDossierContainer(root, detail, isDrawer);
+    toast(next.saved[detail.id] ? '已收藏' : '已取消收藏');
+  }));
+  root.querySelectorAll('[data-ev-toggle-read]').forEach((btn) => btn.addEventListener('click', () => {
+    // P0-2: local event read toggle NEVER moves backend report cursor
+    const next = structuredClone(state.localReading);
+    if (next.read[detail.id]) delete next.read[detail.id];
+    else next.read[detail.id] = { title: detail.title, at: Date.now(), version: 1, stages: [] };
+    saveLocalReading(next);
+    rerenderDossierContainer(root, detail, isDrawer);
+    toast(next.read[detail.id] ? '已标为已读（未改动报道游标）' : '已标为未读（未改动报道游标）');
+  }));
+  root.querySelectorAll('[data-tw-mode]').forEach((btn) => btn.addEventListener('click', () => {
+    state.takeawayMode = btn.dataset.twMode;
+    rerenderDossierContainer(root, detail, isDrawer);
+  }));
+  root.querySelectorAll('[data-role-filter]').forEach((btn) => btn.addEventListener('click', () => {
+    state.roleFilter = btn.dataset.roleFilter;
+    rerenderDossierContainer(root, detail, isDrawer);
+  }));
+  root.querySelectorAll('[data-qa-chip]').forEach((btn) => btn.addEventListener('click', () => {
+    state.cachedQaSelectedIdx = Number(btn.dataset.qaChip) || 0;
+    rerenderDossierContainer(root, detail, isDrawer);
+  }));
+  root.querySelectorAll('[data-inline-qa-input]').forEach((inp) => inp.addEventListener('input', () => { state.qaDraft = inp.value; }));
+  root.querySelectorAll('[data-inline-qa-form]').forEach((form) => form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = (form.querySelector('[data-inline-qa-input]')?.value || '').trim();
+    state.qaDraft = q;
+    if (!state.user) {
+      closeDrawer();
+      switchView('audit');
+      toast('已保留追问草稿，登录后可手动发送（不会自动发起付费请求）');
+      return;
+    }
+    if (!q) return;
+    closeDrawer();
+    switchView('qa');
+    $('qa-input').value = q;
+    await submitLiveQa(q);
+  }));
+  root.querySelectorAll('[data-nav-inline]').forEach((btn) => btn.addEventListener('click', () => {
+    closeDrawer();
+    switchView('audit');
+  }));
+  root.querySelectorAll('[data-set-cursor-report]').forEach((btn) => btn.addEventListener('click', async () => {
+    if (!state.user) return;
+    const rid = btn.dataset.setCursorReport;
+    const sname = btn.dataset.setCursorSource || '';
+    try {
+      const res = await api('/api/companion/read', {
+        method: 'POST',
+        body: { event_id: detail.id, up_to_report_id: rid, up_to_source_name: sname },
+        requireUser: true,
+      });
+      state.undoAvailable[detail.id] = Boolean(res.undo_available);
+      state.cursorByEvent = state.cursorByEvent || {};
+      if (res.cursor) state.cursorByEvent[detail.id] = res.cursor;
+      else state.cursorByEvent[detail.id] = { up_to_report_id: rid, source_name: sname, read_at: new Date().toISOString() };
+      await refreshActiveAccountData();
+      rerenderDossierContainer(root, detail, isDrawer);
+      toast(`已设为读到「${sname || rid}」（支持撤销）`);
+    } catch (err) { toast(`更新游标失败：${err.message}`, true); }
+  }));
+  root.querySelectorAll('[data-ev-latest]').forEach((btn) => btn.addEventListener('click', async () => {
+    if (!state.user) return;
+    try {
+      const res = await api('/api/companion/read', {
+        method: 'POST',
+        body: { event_id: detail.id },
+        requireUser: true,
+      });
+      state.undoAvailable[detail.id] = Boolean(res.undo_available);
+      state.cursorByEvent = state.cursorByEvent || {};
+      if (res.cursor) state.cursorByEvent[detail.id] = res.cursor;
+      else delete state.cursorByEvent[detail.id];
+      await refreshActiveAccountData();
+      rerenderDossierContainer(root, detail, isDrawer);
+      toast('已确认读到最新（可点击撤销恢复）');
+    } catch (err) { toast(`操作失败：${err.message}`, true); }
+  }));
+  root.querySelectorAll('[data-ev-undo]').forEach((btn) => btn.addEventListener('click', async () => {
+    if (!state.user) return;
+    try {
+      const undone = await api('/api/companion/read/undo', {
+        method: 'POST',
+        body: { event_id: detail.id },
+        requireUser: true,
+      });
+      state.undoAvailable[detail.id] = false;
+      state.cursorByEvent = state.cursorByEvent || {};
+      if (undone && undone.cursor) state.cursorByEvent[detail.id] = undone.cursor;
+      else delete state.cursorByEvent[detail.id];
+      await refreshActiveAccountData();
+      rerenderDossierContainer(root, detail, isDrawer);
+      toast('已撤销并恢复前次报道游标');
+    } catch (err) { toast(`撤销失败：${err.message}`, true); }
+  }));
+  root.querySelectorAll('[data-ent-search]').forEach((btn) => btn.addEventListener('click', () => {
+    closeDrawer();
+    state.feedQuery = btn.dataset.entSearch;
+    if ($('feed-search-input')) $('feed-search-input').value = state.feedQuery;
+    switchView('feed');
+    renderFeed();
+  }));
+  root.querySelectorAll('[data-page-ev]').forEach((btn) => btn.addEventListener('click', () => {
+    closeDrawer();
+    openEventPage(btn.dataset.pageEv);
+  }));
+}
+
+function rerenderDossierContainer(root, detail, isDrawer) {
+  root.innerHTML = renderEventDossierHtml(detail, {
+    annotate: state.user && detail.id === state.selectedEventId ? state.annotate : null,
+    cachedQa: state.cachedQa,
+    isDrawer,
+  });
+  bindDossierEvents(root, detail, { isDrawer });
+}
+
+async function openEventPage(eventId, { switchToView = true } = {}) {
+  state.selectedEventId = eventId;
+  state.roleFilter = 'all';
+  state.takeawayMode = 'all';
+  state.cachedQaSelectedIdx = 0;
+  if ($('event-select')) $('event-select').value = eventId;
+  if (switchToView) switchView('reader', { push: true });
+  const root = $('reader-root');
+  if (root) root.innerHTML = `<p style="padding:24px 0;color:var(--muted);">正在加载完整事件档案…</p>`;
+  try {
+    // P0-2: Opening event page is STRICTLY READ-ONLY — never writes /api/companion/read
+    const [detail, cqa] = await Promise.all([
+      api(`/api/companion/events/${encodeURIComponent(eventId)}`),
+      api(`/api/companion/events/${encodeURIComponent(eventId)}/cached-qa`).catch(() => null),
+    ]);
+    state.eventDetail = detail;
+    state.cachedQa = cqa;
+    if (state.user && !detail.review_state) {
+      state.annotate = await api(`/api/companion/annotate/${encodeURIComponent(eventId)}`, { requireUser: true }).catch(() => null);
+    } else {
+      state.annotate = null;
+    }
+    if ($('reader-crumb-cat')) $('reader-crumb-cat').textContent = detail.category || '事件档案';
+    rerenderDossierContainer(root, detail, false);
+  } catch (err) {
+    if (root) root.innerHTML = `<p style="padding:24px 0;color:var(--oxblood);">加载失败：${esc(err.message)} <button type="button" class="btn btn-sm" id="btn-retry-ev">重试</button></p>`;
+    $('btn-retry-ev')?.addEventListener('click', () => openEventPage(eventId, { switchToView: false }));
+  }
+}
+
+async function openQuickDrawer(eventId) {
+  state.drawerEventId = eventId;
+  $('drawer-backdrop').hidden = false;
+  $('quick-drawer').hidden = false;
+  const body = $('drawer-body');
+  body.innerHTML = `<p style="color:var(--muted);">正在加载快速阅读…</p>`;
+  try {
+    // P0-2: Opening quick-read drawer NEVER mutates backend report cursor
+    const [detail, cqa] = await Promise.all([
+      api(`/api/companion/events/${encodeURIComponent(eventId)}`),
+      api(`/api/companion/events/${encodeURIComponent(eventId)}/cached-qa`).catch(() => null),
+    ]);
+    let ann = null;
+    if (state.user && !detail.review_state) {
+      ann = await api(`/api/companion/annotate/${encodeURIComponent(eventId)}`, { requireUser: true }).catch(() => null);
+    }
+    state.selectedEventId = eventId;
+    state.eventDetail = detail;
+    state.annotate = ann;
+    state.cachedQa = cqa;
+    rerenderDossierContainer(body, detail, true);
+  } catch (err) {
+    body.innerHTML = `<p style="color:var(--oxblood);">加载失败：${esc(err.message)} <button type="button" class="btn btn-sm" id="btn-retry-drawer">重试</button></p>`;
+    $('btn-retry-drawer')?.addEventListener('click', () => openQuickDrawer(eventId));
+  }
+}
+
+function closeDrawer() {
+  $('drawer-backdrop').hidden = true;
+  $('quick-drawer').hidden = true;
+  state.drawerEventId = null;
+}
+
+// ---------------------------------------------------------------------------
+// G3 / A3: Daily Briefing
+// ---------------------------------------------------------------------------
+function renderBriefing() {
+  const isAuth = Boolean(state.user);
+  const allEvents = state.events || [];
+  const entries = isAuth ? (state.briefing?.entries || []) : [];
+  const readCount = entries.filter((e) => e.status === 'unchanged_since_read').length;
+  const unreadOrNew = entries.filter((e) => e.status === 'new_event' || e.status === 'updated_since_read' || e.status === 'corrected_since_read');
+  const reviewCount = allEvents.filter((e) => e.review_state).length;
+
+  $('briefing-heading').textContent = isAuth ? '你的今日简报' : '每日简报';
+  $('briefing-sub').textContent = isAuth
+    ? `共 ${allEvents.length} 条（已读归档 ${readCount} · 未读/新增 ${unreadOrNew.length} · 待复核 ${reviewCount} · 基于真实游标）`
+    : `共 ${allEvents.length} 条事件（公共免费阅读 · 含快报/周报/月报/深度阅读/画报说明）`;
+
+  const corr = $('briefing-corr-strip');
+  const corrected = entries.filter((e) => e.status === 'corrected_since_read');
+  corr.hidden = !corrected.length;
+  if (corrected.length) corr.innerHTML = `<strong>本期更正</strong>${esc(corrected[0].title)} 已补充更正说明。`;
+
+  const listEl = $('briefing-list');
+  const showItems = isAuth
+    ? (state.briefingUnreadOnly ? unreadOrNew : entries)
+    : allEvents.map((e) => ({ event_id: e.id, title: e.title, summary: e.summary, status: 'public', report_count: e.report_count, primary_sources: [] }));
+
+  let oxUsed = 0;
+  listEl.innerHTML = showItems.slice(0, 8).map((item, idx) => {
+    const isUpd = item.status === 'updated_since_read' || item.status === 'corrected_since_read';
+    const dot = isUpd && oxUsed < 1 ? (oxUsed++, '<i class="ox-dot" aria-hidden="true"></i>') : '';
+    const tagTxt = isUpd ? '读后新增' : item.status === 'new_event' ? '未读' : item.status === 'unchanged_since_read' ? '已读' : '公共核验';
+    const desc = (item.top_new_facts && item.top_new_facts[0]) || item.summary || item.title;
+    return `<article class="brief-item">
+      <div class="brief-num">${String(idx + 1).padStart(2, '0')}</div>
+      <div>
+        <div class="brief-head">
+          <h3 class="brief-title"><button type="button" data-page-ev="${esc(item.event_id)}">${esc(item.title)}</button></h3>
+          <span class="brief-tag${isUpd ? ' new' : ''}">${dot}${tagTxt}</span>
+        </div>
+        <p class="entry-desc">${esc(desc)}</p>
+        <div class="entry-foot"><span>${esc(item.report_count || 0)} 篇报道</span><div class="entry-acts"><button type="button" data-page-ev="${esc(item.event_id)}">${isUpd ? '增量核读 →' : '阅读档案 →'}</button></div></div>
+      </div>
+    </article>`;
+  }).join('') || `<p style="padding:24px 0;color:var(--muted);">当前筛选下暂无未读增量，点击上方按钮可切回全部。</p>`;
+
+  listEl.querySelectorAll('[data-page-ev]').forEach((b) => b.addEventListener('click', () => openEventPage(b.dataset.pageEv)));
+  $('briefing-index-summary').textContent = isAuth
+    ? `▸ 完整索引（共 ${allEvents.length} 条：已读归档 ${readCount} · 未读/新增 ${unreadOrNew.length} · 待复核 ${reviewCount}） · 画报 SVG 与文字稿`
+    : `▸ 本期完整索引（${allEvents.length} 条 · 公共免费阅读） · 画报 SVG 与文字稿`;
+  $('briefing-index-body').innerHTML = allEvents.map((e) => `<div style="padding:6px 0;border-bottom:1px solid var(--rule);font-size:13px;"><button type="button" class="btn-plain" data-page-ev="${esc(e.id)}">${esc(e.title)}</button></div>`).join('');
+  $('briefing-index-body').querySelectorAll('[data-page-ev]').forEach((b) => b.addEventListener('click', () => openEventPage(b.dataset.pageEv)));
+}
+
+// ---------------------------------------------------------------------------
+// Panorama / Topics / Timeline / Insights
+// ---------------------------------------------------------------------------
+function renderPanorama() {
+  const byCat = {};
+  state.events.forEach((e) => {
+    const k = e.category || '综合';
+    byCat[k] = byCat[k] || [];
+    byCat[k].push(e);
+  });
+  $('pano-meta').textContent = `${Object.keys(byCat).length} 个主题类别 · ${state.events.length} 件事件`;
+  $('panorama-content').innerHTML = `<div class="dir-grid">${Object.entries(byCat).map(([cat, list]) => `<article class="dir-item">
+    <div class="dir-head"><span class="dir-name">${esc(cat)}</span><span class="dir-cat">${list.length} 事件</span></div>
+    <p class="dir-desc">${list.slice(0, 3).map((e) => esc(e.title)).join(' · ')}</p>
+    <div class="dir-foot"><span>专题 RSS · 时间线 · 洞察</span><button type="button" class="btn-plain" style="color:var(--cobalt);" data-cat-filter="${esc(cat)}">筛选查看 →</button></div>
+  </article>`).join('')}</div>`;
+  $('panorama-content').querySelectorAll('[data-cat-filter]').forEach((b) => b.addEventListener('click', () => {
+    state.feedQuery = b.dataset.catFilter;
+    if ($('feed-search-input')) $('feed-search-input').value = state.feedQuery;
+    switchView('feed');
+    renderFeed();
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// G4 / A4: Models Table (unified public fields + follow filter state)
+// ---------------------------------------------------------------------------
+function renderModels() {
+  const isAuth = Boolean(state.user);
+  const folCount = DEMO_MODELS.filter((m) => m.followed).length;
+  const fBtn = $('btn-models-follow-filter');
+  if (fBtn) {
+    fBtn.textContent = `仅看已关注 (${folCount}) · ${state.modelsFollowOnly ? '已开启' : '未开启'}`;
+  }
+  const rows = DEMO_MODELS.filter((m) => {
+    if (state.modelsTab === 'eval' && m.score === '—') return false;
+    if (state.modelsTab === 'recent' && m.tab !== 'recent') return false;
+    if (isAuth && state.modelsFollowOnly && !m.followed) return false;
+    return true;
+  });
+  $('models-table-wrap').innerHTML = `<table class="mono-table">
+    <thead><tr>
+      <th>模型与厂商</th><th>上下文与模态</th><th class="num">综合分</th>
+      <th>厂商参考价（示意 / 百万）</th><th>近期变动</th>${isAuth ? '<th>关注</th>' : ''}
+    </tr></thead>
+    <tbody>${rows.map((m) => `<tr>
+      <td class="m-name">${esc(m.name)}<span>${esc(m.org)}</span></td>
+      <td>${esc(m.ctx)}</td>
+      <td class="num">${esc(m.score)}</td>
+      <td>${esc(m.price)}</td>
+      <td class="${m.alert && isAuth ? 'alert' : ''}">${m.alert && isAuth ? '<i class="ox-dot" aria-hidden="true"></i> ' : ''}${esc(m.change)}</td>
+      ${isAuth ? `<td><button type="button" class="fol-btn${m.followed ? ' on' : ''}" data-fol-model="${esc(m.id)}">${m.followed ? '已关注' : '关注'}</button></td>` : ''}
+    </tr>`).join('')}</tbody>
+  </table>`;
+  $('models-table-wrap').querySelectorAll('[data-fol-model]').forEach((b) => b.addEventListener('click', () => {
+    const target = DEMO_MODELS.find((x) => x.id === b.dataset.folModel);
+    if (target) { target.followed = !target.followed; renderModels(); }
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// G5 / A5: Apps & 8/8 Official Status
+// ---------------------------------------------------------------------------
+function renderApps() {
+  const isAuth = Boolean(state.user);
+  const folCount = DEMO_SERVICES.filter((s) => s.followed).length;
+  const fBtn = $('btn-apps-follow-filter');
+  if (fBtn) fBtn.textContent = `仅看已关注 (${folCount}) · ${state.appsFollowOnly ? '已开启' : '未开启'}`;
+  $('btn-apps-compare').textContent = `比较已选（${state.appsCompareIds.size}/4）→`;
+
+  const wrap = $('apps-content');
+  if (state.appsTab === 'dir') {
+    wrap.innerHTML = `<div class="status-strip">
+      <div>${DEMO_SERVICES.slice(0, 4).map((s) => `<span style="margin-right:16px;">${esc(s.name.replace(' API', '').replace(' Studio', ''))}<b>${esc(s.status)}</b></span>`).join('')}</div>
+      <button type="button" class="btn-plain" style="color:var(--cobalt);" id="btn-jump-all-8">查看全部 8 项 →</button>
+    </div>
+    <div class="dir-grid">${DEMO_APPS.map((a) => {
+      const picked = state.appsCompareIds.has(a.id);
+      return `<article class="dir-item">
+        <div class="dir-head"><button type="button" class="dir-name" data-app-detail="${esc(a.id)}">${esc(a.name)}</button><span class="dir-cat">${esc(a.cat)} · ${esc(a.date)}</span></div>
+        <p class="dir-desc">${esc(a.desc)}</p>
+        <div class="dir-foot"><span>${esc(a.org)}</span><div class="entry-acts">
+          <button type="button" data-cmp-app="${esc(a.id)}">${picked ? '已加入对比' : '加入对比'}</button>
+          <a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer">官网 ↗</a>
+        </div></div>
+      </article>`;
+    }).join('')}</div>`;
+    $('btn-jump-all-8')?.addEventListener('click', () => {
+      state.appsTab = 'status';
+      syncTabActive('apps-tabs', 'data-apps-tab', 'status');
+      renderApps();
+    });
+    wrap.querySelectorAll('[data-cmp-app]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.cmpApp;
+      if (state.appsCompareIds.has(id)) state.appsCompareIds.delete(id);
+      else if (state.appsCompareIds.size >= 4) toast('最多同时比较 4 项应用', true);
+      else state.appsCompareIds.add(id);
+      renderApps();
+    }));
+    wrap.querySelectorAll('[data-app-detail]').forEach((b) => b.addEventListener('click', () => {
+      const a = DEMO_APPS.find((x) => x.id === b.dataset.appDetail);
+      if (a) toast(`${a.name}（${a.org}）：${a.desc}`);
+    }));
+  } else {
+    const services = DEMO_SERVICES.filter((s) => !(isAuth && state.appsFollowOnly && !s.followed));
+    wrap.innerHTML = `<div class="st-grid">${services.map((s) => `<article class="st-panel">
+      <div class="st-head"><span class="st-name">${esc(s.name)}</span><span class="st-ok">${esc(s.status)}</span></div>
+      <div class="st-time">核验于 ${esc(s.verified)}（演示数据） · ${esc(s.note)}</div>
+      <div class="st-comps">${s.comps.map(([n, st]) => `<div class="st-comp"><span>${esc(n)}</span><span>${esc(st)}</span></div>`).join('')}</div>
+      <div class="st-foot">
+        <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--secondary);">官方状态页 ↗</a>
+        ${isAuth ? `<button type="button" class="fol-btn${s.followed ? ' on' : ''}" data-fol-svc="${esc(s.id)}">${s.followed ? '已关注事故' : '关注事故'}</button>` : '<span class="date-meta">登录后可免费关注</span>'}
+      </div>
+    </article>`).join('')}</div>
+    <p style="margin-top:14px;font-size:12.5px;color:var(--muted);">显示 ${services.length}/8 家官方服务（支持核验过期与未知状态标注 · 演示数据）。</p>`;
+    wrap.querySelectorAll('[data-fol-svc]').forEach((b) => b.addEventListener('click', () => {
+      const s = DEMO_SERVICES.find((x) => x.id === b.dataset.folSvc);
+      if (s) { s.followed = !s.followed; renderApps(); }
+    }));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Standalone Q&A View
+// ---------------------------------------------------------------------------
+function renderQaView() {
+  const ev = state.events.find((e) => e.id === state.selectedEventId);
+  $('qa-view-event-label').textContent = ev ? `当前事件：${ev.title}` : '未选择事件';
+  $('qa-mode-badge').textContent = state.user ? '逐句核验引证（需已授权实时模型）' : '预置公共缓存 · 免费体验';
+  const qaItems = state.cachedQa?.items || [];
+  $('qa-cached-area').innerHTML = qaItems.length ? `<div class="qa-chips">${qaItems.map((it) => `<button type="button" class="qa-chip" data-pick-q="${esc(it.question)}">${esc(it.question)}</button>`).join('')}</div>` : '';
+  $('qa-cached-area').querySelectorAll('[data-pick-q]').forEach((b) => b.addEventListener('click', () => {
+    $('qa-input').value = b.dataset.pickQ;
+    state.qaDraft = b.dataset.pickQ;
+  }));
+  $('qa-thread').innerHTML = state.qaThread.map((t) => `<div class="qa-turn q">问：${esc(t.q)}</div><div class="qa-turn">${esc(t.a)}${(t.cites || []).map((c) => `<span class="cite-pill">${esc(c)}</span>`).join('')}</div>`).join('');
+  updateAuthChrome();
+}
+
+async function submitLiveQa(question) {
+  state.qaDraft = question;
+  if (!state.user) {
+    const box = $('qa-inline-login');
+    box.hidden = false;
+    box.innerHTML = `<p style="font-size:13px;margin-bottom:8px;">已保留你的追问草稿。登录演示账号后可手动发送（<strong>不会自动发起付费请求</strong>）。</p>
+      <button type="button" class="btn btn-dark btn-sm" id="btn-inline-go-login">前往无密码登录 →</button>`;
+    $('btn-inline-go-login')?.addEventListener('click', () => switchView('audit'));
+    return;
+  }
+  if (state.channelMode === 'byok') {
+    toast('BYOK 密钥仅存前端内存；演示后端不代持密钥，切回默认模型即可联调');
+    return;
+  }
+  try {
+    const res = await api('/api/companion/qa', {
+      method: 'POST',
+      body: { question, event_id: state.selectedEventId, conversation_id: state.qaConversationId },
+      requireUser: true,
+    });
+    const cites = (res.citations || []).map((c) => c.domain || domainOf(c.url) || c.source_name).filter(Boolean).slice(0, 3);
+    state.qaThread.push({ q: question, a: res.answer || '', cites });
+    state.qaDraft = '';
+    $('qa-input').value = '';
+    $('qa-audit-trace').textContent = JSON.stringify({ execution_mode: res.execution_mode, rail_trace: res.rail_trace, team_audit: res.team_audit }, null, 2);
+    renderQaView();
+  } catch (err) {
+    $('qa-audit-trace').textContent = `HTTP ${err.status || ''} · ${err.message}`;
+    toast(err.status === 503 ? '未配置 SUBQ_API_KEY（fail-closed 503，拒绝伪造模型输出）' : `追问失败：${err.message}`, true);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// G6 / A6: Audit / Reading / OPML / BYOK
+// ---------------------------------------------------------------------------
+function renderAuditView() {
+  updateAuthChrome();
+  // Guest saved list
+  const savedIds = Object.keys(state.localReading.saved || {});
+  $('guest-saved-count').textContent = `${savedIds.length} 条`;
+  $('guest-saved-list').innerHTML = savedIds.length
+    ? savedIds.map((id) => {
+        const s = state.localReading.saved[id];
+        return `<div class="saved-row"><button type="button" class="saved-title" data-page-ev="${esc(id)}">${esc(s.title)}</button><span class="date-meta">${esc(fmtShortDate(new Date(s.at || Date.now()).toISOString()))}</span></div>`;
+      }).join('')
+    : `<p style="padding:14px 0;color:var(--muted);font-size:13px;">本机暂无收藏（空态不显示虚构样本）。</p>`;
+  $('guest-saved-list').querySelectorAll('[data-page-ev]').forEach((b) => b.addEventListener('click', () => openEventPage(b.dataset.pageEv)));
+
+  // Auth diff tab
+  if (state.user) {
+    const entries = (state.briefing?.entries || []).filter((e) => e.status === 'updated_since_read' || e.status === 'corrected_since_read');
+    $('auth-diff-list').innerHTML = entries.length
+      ? entries.map((e) => `<div class="saved-row"><button type="button" class="saved-title" data-page-ev="${esc(e.event_id)}">${esc(e.title)}</button><span class="date-meta">${esc(e.status === 'corrected_since_read' ? '读后更正' : '读后新增')}</span></div>`).join('')
+      : `<p style="color:var(--muted);font-size:13px;">当前账号暂无待核读的读后差分。</p>`;
+    $('auth-diff-list').querySelectorAll('[data-page-ev]').forEach((b) => b.addEventListener('click', () => openEventPage(b.dataset.pageEv)));
+  }
+}
+
+async function runOpmlAudit(opmlXml, targetListId) {
+  const el = $(targetListId);
+  if (!el) return;
+  el.innerHTML = `<li style="grid-template-columns:1fr;color:var(--muted);">正在执行真实 OPML 体检…</li>`;
+  const res = await api('/api/companion/opml-audit', {
+    method: 'POST',
+    body: { opml_xml: opmlXml, window_days: 30, min_sample: 3 },
+  });
+  const metrics = res.metrics || [];
+  el.innerHTML = metrics.slice(0, 8).map((m) => `<li><strong>${esc(m.tier_label || m.tier || '待评')}</strong><span>${esc(m.domain)} · 命中 ${esc(m.match_count || 0)} 条${m.median_lag_hours !== null && m.median_lag_hours !== undefined ? ` · 中位延迟 ${esc(m.median_lag_hours)} 小时` : ' · 样本不足不评分'}</span></li>`).join('') || '<li><strong>空结果</strong><span>未识别到有效订阅源</span></li>';
+  toast(`OPML 体检完成：共 ${res.feed_count || metrics.length} 个订阅源`);
+}
+
+async function loadAndRenderEval() {
+  try {
+    const data = await api('/api/companion/eval-summary');
+    state.evalSummary = data;
+    const m = data.splits?.test?.tuned?.metrics || {};
+    $('auth-eval-summary').innerHTML = `<div class="eval-grid">
+      <div class="eval-kpi"><strong>${esc(data.dataset?.case_count ?? '—')}</strong><span>真实事件评测用例</span></div>
+      <div class="eval-kpi"><strong>${m.match_accuracy ? `${Math.round(m.match_accuracy.value * 100)}%` : '—'}</strong><span>匹配准确率</span></div>
+      <div class="eval-kpi"><strong>${m.correction_miss_rate ? `${Math.round(m.correction_miss_rate.value * 100)}%` : '—'}</strong><span>更正漏报率</span></div>
+      <div class="eval-kpi"><strong>${m.repeat_open_reduction ? `${Math.round(m.repeat_open_reduction.value * 100)}%` : '—'}</strong><span>重复点开压降</span></div>
+    </div>`;
+  } catch (err) {
+    $('auth-eval-summary').innerHTML = `<p style="color:var(--muted);font-size:13px;">评测汇总暂不可用：${esc(err.message)}</p>`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Judge Quick-Tour (5 steps preserved)
+// ---------------------------------------------------------------------------
+async function tourMarkITHome() {
+  if (!state.user) await loginAs($('user-input')?.value || 'demo-xiaolin');
+  const detail = await api(`/api/companion/events/${DEFAULT_EVENT_ID}`);
+  const itHome = (detail.event_versions || []).find((v) => String(v.up_to_source_name || '').includes('IT之家'));
+  if (!itHome) throw new Error('未找到 IT之家 版本快照');
+  await api('/api/companion/read', {
+    method: 'POST',
+    body: { event_id: DEFAULT_EVENT_ID, up_to_report_id: itHome.up_to_report_id, seen_revision: itHome.revision_id, read_at: IT_HOME_READ_AT },
+    requireUser: true,
+  });
+  await refreshActiveAccountData();
+  setTourStatus('已模拟小林 11-06 读完 IT之家（游标已保存）。', 'ok');
   return detail;
 }
 
-function renderVersionSelect(detail) {
-  const select = $('version-select');
-  const versions = versionsOf(detail);
-  if (!versions.length) {
-    select.innerHTML = '<option value="">暂无版本快照</option>';
-    return;
+function syncTabActive(containerId, attr, val) {
+  document.querySelectorAll(`#${containerId} [${attr}]`).forEach((b) => {
+    const on = b.getAttribute(attr) === val;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+}
+
+function renderAllCurrent() {
+  renderFeed();
+  if (state.activeView === 'briefing') renderBriefing();
+  if (state.activeView === 'models') renderModels();
+  if (state.activeView === 'apps') renderApps();
+  if (state.activeView === 'audit') renderAuditView();
+  if (state.activeView === 'reader' && state.eventDetail) {
+    rerenderDossierContainer($('reader-root'), state.eventDetail, false);
   }
-  const lastReadRev = state.annotate?.diff?.last_read_revision || '';
-  let selected = versions.find((v) => v.revision_id === lastReadRev);
-  if (!selected) {
-    if (detail.id === DEFAULT_EVENT_ID) {
-      selected = findITHomeVersion(detail) || versions[versions.length - 1];
-    } else {
-      selected = versions[Math.min(versions.length - 1, Math.max(0, Math.floor(versions.length * 0.4)))];
+}
+
+function bindEvents() {
+  document.querySelectorAll('[data-nav]').forEach((el) => el.addEventListener('click', (e) => {
+    e.preventDefault();
+    switchView(el.dataset.nav);
+    if (el.dataset.auditTab) {
+      state.auditTab = el.dataset.auditTab;
+      syncAuditTabs();
     }
-  }
-  select.innerHTML = versions.map((v) => (
-    `<option value="${esc(v.up_to_report_id)}" data-rev="${esc(v.revision_id)}"${v.up_to_report_id === selected.up_to_report_id ? ' selected' : ''}>` +
-    `读到第 ${esc(v.rev_index)}/${esc(versions.length)} 篇 · ${esc(v.up_to_source_name)} · ${esc(fmtTime(v.timestamp))}（共 ${esc(v.report_count)} 篇）</option>`
-  )).join('');
-}
-
-function selectedVersion() {
-  const select = $('version-select');
-  if (!select || !state.eventDetail) return null;
-  const rid = select.value;
-  return versionsOf(state.eventDetail).find((v) => v.up_to_report_id === rid) || null;
-}
-
-async function loadAnnotation(eventId = state.selectedEventId) {
-  const res = await api(`/api/companion/annotate/${encodeURIComponent(eventId)}?max_annotations=3`);
-  state.annotate = res;
-  renderReader();
-  return res;
-}
-
-function renderReader() {
-  const detail = state.eventDetail;
-  const ann = state.annotate;
-  const articleEl = $('reader-article');
-  if (!detail || !ann) return;
-
-  // 1) Real backend-rendered semantic HTML (<small>/<ins>/<sup> + preserved reports)
-  articleEl.innerHTML = ann.html || '<p class="muted">暂无标注 HTML</p>';
-  const rawEl = $('reader-raw');
-  if (rawEl) rawEl.textContent = pretty(ann);
-
-  // 2) Diff summary
-  const diff = ann.diff || {};
-  const statusMeta = STATUS_META[diff.status] || { label: diff.status || '未知', cls: 'badge-grey' };
-  const diffRows = [
-    ['差分状态', `<span class="badge ${statusMeta.cls}">${esc(statusMeta.label)}</span>`],
-    ['上次读到', diff.last_read_source ? esc(diff.last_read_source) : '<span class="muted">未读（尚无游标）</span>'],
-    ['上次阅读时间', diff.last_read_at ? esc(fmtTime(diff.last_read_at)) : '—'],
-    ['已读版本边界', diff.read_up_to_report_id ? `<code>${esc(diff.read_up_to_report_id)}</code>` : '—'],
-    ['已读报道数', esc((diff.read_report_ids || []).length)],
-    ['已读后新增报道', esc((diff.new_report_ids || []).length)],
-    ['新增事实', esc((diff.new_facts || []).length)],
-    ['更正', esc((diff.corrections || []).length)],
-    ['口径提示', esc((diff.caveats || []).length)],
-    ['未计入旧事实', esc((diff.excluded_already_read || []).length)],
-  ];
-  if (diff.unchanged_summary) {
-    diffRows.push(['说明', esc(diff.unchanged_summary)]);
-  }
-  $('reader-diff-summary').innerHTML = diffRows.map(([k, v]) => (
-    `<div class="kv-row"><span class="kv-key">${esc(k)}</span><span class="kv-val">${v}</span></div>`
-  )).join('');
-
-  // 3) Annotation cards
-  const anns = ann.annotations || [];
-  const kindLabel = { already_read: '已读旧事实 · &lt;small&gt;', new_fact: '新增事实 · &lt;ins&gt;', caveat: '口径提示 · &lt;sup&gt;' };
-  const cardsEl = $('reader-annotations-cards');
-  if (!anns.length) {
-    cardsEl.innerHTML = '<p class="muted">本次未生成标注（可能尚无可核验的新增/已读差异）。全部报道仍完整保留。</p>';
-  } else {
-    cardsEl.innerHTML = anns.map((a) => {
-      const url = safeUrl(a.source_url);
-      const link = url !== '#' ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(a.source_name || '来源')}</a>` : esc(a.source_name || '来源');
-      return `<div class="ann-card kind-${esc(a.kind)}">
-        <div class="ann-card-head">
-          <span class="badge ${a.kind === 'already_read' ? 'badge-grey' : a.kind === 'new_fact' ? 'badge-amber' : 'badge-red'}">${kindLabel[a.kind] || esc(a.kind)}</span>
-          ${a.note ? `<span class="muted">${esc(a.note)}</span>` : ''}
-        </div>
-        <div class="ann-card-body">${esc(a.text)}</div>
-        <div class="fact-meta">evidence_id: <code>${esc(a.evidence_id)}</code> · ${link}</div>
-      </div>`;
-    }).join('');
-  }
-
-  // 4) Harness rail R1-R4 badge with real counters
-  const rail = ann.rail_trace || {};
-  const reports = detail.reports || [];
-  const preserved = ann.report_ids_preserved || [];
-  const r1ok = Boolean(ann.all_reports_preserved) && preserved.length === reports.length &&
-    reports.every((r) => preserved.includes(r.id));
-  const blockedAnn = Number(rail.blocked_annotations || 0);
-  const truncated = Number(rail.truncated_annotations || 0);
-  const violations = Array.isArray(rail.violations) ? rail.violations : [];
-  const r2ok = blockedAnn === 0 && anns.every((a) => a.evidence_id && /^https?:\/\//i.test(a.source_url || ''));
-  const r3ok = Number(ann.annotation_count || anns.length) <= Number(ann.max_annotations || 3) && anns.length <= 3;
-  const noPrivateLeak = !JSON.stringify(ann).toLowerCase().includes('content_text') && violations.filter((v) => String(v).startsWith('R4')).length === 0;
-  const hookTotal = ['before_invoke_count', 'after_invoke_count', 'before_model_call_count', 'after_model_call_count', 'before_tool_call_count', 'after_tool_call_count']
-    .reduce((sum, key) => sum + Number(rail[key] || 0), 0);
-  $('reader-rail-badge').innerHTML = `
-    <div class="rail-rule ${r1ok ? '' : 'is-violated'}"><strong>R1</strong><span>${r1ok ? `全部 ${reports.length} 篇报道完整保留（不隐藏、不删除）` : '报道保留校验失败'}</span></div>
-    <div class="rail-rule ${r2ok ? '' : 'is-violated'}"><strong>R2</strong><span>每条标注均含有效 evidence_id + http(s) 来源；被拦截未引证标注 ${blockedAnn} 条</span></div>
-    <div class="rail-rule ${r3ok ? '' : 'is-violated'}"><strong>R3</strong><span>标注上限 ≤ 3：当前 ${ann.annotation_count ?? anns.length}/${ann.max_annotations ?? 3} 条，截断 ${truncated} 条</span></div>
-    <div class="rail-rule ${noPrivateLeak ? '' : 'is-violated'}"><strong>R4</strong><span>${noPrivateLeak ? '未泄露私有 content_text' : '检测到 R4 违规，请检查 rail_trace'}</span></div>
-    <div class="rail-counters">
-      <div class="rail-counter"><b>${esc(rail.rail_class || 'CompanionHarnessRail')}</b>rail_class</div>
-      <div class="rail-counter"><b>${esc(rail.rail_registered_on || '确定性标注路径')}</b>注册对象</div>
-      <div class="rail-counter"><b>${esc(hookTotal)}</b>ReAct 生命周期 hooks</div>
-      <div class="rail-counter"><b>${esc(violations.length)}</b>violations</div>
-    </div>
-    <p class="muted" style="margin:0;font-size:.75rem">${hookTotal === 0
-      ? '本接口为确定性 annotate 路径，仅调用 Rail.enforce_annotations；ReActAgent 生命周期钩子计数在「事件追问」实证面板中真实展示。'
-      : '已捕获本请求的真实 AgentRail 生命周期钩子计数。'}</p>
-  `;
-
-  // 5) Enriched chronological report list (all reports preserved)
-  const readSet = new Set(diff.read_report_ids || []);
-  const sortedReports = [...reports].sort((a, b) => {
-    const pa = a.published || '9999';
-    const pb = b.published || '9999';
-    if (pa !== pb) return pa < pb ? -1 : 1;
-    return String(a.id).localeCompare(String(b.id));
+  }));
+  $('btn-auth-action')?.addEventListener('click', () => switchView('audit'));
+  $('btn-mast-search')?.addEventListener('click', () => { switchView('feed'); $('feed-search-input')?.focus(); });
+  $('btn-mobile-menu')?.addEventListener('click', () => {
+    const nav = $('mast-nav');
+    const open = nav.classList.toggle('open');
+    $('btn-mobile-menu').setAttribute('aria-expanded', String(open));
   });
-  $('reader-reports').innerHTML = sortedReports.map((rep) => {
-    const role = rep.source_role || 'unconfirmed';
-    const url = safeUrl(rep.url);
-    const isRead = readSet.has(rep.id);
-    return `<div class="report-item ${isRead ? 'is-read' : 'is-new'}" data-report-id="${esc(rep.id)}">
-      <div class="report-item-title"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(rep.title || rep.id)}</a></div>
-      <div class="report-item-meta">
-        ${roleBadge(role, rep.role_label)}
-        <span class="badge ${isRead ? 'badge-grey' : 'badge-amber'}">${isRead ? '已读版本内' : '已读后报道'}</span>
-        <span>${esc(rep.source_name || '未知来源')}</span>
-        <span>${esc(fmtTime(rep.published))}</span>
-        ${rep.cite_num ? `<span>cite #${esc(rep.cite_num)}</span>` : ''}
-      </div>
-      <div class="report-item-link"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(rep.url)}</a></div>
-    </div>`;
-  }).join('');
-
-  // 6) Memory trace
-  const memEl = $('reader-memory-trace');
-  if (memEl) {
-    memEl.textContent = (ann.memory_trace && ann.memory_trace.length)
-      ? pretty(ann.memory_trace)
-      : '本次调用未返回额外 memory_trace（可能记忆引擎已就绪、无读取动作）。';
-  }
-}
-
-async function markRead(eventId, version, readAtOverride) {
-  if (!version) throw new Error('请选择要标记已读的版本');
-  const readAt = readAtOverride || (eventId === DEFAULT_EVENT_ID && String(version.up_to_source_name).includes('IT之家')
-    ? IT_HOME_READ_AT
-    : (version.timestamp || new Date().toISOString()));
-  const result = await api('/api/companion/read', {
-    method: 'POST',
-    body: {
-      event_id: eventId,
-      up_to_report_id: version.up_to_report_id,
-      seen_revision: version.revision_id,
-      up_to_source_name: version.up_to_source_name,
-      source_name: version.up_to_source_name,
-      read_at: readAt,
-    },
+  $('btn-theme-toggle')?.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', cur);
+    try { localStorage.setItem('tl-theme', cur); } catch { /* ignore */ }
+    $('btn-theme-toggle').textContent = cur === 'dark' ? '浅色模式' : '深色模式';
   });
-  return result;
-}
+  $('btn-toggle-tour')?.addEventListener('click', () => { $('tour-bar').hidden = !$('tour-bar').hidden; });
+  $('btn-close-tour')?.addEventListener('click', () => { $('tour-bar').hidden = true; });
+  $('btn-footer-about')?.addEventListener('click', () => toast('智迹闻 AuraTracer v8「群青纪要」· 仅实时模型调用按量或 BYOK，其余全部免费'));
+  $('btn-footer-mcp')?.addEventListener('click', () => toast('开放只读 JSON / MCP 接口：/api/companion/events、/health'));
+  $('btn-footer-opml')?.addEventListener('click', () => { switchView('audit'); });
+  $('btn-lang-note')?.addEventListener('click', () => toast('英文视图由主站 guanlan /en/ 提供'));
 
-function describeMarkRead(res, version) {
-  const diff = res.diff || {};
-  const newCount = (diff.new_facts || []).length;
-  const corr = (diff.corrections || []).length;
-  const excl = (diff.excluded_already_read || []).length;
-  return `已标记读到「${version?.up_to_source_name || ''}」${fmtTime(version?.timestamp)}（${version?.report_count ?? '?'} 篇）` +
-    ` · 游标写入 openJiuwen LongTermMemory · 读后新增事实 ${newCount} / 更正 ${corr} / 未计入旧事实 ${excl}`;
-}
-
-async function onMarkReadClick() {
-  const btn = $('btn-mark-read');
-  const version = selectedVersion();
-  if (!version) { setStatus('reader-status', '请先选择事件与版本', 'err'); return; }
-  setBusy(btn, true);
-  setStatus('reader-status', '正在写入已读游标…', 'busy');
-  try {
-    const res = await markRead(state.selectedEventId, version);
-    setStatus('reader-status', describeMarkRead(res, version), 'ok');
-    await loadAnnotation(state.selectedEventId);
-    await loadBriefing();
-    toast('已写入已读游标并刷新增量简报');
-  } catch (err) {
-    setStatus('reader-status', `标记失败：${err.message}`, 'err');
-  } finally {
-    setBusy(btn, false);
-  }
-}
-
-async function onEventSelectChange() {
-  const select = $('event-select');
-  state.selectedEventId = select.value;
-  state.annotate = null;
-  setStatus('reader-status', '正在加载事件投影与标注…', 'busy');
-  try {
-    await loadEventDetail(state.selectedEventId);
-    await loadAnnotation(state.selectedEventId);
-    setStatus('reader-status', `已加载：${state.eventDetail.title}（${state.eventDetail.reports.length} 篇报道）`, 'ok');
-  } catch (err) {
-    setStatus('reader-status', `加载失败：${err.message}`, 'err');
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Briefing
-// ---------------------------------------------------------------------------
-function factsListHtml(facts, emptyText = '') {
-  if (!facts || !facts.length) return emptyText ? `<p class="muted">${esc(emptyText)}</p>` : '';
-  return `<ul class="fact-list">${facts.map((f) => factRowHtml(f)).join('')}</ul>`;
-}
-
-function factRowHtml(f) {
-  const badges = [];
-  if (f.is_correction) badges.push('<span class="badge badge-red">更正</span>');
-  if (f.is_self_reported) badges.push('<span class="badge badge-amber">自报口径</span>');
-  if (f.is_caveat) badges.push('<span class="badge badge-amber">口径提示</span>');
-  const url = safeUrl(f.source_url);
-  const src = url !== '#'
-    ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(f.source_name || '来源')}</a>`
-    : esc(f.source_name || '来源');
-  return `<li class="${f.is_correction ? 'correction' : ''} ${f.is_caveat ? 'caveat' : ''}">` +
-    `${esc(f.text)} ${badges.join(' ')}` +
-    `<span class="fact-meta"> — ${src}${f.published_at ? ` · ${esc(fmtTime(f.published_at))}` : ''}</span></li>`;
-}
-
-function primarySourcesHtml(sources) {
-  if (!sources || !sources.length) return '<span class="muted">暂无公开主来源投影</span>';
-  return sources.map((s) => {
-    const url = safeUrl(s.url);
-    const label = s.is_primary ? '一手来源' : '最早报道（未确认一手）';
-    return `<a class="badge ${s.is_primary ? 'badge-primary' : 'badge-grey'}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} · ${esc(s.source_name || '来源')}</a>`;
-  }).join(' ');
-}
-
-function excludedFoldHtml(entry) {
-  const count = Number(entry.excluded_already_read_count || 0);
-  const items = entry.top_excluded_already_read || [];
-  if (count <= 0 && !items.length) return '';
-  const rows = items.map((f) => {
-    const url = safeUrl(f.source_url);
-    const src = url !== '#' ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(f.source_name || '来源')}</a>` : esc(f.source_name || '来源');
-    return `<div class="excluded-item">${esc(f.text)} <span class="reason">未计入原因：${esc(f.exclusion_reason === 'in_read_report' ? '位于已读报道内' : (f.reason || f.exclusion_reason || '已读旧事实'))} · ${src} · ${esc(fmtTime(f.published_at))}</span></div>`;
-  }).join('');
-  return `<details class="fold">
-    <summary>未计入：你已读过的旧事实（${esc(count)} 条）</summary>
-    <div class="excluded-list">${rows || '<div class="excluded-item">已读报道内的事实均已折叠，不计入增量。</div>'}</div>
-  </details>`;
-}
-
-function renderBriefing(data) {
-  const statsEl = $('briefing-stats');
-  statsEl.innerHTML = [
-    ['事件总数（R1 全保留）', data.total_events, ''],
-    ['已读后新增事实', data.new_fact_count, 'is-accent'],
-    ['读后更正', data.correction_count, 'is-gold'],
-    ['口径提示', data.caveat_count, 'is-teal'],
-    ['未计入已读旧事实', data.excluded_already_read_count, ''],
-  ].map(([label, value, cls]) => (
-    `<div class="stat ${cls}"><span class="stat-label">${esc(label)}</span><span class="stat-value">${esc(value ?? 0)}</span></div>`
-  )).join('');
-
-  const entries = data.entries || [];
-  const updated = entries.filter((e) => e.status === 'updated_since_read' || e.status === 'corrected_since_read');
-  const fresh = entries.filter((e) => e.status === 'new_event');
-  const unchanged = entries.filter((e) => e.status === 'unchanged_since_read');
-  $('briefing-user-label').textContent = `用户：${data.user_id}`;
-  $('count-updated').textContent = String(updated.length);
-  $('count-new').textContent = String(fresh.length);
-  $('count-unchanged').textContent = String(unchanged.length);
-
-  const updatedEl = $('briefing-updated');
-  if (!updated.length) {
-    updatedEl.innerHTML = '<div class="brief-card status-unchanged"><p class="brief-summary">当前用户尚无「已读后新增/更正」事件。点击上方「模拟小林 11-06 读完 IT之家」体验增量简报，或切换到未读新事件。</p></div>';
-  } else {
-    updatedEl.innerHTML = updated.map((entry) => {
-      const meta = STATUS_META[entry.status] || { label: entry.status, cls: 'badge-grey' };
-      return `<article class="brief-card status-${entry.status === 'corrected_since_read' ? 'corrected' : 'updated'}" data-event-id="${esc(entry.event_id)}">
-        <h4 class="brief-title"><a href="#reader" class="brief-open" data-event-id="${esc(entry.event_id)}">${esc(entry.title)}</a></h4>
-        <div class="brief-meta">
-          <span class="badge ${meta.cls}">${esc(meta.label)}</span>
-          <span class="badge badge-grey">${esc(entry.category || '综合')}</span>
-          <span>上次读到：${esc(entry.last_read_source || '—')} · ${esc(fmtTime(entry.last_read_at))}</span>
-          ${entry.cursor_invalidated ? '<span class="badge badge-red">游标已失效并复核</span>' : ''}
-        </div>
-        <div class="brief-meta">新增 ${esc(entry.new_fact_count)} · 更正 ${esc(entry.correction_count)} · 口径 ${esc(entry.caveat_count)} · 未计入旧事实 ${esc(entry.excluded_already_read_count)}</div>
-        ${factsListHtml(entry.top_new_facts, entry.top_corrections && entry.top_corrections.length ? '' : '没有新的实质事实。')}
-        ${entry.top_corrections && entry.top_corrections.length ? `<div class="fact-meta">读后更正：</div>${factsListHtml(entry.top_corrections)}` : ''}
-        ${entry.top_caveats && entry.top_caveats.length ? `<div class="fact-meta">口径/更正提示：</div>${factsListHtml(entry.top_caveats)}` : ''}
-        <div class="brief-meta"><span class="kv-key">公开主来源：</span>${primarySourcesHtml(entry.primary_sources)}</div>
-        ${excludedFoldHtml(entry)}
-        <div class="brief-actions">
-          <button class="btn btn-secondary btn-sm brief-open" type="button" data-event-id="${esc(entry.event_id)}">查看原文标注</button>
-          <button class="btn btn-ghost btn-sm brief-ask" type="button" data-event-id="${esc(entry.event_id)}">追问出处</button>
-        </div>
-      </article>`;
-    }).join('');
-  }
-
-  const newEl = $('briefing-new');
-  if (!fresh.length) {
-    newEl.innerHTML = '<div class="brief-card status-unchanged"><p class="brief-summary">没有未读新事件。</p></div>';
-  } else {
-    newEl.innerHTML = fresh.map((entry) => {
-      const meta = STATUS_META[entry.status] || { label: entry.status, cls: 'badge-grey' };
-      return `<article class="brief-card status-new" data-event-id="${esc(entry.event_id)}">
-        <h4 class="brief-title"><a href="#reader" class="brief-open" data-event-id="${esc(entry.event_id)}">${esc(entry.title)}</a></h4>
-        <div class="brief-meta">
-          <span class="badge ${meta.cls}">${esc(meta.label)}</span>
-          <span class="badge badge-grey">${esc(entry.category || '综合')}</span>
-          <span>${esc(fmtTime(entry.latest_report_at || entry.news_time))}</span>
-        </div>
-        <p class="brief-summary">${esc(entry.summary || '')}</p>
-        ${factsListHtml((entry.top_new_facts || []).slice(0, 3))}
-        ${entry.top_corrections && entry.top_corrections.length ? `<div class="fact-meta">读后更正：</div>${factsListHtml(entry.top_corrections.slice(0, 2))}` : ''}
-        ${entry.top_caveats && entry.top_caveats.length ? `<div class="fact-meta">口径提示：</div>${factsListHtml(entry.top_caveats.slice(0, 2))}` : ''}
-        <div class="brief-meta"><span class="kv-key">公开主来源：</span>${primarySourcesHtml(entry.primary_sources)}</div>
-        ${excludedFoldHtml(entry)}
-        <div class="brief-actions">
-          <button class="btn btn-secondary btn-sm brief-open" type="button" data-event-id="${esc(entry.event_id)}">阅读与标注</button>
-          <button class="btn btn-ghost btn-sm brief-ask" type="button" data-event-id="${esc(entry.event_id)}">追问出处</button>
-        </div>
-      </article>`;
-    }).join('');
-  }
-
-  const unchangedEl = $('briefing-unchanged');
-  if (!unchanged.length) {
-    unchangedEl.innerHTML = '<div class="brief-card status-unchanged"><p class="brief-summary">所有事件均有新进展或未读。</p></div>';
-  } else {
-    unchangedEl.innerHTML = unchanged.map((entry) => (
-      `<article class="brief-card status-unchanged" data-event-id="${esc(entry.event_id)}">
-        <h4 class="brief-title"><a href="#reader" class="brief-open" data-event-id="${esc(entry.event_id)}">${esc(entry.title)}</a></h4>
-        <div class="brief-meta">
-          <span class="badge badge-grey">无新进展</span>
-          <span>上次读到：${esc(entry.last_read_source || '—')} · ${esc(fmtTime(entry.last_read_at))}</span>
-        </div>
-        <p class="brief-summary">${esc(entry.summary || '相比已读版本暂无新增实质事实，原文仍保留在信息流。')}</p>
-        <div class="brief-meta">未计入旧事实 ${esc(entry.excluded_already_read_count)} 条 · ${primarySourcesHtml(entry.primary_sources)}</div>
-        <div class="brief-actions">
-          <button class="btn btn-ghost btn-sm brief-open" type="button" data-event-id="${esc(entry.event_id)}">仍查看原文</button>
-        </div>
-      </article>`
-    )).join('');
-  }
-
-  const alertEl = $('briefing-alert');
-  alertEl.hidden = true;
-
-  const memEl = $('briefing-memory-trace');
-  if (memEl) {
-    memEl.textContent = (data.memory_trace && data.memory_trace.length)
-      ? pretty(data.memory_trace.slice(0, 30)) + (data.memory_trace.length > 30 ? `\n… 共 ${data.memory_trace.length} 条 trace` : '')
-      : '本次 briefing 没有返回 memory_trace（可能所有游标均未命中读取日志）。';
-  }
-
-  // Bind open/ask buttons
-  document.querySelectorAll('#view-briefing .brief-open').forEach((btn) => {
-    btn.addEventListener('click', async (ev) => {
-      ev.preventDefault();
-      const eid = btn.dataset.eventId;
-      await openEventInReader(eid);
-    });
+  // Feed
+  $('feed-search-form')?.addEventListener('submit', (e) => { e.preventDefault(); state.feedQuery = $('feed-search-input').value; renderFeed(); });
+  $('feed-search-input')?.addEventListener('input', () => { state.feedQuery = $('feed-search-input').value; renderFeed(); });
+  document.querySelectorAll('[data-feed-filter]').forEach((b) => b.addEventListener('click', () => {
+    state.feedFilter = b.dataset.feedFilter;
+    syncTabActive('feed-filter-tabs', 'data-feed-filter', state.feedFilter);
+    renderFeed();
+  }));
+  $('btn-feed-unread')?.addEventListener('click', () => {
+    state.feedUnreadOnly = !state.feedUnreadOnly;
+    $('btn-feed-unread').setAttribute('aria-pressed', String(state.feedUnreadOnly));
+    renderFeed();
   });
-  document.querySelectorAll('#view-briefing .brief-ask').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const eid = btn.dataset.eventId;
-      await ensureEventSelected(eid);
-      switchView('qa');
-      $('qa-input')?.focus();
-    });
+
+  // Briefing
+  $('btn-briefing-unread-only')?.addEventListener('click', () => {
+    state.briefingUnreadOnly = !state.briefingUnreadOnly;
+    $('btn-briefing-unread-only').setAttribute('aria-pressed', String(state.briefingUnreadOnly));
+    renderBriefing();
   });
-}
 
-async function loadBriefing() {
-  const alertEl = $('briefing-alert');
-  try {
-    const data = await api('/api/companion/briefing?limit=100');
-    renderBriefing(data);
-    return data;
-  } catch (err) {
-    alertEl.hidden = false;
-    alertEl.className = 'callout callout-err';
-    alertEl.textContent = `加载简报失败：${err.message}`;
-    return null;
-  }
-}
+  // Reader select
+  $('event-select')?.addEventListener('change', (e) => openEventPage(e.target.value, { switchToView: false }));
 
-async function ensureEventSelected(eventId) {
-  if (!eventId) return;
-  if (state.selectedEventId === eventId && state.eventDetail?.id === eventId) return;
-  state.selectedEventId = eventId;
-  const select = $('event-select');
-  if (select && Array.from(select.options).some((o) => o.value === eventId)) select.value = eventId;
-  await loadEventDetail(eventId);
-  await loadAnnotation(eventId);
-}
+  // Models & Apps
+  document.querySelectorAll('[data-models-tab]').forEach((b) => b.addEventListener('click', () => {
+    state.modelsTab = b.dataset.modelsTab;
+    syncTabActive('models-tabs', 'data-models-tab', state.modelsTab);
+    renderModels();
+  }));
+  $('btn-models-follow-filter')?.addEventListener('click', () => { state.modelsFollowOnly = !state.modelsFollowOnly; renderModels(); });
 
-async function openEventInReader(eventId) {
-  switchView('reader');
-  setStatus('reader-status', '正在加载事件与语义标注…', 'busy');
-  try {
-    await ensureEventSelected(eventId);
-    setStatus('reader-status', `当前事件：${state.eventDetail.title} · ${state.eventDetail.reports.length} 篇报道全部保留`, 'ok');
-  } catch (err) {
-    setStatus('reader-status', `加载失败：${err.message}`, 'err');
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Q&A
-// ---------------------------------------------------------------------------
-function updateQaEventLabel() {
-  const el = $('qa-event-label');
-  if (!el) return;
-  const title = state.eventDetail?.title || state.selectedEventId || '未选择事件';
-  el.textContent = `当前事件：${title}`;
-}
-
-function renderQaBanner() {
-  const el = $('qa-llm-banner');
-  if (!el) return;
-  const health = state.health;
-  if (!health) { el.hidden = true; return; }
-  el.hidden = false;
-  if (health.llm_configured) {
-    if (health.llm_execution_mode === 'openjiuwen_live_llm') {
-      el.className = 'callout callout-ok';
-      el.innerHTML = `<strong>Q&amp;A 运行模式：<code>openjiuwen_live_llm</code></strong> — 已配置 <code>SUBQ_API_KEY</code>，通过真实 openJiuwen <code>Model</code> 调用 <code>${esc(health.llm?.model || 'subq/subq-savant-1.4')}</code>（使用记录写入隔离 ledger）。`;
-    } else if (health.llm_execution_mode === 'openjiuwen_test_model') {
-      el.className = 'callout callout-warn';
-      el.innerHTML = '<strong>Q&amp;A 运行模式：<code>openjiuwen_test_model</code></strong> — 当前服务端注入的是确定性 openJiuwen 测试模型（用于离线自动化测试/演示），<strong>不是真实 LLM</strong>；下方实证面板会如实标注。';
-    } else {
-      el.className = 'callout callout-info';
-      el.textContent = `当前 Q&A 运行模式：${health.llm_execution_mode}`;
-    }
-  } else {
-    el.className = 'callout callout-warn';
-    el.innerHTML = `<strong>Q&amp;A 当前不可用（fail-closed 503）</strong>：服务端未设置 <code>SUBQ_API_KEY</code>，且未注入测试模型，因此系统拒绝伪造 LLM 输出。请设置环境变量 <code>SUBQ_API_KEY</code> 后重启服务即可启用真实 <code>subq/subq-savant-1.4</code> 追问；<strong>今日简报、阅读标注、OPML 体检、记忆导出/清除均无需密钥，可正常使用</strong>。`;
-  }
-}
-
-function citationBadge(qa, sentence) {
-  const cites = qa.citations || [];
-  let idx = cites.findIndex((c) => c.evidence_id === sentence.evidence_id && c.source_url === sentence.source_url);
-  if (idx < 0) idx = cites.findIndex((c) => c.evidence_id === sentence.evidence_id);
-  if (idx < 0) return { idx: -1, html: '' };
-  const c = cites[idx];
-  const url = safeUrl(c.source_url);
-  return {
-    idx,
-    html: `<a class="qa-cite" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(c.source_name || '来源')} · ${esc(c.title || '')}">[${idx + 1}]</a>`,
-  };
-}
-
-function renderAssistantMessage(qa) {
-  const mode = qa.execution_mode || 'unknown';
-  const modeBadge = mode === 'openjiuwen_live_llm'
-    ? '<span class="badge badge-primary">openjiuwen_live_llm · 实时 LLM</span>'
-    : '<span class="badge badge-amber">openjiuwen_test_model · 确定性测试模型</span>';
-  const sentences = qa.sentences || [];
-  const cites = qa.citations || [];
-  const audit = qa.team_audit || {};
-  const consensus = audit.consensus || {};
-  let body = '';
-  if (sentences.length) {
-    body = sentences.map((s) => {
-      const cite = citationBadge(qa, s);
-      const role = roleBadge(s.source_role, s.source_role_label);
-      return `<p class="qa-sentence">${esc(s.text)} ${cite.html} <span class="fact-meta">${role} ${esc(s.source_name || '')} · ${esc(fmtTime(s.published_at))}</span></p>`;
-    }).join('');
-  } else {
-    body = `<p class="qa-sentence">${esc(qa.answer || '基于当前可核验证据，无法确认该问题，已按 fail-closed 规则拒答。')}</p>`;
-  }
-  const citationsHtml = cites.length ? `<div class="qa-citations"><strong>证据引用：</strong>${cites.map((c, i) => {
-    const url = safeUrl(c.source_url);
-    return `<div>[${i + 1}] ${roleBadge(c.source_role, c.source_role_label)} <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(c.title || c.source_name || url)}</a> <span class="muted">(${esc(c.source_name || '')} · ${esc(fmtTime(c.published_at))} · <code>${esc(c.evidence_id)}</code>)</span></div>`;
-  }).join('')}</div>` : '';
-  const abstentions = qa.abstentions || [];
-  const absHtml = abstentions.length ? `<details class="fold"><summary>被共识门丢弃的候选句（${abstentions.length} 条）</summary>${abstentions.map((a) => (
-    `<div class="excluded-item">${esc(a.text)}<span class="reason">原因：${esc((a.reasons || []).join('；'))}</span></div>`
-  )).join('')}</details>` : '';
-  return `<div class="qa-msg-head">
-      ${modeBadge}
-      <span class="badge badge-teal">workflow ${esc(audit.workflow_state || '—')}</span>
-      <span class="badge badge-grey">保留 ${esc(consensus.kept_count ?? sentences.length)} / 丢弃 ${esc(consensus.dropped_count ?? abstentions.length)}</span>
-      <span class="muted">event: <code>${esc(qa.event_id || '—')}</code></span>
-    </div>
-    ${body}
-    ${citationsHtml}
-    ${absHtml}
-    <div class="brief-actions">
-      <button class="btn btn-ghost btn-sm qa-show-audit" type="button">查看本次 openJiuwen 实证</button>
-    </div>`;
-}
-
-function renderQaThread() {
-  const threadEl = $('qa-thread');
-  if (!threadEl) return;
-  if (!state.qaThread.length) {
-    threadEl.innerHTML = '<div class="qa-msg system">点击上方预设问题或输入自定义问题开始追问。每个保留句都会附带可点击的来源证据；没有证据的句子会被 Verifier/Critic 二元共识门丢弃。</div>';
-    return;
-  }
-  threadEl.innerHTML = state.qaThread.map((msg, idx) => {
-    if (msg.role === 'user') {
-      return `<div class="qa-msg user"><div class="qa-msg-head"><span>你</span></div><div>${esc(msg.text)}</div></div>`;
-    }
-    if (msg.role === 'system') {
-      return `<div class="qa-msg system">${esc(msg.text)}</div>`;
-    }
-    return `<div class="qa-msg assistant" data-msg-index="${idx}">${renderAssistantMessage(msg.qa)}</div>`;
-  }).join('');
-  threadEl.querySelectorAll('.qa-show-audit').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const holder = btn.closest('[data-msg-index]');
-      const idx = Number(holder?.dataset.msgIndex);
-      const msg = state.qaThread[idx];
-      if (msg?.qa) renderAuditPanel(msg.qa);
-      $('qa-audit-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
+  document.querySelectorAll('[data-apps-tab]').forEach((b) => b.addEventListener('click', () => {
+    state.appsTab = b.dataset.appsTab;
+    syncTabActive('apps-tabs', 'data-apps-tab', state.appsTab);
+    renderApps();
+  }));
+  $('btn-apps-follow-filter')?.addEventListener('click', () => { state.appsFollowOnly = !state.appsFollowOnly; renderApps(); });
+  $('btn-apps-compare')?.addEventListener('click', () => {
+    if (!state.appsCompareIds.size) { toast('请先点击任意应用的「加入对比」'); return; }
+    const names = Array.from(state.appsCompareIds).map((id) => DEMO_APPS.find((a) => a.id === id)?.name || id);
+    toast(`已选对比（${names.length}/4）：${names.join(' / ')}`);
   });
-}
 
-function renderAuditPanel(qa) {
-  const panel = $('qa-audit-panel');
-  if (!panel) return;
-  const audit = qa.team_audit || {};
-  const mode = qa.execution_mode || audit.execution_mode || 'unknown';
-  const modeBadge = mode === 'openjiuwen_live_llm'
-    ? '<span class="badge badge-primary">openjiuwen_live_llm · SUBQ 实时 LLM</span>'
-    : '<span class="badge badge-amber">openjiuwen_test_model · 确定性测试模型（非真实 LLM）</span>';
-  const steps = audit.steps || [];
-  const toolCalls = audit.tool_calls || [];
-  const candidates = audit.candidate_sentences || [];
-  const rails = audit.rails || {};
-  const consensus = audit.consensus || {};
-  const agentCards = audit.agent_cards || [];
+  // QA view
+  $('qa-input')?.addEventListener('input', () => { state.qaDraft = $('qa-input').value; });
+  $('qa-form')?.addEventListener('submit', (e) => { e.preventDefault(); submitLiveQa(($('qa-input').value || '').trim()); });
 
-  const stepsHtml = steps.map((s) => (
-    `<div class="step-item"><b>${esc(s.stage)}</b> · ${esc(s.actor)} · ${esc(s.framework)} · ${esc(s.summary || '')} <span class="muted">${s.duration_ms != null ? `(${esc(s.duration_ms)} ms)` : ''}</span></div>`
-  )).join('') || '<div class="muted">无 steps</div>';
-
-  const toolsHtml = toolCalls.length ? toolCalls.map((t) => (
-    `<div class="step-item"><span class="badge badge-blue">${esc(t.agent)}</span> → <code>${esc(t.tool)}</code> <span class="muted">${esc(t.observed_by || '')}</span></div>`
-  )).join('') : '<div class="muted">未观察到工具调用</div>';
-
-  const candRows = candidates.map((c) => {
-    const ver = c.verifier || {};
-    const cri = c.critic || {};
-    return `<tr>
-      <td class="num">${esc(c.index)}</td>
-      <td>${esc(String(c.text || '').slice(0, 120))}${String(c.text || '').length > 120 ? '…' : ''}<br><span class="muted"><code>${esc(c.evidence_id || '')}</code></span></td>
-      <td>${esc(ver.verdict || '—')}<br><span class="muted">${esc(ver.reason || '')}</span></td>
-      <td>${esc(cri.verdict || '—')}<br><span class="muted">${esc(cri.reason || '')}</span></td>
-      <td><span class="badge ${c.kept ? 'badge-green' : 'badge-red'}">${c.kept ? '保留 kept' : '丢弃 dropped'}</span></td>
-    </tr>`;
-  }).join('') || '<tr><td colspan="5" class="muted">没有候选句</td></tr>';
-
-  const railRows = Object.entries(rails).map(([agent, r]) => (
-    `<tr>
-      <td><strong>${esc(agent)}</strong><br><span class="muted">${esc(r.rail_registered_on || '')}</span></td>
-      <td class="num">${esc(r.before_invoke_count)}/${esc(r.after_invoke_count)}</td>
-      <td class="num">${esc(r.before_model_call_count)}/${esc(r.after_model_call_count)}</td>
-      <td class="num">${esc(r.before_tool_call_count)}/${esc(r.after_tool_call_count)}</td>
-      <td>${esc((r.tool_calls_observed || []).join(', ') || '—')}</td>
-      <td>${esc((r.violations || []).length)}</td>
-    </tr>`
-  )).join('') || '<tr><td colspan="6" class="muted">无 rails 数据</td></tr>';
-
-  const cardsRows = agentCards.map((a) => (
-    `<div class="step-item"><strong>${esc(a.name || a.id)}</strong> <span class="muted">(${esc(a.id)})</span><br>工具：${esc((a.registered_tools || []).join(', ') || '—')} · rail: <code>${esc(a.rail_class || '—')}</code> → ${esc(a.rail_registered_on || '—')}</div>`
-  )).join('');
-
-  panel.innerHTML = `
-    <div class="audit-section">
-      ${modeBadge}
-      <p class="muted" style="margin:4px 0 0">${mode === 'openjiuwen_live_llm'
-        ? '真实 openJiuwen 运行时调用 SUBQ 模型；以下均为服务端真实返回数据。'
-        : '由确定性 openJiuwen 测试模型驱动真实 ReActAgent / Workflow / Rail 运行时；不是真实 LLM 输出，如实标注。'}</p>
-    </div>
-    <div class="audit-section">
-      <h4>Workflow 编排</h4>
-      <div class="kv-list">
-        <div class="kv-row"><span class="kv-key">workflow</span><span class="kv-val"><code>${esc(audit.workflow_id || '—')}</code> · ${esc(audit.workflow_state || '—')}</span></div>
-        <div class="kv-row"><span class="kv-key">共识门</span><span class="kv-val">${esc(consensus.gate || '—')} · kept ${esc(consensus.kept_count ?? '—')} / dropped ${esc(consensus.dropped_count ?? '—')}</span></div>
-      </div>
-      <div class="step-list">${stepsHtml}</div>
-    </div>
-    <div class="audit-section">
-      <h4>Agents 与注册工具</h4>
-      <div class="step-list">${cardsRows || '<div class="muted">无 agent_cards</div>'}</div>
-    </div>
-    <div class="audit-section">
-      <h4>工具调用（真实 LocalFunction tools）</h4>
-      <div class="step-list">${toolsHtml}</div>
-    </div>
-    <div class="audit-section">
-      <h4>Verifier / Critic 逐句裁决</h4>
-      <div class="table-wrap"><table class="audit-table">
-        <thead><tr><th>#</th><th>候选句</th><th>Verifier</th><th>Critic</th><th>共识</th></tr></thead>
-        <tbody>${candRows}</tbody>
-      </table></div>
-    </div>
-    <div class="audit-section">
-      <h4>CompanionHarnessRail 生命周期钩子计数</h4>
-      <div class="table-wrap"><table class="audit-table">
-        <thead><tr><th>Agent / Rail</th><th>invoke 前/后</th><th>model 前/后</th><th>tool 前/后</th><th>观察到的工具</th><th>违规</th></tr></thead>
-        <tbody>${railRows}</tbody>
-      </table></div>
-    </div>
-    <div class="audit-section">
-      <h4>LongTermMemory / 会话记忆 trace</h4>
-      <div class="trace-box">${esc(pretty(qa.memory_trace || []))}</div>
-    </div>
-    <details class="fold">
-      <summary>原始 Q&amp;A 响应 JSON</summary>
-      <pre class="code-box">${esc(pretty(qa))}</pre>
-    </details>
-  `;
-}
-
-async function askQuestion(question) {
-  const q = String(question || '').trim();
-  if (!q) return;
-  state.qaThread.push({ role: 'user', text: q });
-  renderQaThread();
-  const sendBtn = $('qa-send');
-  setBusy(sendBtn, true);
-  try {
-    const qa = await api('/api/companion/qa', {
-      method: 'POST',
-      body: {
-        question: q,
-        event_id: state.selectedEventId,
-        conversation_id: state.qaConversationId,
-      },
-    });
-    state.lastQaErrorStatus = null;
-    state.qaThread.push({ role: 'assistant', qa });
-    renderQaThread();
-    renderAuditPanel(qa);
-    return qa;
-  } catch (err) {
-    state.lastQaErrorStatus = err.status || 0;
-    let msg = `追问失败（HTTP ${err.status || '?'}）：${err.message}`;
-    if (err.status === 503) {
-      msg = `Q&A 未配置 SUBQ_API_KEY（HTTP 503 fail-closed）：${err.message}。系统拒绝伪造答案；请设置 SUBQ_API_KEY 后重试，或继续使用简报/标注/OPML 体检。`;
-    } else {
-      msg += '。服务端已配置模型但调用失败，系统未伪造任何答案；请检查 SUBQ_API_KEY / SUBQ_MODEL / 网络后重试。';
-    }
-    state.qaThread.push({ role: 'system', text: msg });
-    renderQaThread();
-    toast(err.status === 503 ? 'Q&A 未配置密钥，已 fail-closed 503' : `追问失败（HTTP ${err.status || '?'}）`, true);
-    return null;
-  } finally {
-    setBusy(sendBtn, false);
-  }
-}
-
-function initQa() {
-  const form = $('qa-form');
-  form.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const input = $('qa-input');
-    const q = input.value;
-    if (!q.trim()) return;
-    input.value = '';
-    await askQuestion(q);
+  // Guest / Auth reading & channels
+  $('guest-login-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await loginAs($('login-account-input').value, { mergeLocal: Boolean($('merge-local-checkbox')?.checked) });
+    if ($('merge-local-checkbox')) $('merge-local-checkbox').checked = false;
+    renderAuditView();
   });
-  document.querySelectorAll('.qa-preset').forEach((btn) => {
-    btn.addEventListener('click', () => askQuestion(btn.dataset.q));
+  $('btn-logout')?.addEventListener('click', logout);
+  $('btn-guest-sample-opml')?.addEventListener('click', async () => {
+    const xml = await api('/api/companion/sample-opml');
+    await runOpmlAudit(xml, 'guest-opml-result');
   });
-}
-
-// ---------------------------------------------------------------------------
-// OPML Audit
-// ---------------------------------------------------------------------------
-async function loadSampleOpml({ autoRun = false } = {}) {
-  const statusEl = $('opml-status');
-  try {
-    setStatus(statusEl, '正在加载内置示例 OPML…', 'busy');
-    const res = await fetch('/api/companion/sample-opml');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const xml = await res.text();
-    $('opml-text').value = xml;
-    $('opml-file').value = '';
-    setStatus(statusEl, `已加载内置示例 OPML（${xml.length} 字符，data/sample_feeds.opml）`, 'ok');
-    if (autoRun) await runOpmlAudit();
-    return xml;
-  } catch (err) {
-    setStatus(statusEl, `加载示例 OPML 失败：${err.message}`, 'err');
-    return null;
-  }
-}
-
-function ratingCell(metric) {
-  if (metric.rating === 'rated') {
-    return `<span class="badge badge-green">已评价</span><br><span class="muted">${esc(metric.note || '')}</span>`;
-  }
-  if (metric.rating === 'insufficient_sample') {
-    return `<span class="badge badge-amber">低样本：只列出、不评价</span><br><span class="muted">${esc(metric.note || '')}</span>`;
-  }
-  return `<span class="badge badge-grey">窗口内未匹配</span><br><span class="muted">${esc(metric.note || '')}</span>`;
-}
-
-function renderOpmlResult(data) {
-  $('opml-summary').innerHTML = [
-    ['订阅源数量', data.feed_count, 'is-teal'],
-    ['去重重复源', data.duplicates_removed, ''],
-    [`近 ${data.window_days ?? 30} 天匹配数合计`, data.total_match_count, 'is-accent'],
-    ['样本量合计', data.total_sample_size, ''],
-    [`低样本阈值 min_sample`, data.min_sample, ''],
-  ].map(([label, value, cls]) => (
-    `<div class="stat ${cls}"><span class="stat-label">${esc(label)}</span><span class="stat-value">${esc(value ?? 0)}</span></div>`
-  )).join('');
-
-  const metrics = data.metrics || [];
-  if (!metrics.length) {
-    $('opml-results').innerHTML = '<p class="muted">没有可体检的订阅源（请检查 OPML 是否包含 http(s) xmlUrl）。</p>';
-  } else {
-    $('opml-results').innerHTML = `<table class="data-table">
-      <thead><tr>
-        <th>订阅源</th><th>域名</th><th class="num">近 ${esc(data.window_days ?? 30)} 天匹配数<br><span class="muted">match_count</span></th>
-        <th class="num">样本量<br><span class="muted">sample_size</span></th><th class="num">首发滞后中位数（分钟）</th><th>状态与说明</th>
-      </tr></thead>
-      <tbody>${metrics.map((m) => {
-        const examples = (m.examples || []).length ? `<details class="fold"><summary>示例（${m.examples.length}）</summary>${m.examples.map((ex) => (
-          `<div class="excluded-item"><a href="${esc(safeUrl(ex.url))}" target="_blank" rel="noopener noreferrer">${esc(ex.event_title || ex.event_id)}</a><span class="reason">${esc(ex.source_name || '')} · ${esc(fmtTime(ex.published))} · 滞后 ${esc(ex.lag_minutes)} 分钟</span></div>`
-        )).join('')}</details>` : '';
-        const lag = m.median_lag_minutes == null ? '—' : `${esc(m.median_lag_minutes)} 分钟`;
-        return `<tr>
-          <td><strong>${esc(m.feed_title)}</strong><br><span class="muted report-item-link">${esc(m.feed_url)}</span></td>
-          <td><code>${esc(m.domain)}</code></td>
-          <td class="num">${esc(m.match_count)}</td>
-          <td class="num">${esc(m.sample_size)}</td>
-          <td class="num">${lag}</td>
-          <td>${ratingCell(m)}${examples}</td>
-        </tr>`;
-      }).join('')}</tbody>
-    </table>`;
-  }
-
-  const warnings = data.warnings || [];
-  const fold = $('opml-warnings-fold');
-  fold.hidden = warnings.length === 0;
-  $('opml-warnings').textContent = warnings.length ? warnings.join('\n') : '（无警告）';
-}
-
-async function runOpmlAudit() {
-  const statusEl = $('opml-status');
-  const btn = $('btn-run-opml');
-  const fileInput = $('opml-file');
-  const xmlText = $('opml-text').value;
-  const windowDays = Number($('opml-window').value || 30);
-  const minSample = Number($('opml-minsample').value || 3);
-  if ((!fileInput.files || !fileInput.files.length) && !xmlText.trim()) {
-    setStatus(statusEl, '请先上传 OPML 文件、粘贴 XML，或点击「加载内置示例 OPML」', 'err');
-    return null;
-  }
-  setBusy(btn, true);
-  setStatus(statusEl, '正在对照公开语料体检 OPML 订阅源…', 'busy');
-  try {
-    let data;
-    if (fileInput.files && fileInput.files.length) {
-      const fd = new FormData();
-      fd.append('file', fileInput.files[0]);
-      fd.append('window_days', String(windowDays));
-      fd.append('min_sample', String(minSample));
-      data = await api('/api/companion/opml-audit', { method: 'POST', formData: fd });
-    } else {
-      data = await api('/api/companion/opml-audit', {
-        method: 'POST',
-        body: { opml_xml: xmlText, window_days: windowDays, min_sample: minSample },
-      });
-    }
-    renderOpmlResult(data);
-    setStatus(statusEl, `体检完成：${data.feed_count} 个订阅源，匹配合计 ${data.total_match_count} 篇 / 样本量 ${data.total_sample_size}，去重 ${data.duplicates_removed} 个重复源。`, 'ok');
-    return data;
-  } catch (err) {
-    setStatus(statusEl, `体检失败：${err.message}`, 'err');
-    return null;
-  } finally {
-    setBusy(btn, false);
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Memory privacy + sync
-// ---------------------------------------------------------------------------
-async function loadMemory() {
-  const statusEl = $('memory-status');
-  try {
-    setStatus(statusEl, '正在读取 openJiuwen LongTermMemory…', 'busy');
-    const data = await api('/api/companion/memory/export');
-    state.memoryData = data;
-    renderMemory(data);
-    setStatus(statusEl, `已读取：游标 ${(data.cursors || []).length} 条 · 笔记 ${(data.notes || []).length} 条 · 消息 ${(data.history_messages || []).length} 条`, 'ok');
-    return data;
-  } catch (err) {
-    setStatus(statusEl, `读取记忆失败：${err.message}`, 'err');
-    return null;
-  }
-}
-
-function renderMemory(data) {
-  $('memory-overview').innerHTML = [
-    ['用户', data.user_id],
-    ['记忆后端', data.backend?.name || '—'],
-    ['SQLite 路径', data.backend?.db_path || '—'],
-    ['导出时间', fmtTime(data.exported_at)],
-    ['游标数量', (data.cursors || []).length],
-    ['变量条目', Object.keys(data.variables || {}).length],
-    ['Episodic 笔记', (data.notes || []).length],
-    ['历史消息', (data.history_messages || []).length],
-  ].map(([k, v]) => `<div class="kv-row"><span class="kv-key">${esc(k)}</span><span class="kv-val">${esc(v)}</span></div>`).join('');
-
-  const cursors = data.cursors || [];
-  $('memory-cursors').innerHTML = cursors.length
-    ? `<table class="data-table"><thead><tr><th>event_id</th><th>来源</th><th>读到报道</th><th class="num">已读报道数</th><th class="num">已见事实数</th><th>revision</th><th>read_at</th></tr></thead><tbody>${cursors.map((c) => (
-      `<tr><td><code>${esc(c.event_id)}</code></td><td>${esc(c.source_name || '—')}</td><td><code>${esc(c.up_to_report_id || '—')}</code></td><td class="num">${esc((c.seen_report_ids || []).length)}</td><td class="num">${esc((c.seen_facts || []).length)}</td><td><code>${esc(String(c.seen_revision || '').slice(0, 26))}</code></td><td>${esc(fmtTime(c.read_at))}</td></tr>`
-    )).join('')}</tbody></table>`
-    : '<p class="muted">当前用户没有任何已读游标。</p>';
-
-  const notes = data.notes || [];
-  $('memory-notes').innerHTML = notes.length ? notes.map((n) => (
-    `<div class="note-item"><div class="note-meta">${esc(n.mem_id)} · ${esc(n.type)} · ${esc(fmtTime(n.timestamp))}</div><div>${esc(n.content)}</div></div>`
-  )).join('') : '<p class="muted">暂无 episodic 问答笔记。</p>';
-
-  const messages = data.history_messages || [];
-  $('memory-messages').innerHTML = messages.length ? messages.map((m) => (
-    `<div class="note-item"><div class="note-meta">${esc(m.role)} · session ${esc(m.session_id || '—')} · ${esc(fmtTime(m.timestamp))}</div><div>${esc(String(m.content || '').slice(0, 300))}</div></div>`
-  )).join('') : '<p class="muted">暂无问答历史消息。</p>';
-
-  $('memory-trace').textContent = pretty(data.memory_trace || []);
-}
-
-async function exportMemoryDownload() {
-  try {
-    const data = await api('/api/companion/memory/export');
-    state.memoryData = data;
-    renderMemory(data);
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
+  $('guest-opml-file')?.addEventListener('change', async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    await runOpmlAudit(await f.text(), 'guest-opml-result');
+    e.target.value = '';
+  });
+  $('btn-guest-export')?.addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state.localReading, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
-    a.href = url;
-    a.download = `companion-memory-${data.user_id}.json`;
-    document.body.appendChild(a);
+    a.href = URL.createObjectURL(blob);
+    a.download = `auratracer-reading-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus('memory-status', '已导出 JSON 文件（浏览器下载）', 'ok');
-    toast('已导出个人记忆 JSON');
-  } catch (err) {
-    setStatus('memory-status', `导出失败：${err.message}`, 'err');
-  }
-}
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $('btn-guest-import')?.addEventListener('change', async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try {
+      const parsed = JSON.parse(await f.text());
+      if (parsed?.schema !== READING_KEY) throw new Error('格式须为 auratracer-reading-v1');
+      saveLocalReading(parsed);
+      renderAuditView();
+      toast('已导入本机阅读记录');
+    } catch (err) { toast(`导入失败：${err.message}`, true); }
+    e.target.value = '';
+  });
+  $('btn-guest-clear-read')?.addEventListener('click', () => {
+    if (!window.confirm('清除本机全部已读记录？收藏会保留。')) return;
+    const next = structuredClone(state.localReading);
+    next.read = {};
+    saveLocalReading(next);
+    toast('已清除本机已读');
+  });
+  $('btn-guest-clear-all')?.addEventListener('click', () => {
+    if (!window.confirm('清除本机全部收藏与已读记录？建议先导出。')) return;
+    saveLocalReading(emptyLocal());
+    renderAuditView();
+    toast('已清除全部本机数据');
+  });
 
-async function clearAllMemory() {
-  const statusEl = $('memory-status');
-  try {
-    setStatus(statusEl, '正在清除当前用户全部 openJiuwen 记忆…', 'busy');
-    const data = await api('/api/companion/memory', { method: 'DELETE' });
-    setStatus(statusEl, `已清除：变量 ${data.deleted_variables} · 消息 ${data.deleted_messages} · 笔记 ${data.deleted_notes}`, 'ok');
-    toast('已清除当前用户全部记忆');
-    await loadMemory();
-    await loadBriefing();
-    if (state.eventDetail) await loadAnnotation(state.selectedEventId);
-  } catch (err) {
-    setStatus(statusEl, `清除失败：${err.message}`, 'err');
-  }
-}
-
-async function prepareSyncPayload() {
-  try {
-    let detail = state.eventDetail;
-    if (!detail || detail.id !== DEFAULT_EVENT_ID) {
-      detail = await api(`/api/companion/events/${DEFAULT_EVENT_ID}`);
-    }
-    const version = findITHomeVersion(detail) || versionsOf(detail).slice(-1)[0];
-    if (!version) throw new Error('该事件没有版本快照');
-    const payload = {
-      version: 'auratracer-reading-v1',
-      cursors: [{
-        event_id: detail.id,
-        seen_revision: version.revision_id,
-        seen_report_ids: version.report_ids,
-        up_to_report_id: version.up_to_report_id,
-        up_to_source_name: version.up_to_source_name,
-        source_name: version.up_to_source_name,
-        read_at: IT_HOME_READ_AT,
-      }],
-    };
-    $('sync-payload').value = JSON.stringify(payload, null, 2);
-    setStatus('sync-status', '已生成示例同步载荷（GPT-6 Cyber · IT之家 11-06）；勾选同意后点击同步。', 'ok');
-  } catch (err) {
-    setStatus('sync-status', `生成载荷失败：${err.message}`, 'err');
-  }
-}
-
-async function runSync() {
-  const statusEl = $('sync-status');
-  const consent = $('sync-consent').checked;
-  let payload;
-  try {
-    payload = JSON.parse($('sync-payload').value || '{}');
-  } catch (err) {
-    setStatus(statusEl, `同步载荷不是合法 JSON：${err.message}`, 'err');
-    return;
-  }
-  try {
-    setStatus(statusEl, consent ? '正在同步主站已读记录…' : '未勾选同意，正在验证服务端 fail-closed 校验…', 'busy');
-    const res = await api('/api/companion/read/sync', {
-      method: 'POST',
-      body: { consent, payload },
-    });
-    setStatus(statusEl, `同步成功：导入 ${res.imported_count} 条，跳过 ${res.skipped.length} 条（需显式 consent=true）。`, 'ok');
-    toast(`已同步 ${res.imported_count} 条主站已读`);
-    await loadMemory();
-    await loadBriefing();
-    if (state.eventDetail) await loadAnnotation(state.selectedEventId);
-  } catch (err) {
-    setStatus(statusEl, `同步被拒绝/失败：${err.message}`, 'err');
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Evaluation summary
-// ---------------------------------------------------------------------------
-function renderEvalSummary(report) {
-  const el = $('eval-summary-card');
-  if (!el) return;
-  const ds = report.dataset || {};
-  const th = report.thresholds || {};
-  const test = report.splits?.test || {};
-  const train = report.splits?.train || {};
-  const tb = test.baseline?.metrics || {};
-  const tt = test.tuned?.metrics || {};
-  const names = ['match_accuracy', 'substantive_false_dup_rate', 'correction_miss_rate', 'repeat_open_reduction'];
-  const labels = {
-    match_accuracy: 'URL/标题事件匹配准确率',
-    substantive_false_dup_rate: '实质进展误判为重复率',
-    correction_miss_rate: '更正漏报率',
-    repeat_open_reduction: '重复打开次数降低率',
+  // Auth desk tabs & BYOK
+  document.querySelectorAll('[data-audit-tab]').forEach((b) => b.addEventListener('click', () => {
+    state.auditTab = b.dataset.auditTab;
+    syncAuditTabs();
+  }));
+  const selectChannel = (mode) => {
+    state.channelMode = mode;
+    $('radio-ch-default').checked = mode === 'default';
+    $('radio-ch-byok').checked = mode === 'byok';
+    $('panel-ch-default').classList.toggle('selected', mode === 'default');
+    $('panel-ch-byok').classList.toggle('selected', mode === 'byok');
+    $('badge-ch-default').textContent = mode === 'default' ? '当前使用 · 按量计费' : '按量计费';
+    $('badge-ch-byok').textContent = mode === 'byok' ? '当前使用 · 平台 0 功能费' : '平台 0 功能费';
+    updateAuthChrome();
   };
-  const rows = names.map((name) => {
-    const b = tb[name] || {};
-    const t = tt[name] || {};
-    const dir = b.higher_is_better === false ? '↓ 越低越好' : '↑ 越高越好';
-    const delta = (Number(t.value || 0) - Number(b.value || 0));
-    return `<tr>
-      <td><strong>${esc(labels[name] || name)}</strong><br><code>${esc(name)}</code></td>
-      <td>${esc(dir)}</td>
-      <td class="num">${esc(b.value ?? '—')}</td>
-      <td class="num">${esc(t.value ?? '—')}</td>
-      <td class="num">${delta >= 0 ? '+' : ''}${esc(delta.toFixed(4))}</td>
-    </tr>`;
-  }).join('');
-  const counts = tt.match_accuracy ? `
-    <ul class="fact-list">
-      <li>匹配正确：${esc(tt.match_accuracy.correct)}/${esc(tt.match_accuracy.total)}（baseline ${esc(tb.match_accuracy?.correct)}/${esc(tb.match_accuracy?.total)}）</li>
-      <li>实质进展误判为重复/弃答：${esc(tt.substantive_false_dup_rate.errors)}/${esc(tt.substantive_false_dup_rate.substantive_cases)}（baseline ${esc(tb.substantive_false_dup_rate?.errors)}/${esc(tb.substantive_false_dup_rate?.substantive_cases)}）</li>
-      <li>更正漏报：${esc(tt.correction_miss_rate.misses)}/${esc(tt.correction_miss_rate.correction_cases)}（baseline ${esc(tb.correction_miss_rate?.misses)}/${esc(tb.correction_miss_rate?.correction_cases)}）</li>
-      <li>重复打开降低率由真实 diff/cursor 抑制输出计算：suppressed_total ${esc(tt.repeat_open_reduction?.suppressed_total)} / surfaced_total ${esc(tt.repeat_open_reduction?.surfaced_total)}（baseline ${esc(tb.repeat_open_reduction?.suppressed_total)}/${esc(tb.repeat_open_reduction?.surfaced_total)}）</li>
-    </ul>` : '';
+  $('radio-ch-default')?.addEventListener('change', () => selectChannel('default'));
+  $('radio-ch-byok')?.addEventListener('change', () => selectChannel('byok'));
+  $('btn-byok-select')?.addEventListener('click', () => {
+    state.byokSession = {
+      baseUrl: $('byok-base-url').value.trim(),
+      model: $('byok-model').value.trim(),
+      apiKey: $('byok-key').value.trim(),
+    };
+    selectChannel('byok');
+    toast('已切换至自有渠道 BYOK（密钥仅存当前浏览器内存）');
+  });
+  $('btn-byok-remove')?.addEventListener('click', () => {
+    state.byokSession = { baseUrl: '', model: '', apiKey: '' };
+    $('byok-base-url').value = '';
+    $('byok-model').value = '';
+    $('byok-key').value = '';
+    selectChannel('default');
+    toast('已移除自有渠道密钥并切回默认模型');
+  });
+  $('btn-byok-test')?.addEventListener('click', () => {
+    toast('提示：测试连通如触发调用可能产生供应商费用（演示端不代发外部密钥请求）');
+  });
+  $('btn-auth-sample-opml')?.addEventListener('click', async () => {
+    const xml = await api('/api/companion/sample-opml');
+    await runOpmlAudit(xml, 'auth-opml-result');
+  });
+  $('btn-load-eval')?.addEventListener('click', loadAndRenderEval);
+  $('btn-auth-export')?.addEventListener('click', async () => {
+    const data = await api('/api/companion/memory/export', { requireUser: true });
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `auratracer-cloud-${state.user}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $('btn-auth-clear-local')?.addEventListener('click', () => {
+    if (!window.confirm('清除本机缓存？云端同步数据将保留。')) return;
+    saveLocalReading(emptyLocal());
+    toast('已清除本机缓存，云端数据保留');
+  });
+  $('btn-auth-clear-cloud')?.addEventListener('click', async () => {
+    if (!window.confirm(`二次确认：将永久删除账号「${state.user}」的全部云端同步游标与记忆（不可恢复，建议先导出）。确定继续？`)) return;
+    await api('/api/companion/memory', { method: 'DELETE', requireUser: true });
+    state.briefing = null;
+    state.annotate = null;
+    state.undoAvailable = {};
+    await refreshActiveAccountData();
+    renderAllCurrent();
+    toast('已清除全部云端同步数据');
+  });
 
-  el.innerHTML = `
-    <div class="eval-grid">
-      <div class="eval-stat"><span class="label">评测数据集</span><span class="value">${esc(ds.case_count ?? '—')} 条</span><span class="muted">train ${esc(ds.train_cases)} / test ${esc(ds.test_cases)}</span></div>
-      <div class="eval-stat"><span class="label">按 event_id 零泄漏划分</span><span class="value">${ds.event_id_overlap && ds.event_id_overlap.length === 0 ? '0 重叠' : '检查'}</span><span class="muted">train ${esc(ds.train_event_count)} 事件 / test ${esc(ds.test_event_count)} 事件</span></div>
-      <div class="eval-stat"><span class="label">Test 综合表现（baseline → tuned）</span><span class="value">${esc(test.baseline?.composite_goodness ?? '—')} → ${esc(test.tuned?.composite_goodness ?? '—')}</span><span class="muted">Δ ${esc(report.test_summary?.improvement ?? '—')}</span></div>
-      <div class="eval-stat"><span class="label">评测器</span><span class="value" style="font-size:.78rem;word-break:break-word">metric_evaluator</span><span class="muted">${esc(report.evaluator?.class || '')}</span></div>
-    </div>
-    <div class="eval-table-wrap">
-      <table class="data-table">
-        <thead><tr><th>指标</th><th>方向</th><th class="num">Test Baseline</th><th class="num">Test Tuned</th><th class="num">Δ</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>
-    ${counts}
-    <details class="fold" open>
-      <summary>阈值（仅 train 网格搜索，test 未参与选择）</summary>
-      <div class="table-wrap"><table class="data-table">
-        <thead><tr><th>阈值</th><th class="num">Baseline</th><th class="num">Tuned</th></tr></thead>
-        <tbody>${Object.keys(th.baseline || {}).map((k) => (
-          `<tr><td><code>${esc(k)}</code></td><td class="num">${esc(th.baseline[k])}</td><td class="num">${esc(th.tuned?.[k])}</td></tr>`
-        )).join('')}</tbody>
-      </table></div>
-      <p class="eval-note">网格候选数 ${esc(report.tuning?.candidates_evaluated)} · 选择依据 <code>${esc(report.tuning?.selection_basis)}</code> · <code>test_used_for_tuning=${esc(report.tuning?.test_used_for_tuning)}</code></p>
-    </details>
-    <details class="fold">
-      <summary>标注协议、train 指标与上游说明</summary>
-      <p class="eval-note"><strong>数据集来源：</strong>${esc(ds.annotation_protocol?.grounding || '')}</p>
-      <p class="eval-note"><strong>划分策略：</strong>${esc(ds.annotation_protocol?.split_policy || '')}</p>
-      <ul class="fact-list">${(report.upstream_notes || []).map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
-      <p class="eval-note">Train composite: baseline ${esc(train.baseline?.composite_goodness)} → tuned ${esc(train.tuned?.composite_goodness)}；Test failure count: ${esc(test.tuned?.failure_count ?? 0)}。</p>
-    </details>
-  `;
-}
+  // Drawer
+  $('btn-drawer-close')?.addEventListener('click', closeDrawer);
+  $('drawer-backdrop')?.addEventListener('click', closeDrawer);
+  $('btn-drawer-standalone')?.addEventListener('click', () => {
+    const id = state.drawerEventId || state.selectedEventId;
+    closeDrawer();
+    if (id) openEventPage(id);
+  });
+  $('btn-drawer-copy')?.addEventListener('click', () => {
+    const url = `${location.origin}${location.pathname}#reader`;
+    navigator.clipboard?.writeText(url).then(() => toast('已复制链接')).catch(() => toast(url));
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('quick-drawer').hidden) closeDrawer(); });
 
-async function loadEvalSummary() {
-  const el = $('eval-summary-card');
-  try {
-    const report = await api('/api/companion/eval-summary');
-    state.evalSummary = report;
-    renderEvalSummary(report);
-    return report;
-  } catch (err) {
-    if (el) {
-      el.innerHTML = `<div class="callout callout-err">无法加载评测摘要：${esc(err.message)}<br>请先运行 <code>.venv/Scripts/python.exe scripts/run_eval_rsi.py</code> 生成 <code>data/eval_report.json</code>。</div>`;
-    }
-    return null;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Judge Quick-Tour actions
-// ---------------------------------------------------------------------------
-async function resetUserMemory() {
-  const res = await api('/api/companion/memory', { method: 'DELETE' });
-  return res;
-}
-
-async function actionSimulateRead() {
-  await ensureEventSelected(DEFAULT_EVENT_ID);
-  const version = findITHomeVersion(state.eventDetail);
-  if (!version) throw new Error('未找到 IT之家 版本快照');
-  const res = await markRead(DEFAULT_EVENT_ID, version, IT_HOME_READ_AT);
-  await loadAnnotation(DEFAULT_EVENT_ID);
-  await loadBriefing();
-  return { res, version };
-}
-
-async function actionResetMemory() {
-  const res = await resetUserMemory();
-  await loadBriefing();
-  await loadMemory().catch(() => {});
-  if (state.eventDetail?.id === DEFAULT_EVENT_ID) await loadAnnotation(DEFAULT_EVENT_ID).catch(() => {});
-  return res;
-}
-
-async function actionAskSource() {
-  await ensureEventSelected(DEFAULT_EVENT_ID);
-  switchView('qa');
-  const q = '51% 的提升靠谱吗？';
-  const qa = await askQuestion(q);
-  return qa;
-}
-
-async function actionSampleOpml() {
-  switchView('audit');
-  const xml = await loadSampleOpml();
-  if (!xml) return null;
-  return runOpmlAudit();
-}
-
-async function actionFullTour() {
-  if (state.tourBusy) return;
-  state.tourBusy = true;
-  const btn = $('tour-full');
-  setBusy(btn, true);
-  const log = [];
-  const pushLog = (text) => { log.push(text); setTourStatus(log.join(' → '), 'busy'); };
-  try {
-    // 0) Reset current demo user's memory so judges see the "unread -> read" loop.
-    pushLog('⓪ 重置当前体验用户已读记忆');
-    await resetUserMemory();
-    await loadBriefing();
-    switchView('briefing');
-    await delay(450);
-    pushLog('① 查看未读简报（21 事件全部保留）');
-
-    // 1) Open GPT-6 Cyber in reader and mark read up to IT之家 11-06.
-    await openEventInReader(DEFAULT_EVENT_ID);
-    const version = findITHomeVersion(state.eventDetail) || versionsOf(state.eventDetail).slice(-1)[0];
-    const readRes = await markRead(DEFAULT_EVENT_ID, version, IT_HOME_READ_AT);
-    pushLog(`② 标记已读 IT之家 11-06（${version?.rev_index ?? '?'}/${versionsOf(state.eventDetail).length} 篇，新增 ${(readRes.diff?.new_facts || []).length} 条事实）`);
-    await delay(450);
-
-    // 2) Show incremental briefing + reader annotations.
-    await loadBriefing();
-    switchView('briefing');
-    await delay(900);
-    await openEventInReader(DEFAULT_EVENT_ID);
-    await loadAnnotation(DEFAULT_EVENT_ID);
-    pushLog('③ 查看增量简报与 <small>/<ins>/<sup> 标注（≤3 处）');
-    await delay(900);
-
-    // 3) Ask a grounded question.
-    switchView('qa');
-    await delay(300);
-    pushLog('④ 追问出处：51% 的提升靠谱吗？');
-    const qa = await askQuestion('51% 的提升靠谱吗？');
-    if (!qa) {
-      if (state.lastQaErrorStatus === 503) {
-        pushLog('④ Q&A 未配置 SUBQ_API_KEY，已按 fail-closed 返回 503（未伪造答案）');
-      } else {
-        pushLog(`④ Q&A 模型调用失败（HTTP ${state.lastQaErrorStatus || '?'}），未伪造答案`);
-      }
-    } else {
-      pushLog(`④ 已返回逐句引证答案（保留 ${qa.sentences?.length || 0} 句，execution_mode=${qa.execution_mode}）`);
-    }
-    await delay(700);
-
-    // 4) OPML audit using the built-in sample.
+  // Judge Quick-Tour buttons
+  $('apply-user')?.addEventListener('click', () => loginAs($('user-input').value));
+  $('tour-full')?.addEventListener('click', async () => {
+    try {
+      setTourStatus('正在执行 5 步演示闭环…');
+      await tourMarkITHome();
+      await openEventPage(DEFAULT_EVENT_ID);
+      setTourStatus('闭环已就绪：已登录 demo-xiaolin 并展示 IT之家 11-06 之后的真实增量差分与语义标注。', 'ok');
+    } catch (err) { setTourStatus(`失败：${err.message}`, 'err'); }
+  });
+  $('tour-read')?.addEventListener('click', () => tourMarkITHome().then(() => renderAllCurrent()).catch((e) => setTourStatus(e.message, 'err')));
+  $('tour-reset')?.addEventListener('click', async () => {
+    if (!state.user) await loginAs($('user-input').value || 'demo-xiaolin');
+    await api('/api/companion/memory', { method: 'DELETE', requireUser: true });
+    state.undoAvailable = {};
+    await refreshActiveAccountData();
+    renderAllCurrent();
+    setTourStatus('已重置当前账号云端已读记忆。', 'ok');
+  });
+  $('tour-ask')?.addEventListener('click', () => switchView('qa'));
+  $('tour-opml')?.addEventListener('click', async () => {
     switchView('audit');
-    await delay(250);
-    pushLog('⑤ 上传/加载示例 OPML 并体检');
-    const opml = await actionSampleOpml();
-    if (opml) {
-      const ithome = (opml.metrics || []).find((m) => m.domain === 'ithome.com');
-      pushLog(`⑤ 完成：${opml.feed_count} 源，匹配合计 ${opml.total_match_count}，ithome.com ${ithome ? `${ithome.match_count} 匹配 / 样本 ${ithome.sample_size}` : ''}`);
-    }
-    setTourStatus(`完整闭环完成：${log.join(' → ')}`, 'ok');
-    toast('完整闭环演示完成');
-  } catch (err) {
-    setTourStatus(`完整闭环中断：${err.message}（已完成：${log.join(' → ') || '无'}）`, 'err');
-    toast(`演示中断：${err.message}`, true);
-  } finally {
-    state.tourBusy = false;
-    setBusy(btn, false);
-  }
-}
-
-function bindButtons() {
-  $('apply-user').addEventListener('click', async () => {
-    const raw = $('user-input').value.trim();
-    if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(raw)) {
-      toast('用户 ID 仅允许 1-64 位字母/数字/_.-', true);
-      return;
-    }
-    state.user = raw;
-    toast(`已切换体验用户：${raw}`);
-    state.qaThread = [];
-    renderQaThread();
-    await loadBriefing();
-    await loadAnnotation(state.selectedEventId).catch(() => {});
-    await loadMemory().catch(() => {});
-  });
-
-  $('btn-refresh-briefing').addEventListener('click', async () => {
-    setBusy($('btn-refresh-briefing'), true);
-    try {
-      await loadBriefing();
-      toast('简报已刷新');
-    } finally {
-      setBusy($('btn-refresh-briefing'), false);
-    }
-  });
-
-  $('event-select').addEventListener('change', onEventSelectChange);
-  $('btn-refresh-annotate').addEventListener('click', async () => {
-    setBusy($('btn-refresh-annotate'), true);
-    try {
-      await loadAnnotation(state.selectedEventId);
-      setStatus('reader-status', '已刷新语义标注', 'ok');
-    } catch (err) {
-      setStatus('reader-status', `刷新失败：${err.message}`, 'err');
-    } finally {
-      setBusy($('btn-refresh-annotate'), false);
-    }
-  });
-  $('btn-mark-read').addEventListener('click', onMarkReadClick);
-
-  $('btn-load-sample-opml').addEventListener('click', () => loadSampleOpml());
-  $('btn-run-opml').addEventListener('click', () => runOpmlAudit());
-
-  $('btn-memory-refresh').addEventListener('click', () => loadMemory());
-  $('btn-memory-export').addEventListener('click', exportMemoryDownload);
-  $('btn-memory-clear').addEventListener('click', clearAllMemory);
-  $('btn-sync-prepare').addEventListener('click', prepareSyncPayload);
-  $('btn-sync-run').addEventListener('click', runSync);
-
-  $('tour-full').addEventListener('click', actionFullTour);
-  $('tour-read').addEventListener('click', async () => {
-    const btn = $('tour-read');
-    setBusy(btn, true);
-    setTourStatus('正在模拟小林 11-06 读完 IT之家…', 'busy');
-    try {
-      const { res, version } = await actionSimulateRead();
-      setTourStatus(describeMarkRead(res, version), 'ok');
-      toast('已模拟读到 IT之家 11-06，并刷新增量简报');
-    } catch (err) {
-      setTourStatus(`模拟已读失败：${err.message}`, 'err');
-    } finally {
-      setBusy(btn, false);
-    }
-  });
-  $('tour-reset').addEventListener('click', async () => {
-    const btn = $('tour-reset');
-    setBusy(btn, true);
-    setTourStatus('正在重置当前用户已读记忆…', 'busy');
-    try {
-      const res = await actionResetMemory();
-      setTourStatus(`已重置：清除变量 ${res.deleted_variables} · 消息 ${res.deleted_messages} · 笔记 ${res.deleted_notes}`, 'ok');
-      toast('已重置已读记忆');
-    } catch (err) {
-      setTourStatus(`重置失败：${err.message}`, 'err');
-    } finally {
-      setBusy(btn, false);
-    }
-  });
-  $('tour-ask').addEventListener('click', async () => {
-    const btn = $('tour-ask');
-    setBusy(btn, true);
-    setTourStatus('正在打开事件追问并提问出处…', 'busy');
-    try {
-      const qa = await actionAskSource();
-      if (qa) {
-        setTourStatus('追问完成：已展示逐句引证与 openJiuwen 实证面板', 'ok');
-      } else if (state.lastQaErrorStatus === 503) {
-        setTourStatus('追问返回 503（未配置 SUBQ_API_KEY，fail-closed，未伪造答案）', 'err');
-      } else {
-        setTourStatus(`追问失败（HTTP ${state.lastQaErrorStatus || '?'}）：模型调用不可用，详见问答区提示`, 'err');
-      }
-    } catch (err) {
-      setTourStatus(`追问失败：${err.message}`, 'err');
-    } finally {
-      setBusy(btn, false);
-    }
-  });
-  $('tour-opml').addEventListener('click', async () => {
-    const btn = $('tour-opml');
-    setBusy(btn, true);
-    setTourStatus('正在加载内置示例 OPML 并体检…', 'busy');
-    try {
-      const opml = await actionSampleOpml();
-      setTourStatus(opml ? `OPML 体检完成：${opml.feed_count} 源 / 匹配 ${opml.total_match_count} / 样本 ${opml.total_sample_size}` : 'OPML 体检失败', opml ? 'ok' : 'err');
-    } catch (err) {
-      setTourStatus(`OPML 体检失败：${err.message}`, 'err');
-    } finally {
-      setBusy(btn, false);
-    }
+    const xml = await api('/api/companion/sample-opml');
+    await runOpmlAudit(xml, state.user ? 'auth-opml-result' : 'guest-opml-result');
+    setTourStatus('已完成示例 OPML 体检。', 'ok');
   });
 }
 
-function registerServiceWorker() {
-  if (!('serviceWorker' in navigator)) return;
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
-      /* PWA offline shell is an enhancement; app works normally without it. */
-    });
-  });
+function syncAuditTabs() {
+  syncTabActive('auth-desk-tabs', 'data-audit-tab', state.auditTab);
+  $('auth-tab-channels').hidden = state.auditTab !== 'channels';
+  $('auth-tab-diff').hidden = state.auditTab !== 'diff';
+  $('auth-tab-opml').hidden = state.auditTab !== 'opml';
+  if (state.auditTab === 'opml' && !state.evalSummary) loadAndRenderEval();
 }
 
-// ---------------------------------------------------------------------------
-// Boot
-// ---------------------------------------------------------------------------
 async function init() {
-  initTabs();
-  initQa();
-  bindButtons();
-  registerServiceWorker();
-  renderQaThread();
+  const curTheme = document.documentElement.getAttribute('data-theme') || 'light';
+  if ($('btn-theme-toggle')) $('btn-theme-toggle').textContent = curTheme === 'dark' ? '浅色模式' : '深色模式';
+  if (new URLSearchParams(location.search).get('tour') === '1') $('tour-bar').hidden = false;
 
-  const hashView = String(location.hash || '').replace('#', '');
-  if (['briefing', 'reader', 'qa', 'audit'].includes(hashView)) {
-    switchView(hashView);
-  }
+  bindEvents();
+  updateAuthChrome();
+  await Promise.all([loadHealth(), loadEvents()]);
+  const hash = location.hash.replace('#', '');
+  switchView(VIEWS.includes(hash) ? hash : 'feed', { push: false });
+  renderFeed();
 
-  await loadHealth().catch(() => {});
-  try {
-    await loadEvents();
-  } catch (err) {
-    toast(`加载事件列表失败：${err.message}`, true);
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
-
-  // Default to GPT-6 Cyber if present.
-  const select = $('event-select');
-  if (state.events.some((e) => e.id === DEFAULT_EVENT_ID)) {
-    state.selectedEventId = DEFAULT_EVENT_ID;
-    if (select) select.value = DEFAULT_EVENT_ID;
-  } else if (state.events.length) {
-    state.selectedEventId = state.events[0].id;
-  }
-
-  // Sequential memory-backed loads (openJiuwen LongTermMemory is a singleton).
-  try {
-    await loadEventDetail(state.selectedEventId);
-    await loadAnnotation(state.selectedEventId);
-  } catch (err) {
-    setStatus('reader-status', `加载默认事件失败：${err.message}`, 'err');
-  }
-  await loadBriefing();
-  await loadMemory().catch(() => {});
-  await loadEvalSummary().catch(() => {});
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  init().catch((err) => {
-    console.error(err);
-    toast(`页面初始化失败：${err.message}`, true);
-  });
-});
+init();

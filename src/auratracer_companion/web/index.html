@@ -1,11 +1,14 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#b23a2b">
-  <meta name="description" content="智迹闻·伴读（AuraTracer Companion）— 基于 openJiuwen 的个人已读版本差分核读 AI 新闻智能体。支持已读游标、增量简报、原文语义标注、事件追问与信源体检。">
-  <title>智迹闻·伴读 — AuraTracer Companion</title>
+  <meta name="theme-color" content="#1E3A8A">
+  <meta name="description" content="智迹闻 AuraTracer v8「群青纪要」— 支持未登录/已登录双态、完整事件档案、个人已读版本差分核读与免费公共缓存问答。">
+  <title>智迹闻 · AuraTracer — 群青纪要双态版</title>
+  <script>
+    (function(){try{var t=localStorage.getItem('tl-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+  </script>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
@@ -13,306 +16,420 @@
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
+<div class="page-shell">
   <a class="skip-link" href="#main">跳到主要内容</a>
 
+  <!-- 58px Architectural Masthead (NO left rail) -->
   <header class="masthead">
-    <div class="masthead-inner">
-      <div class="brand">
-        <span class="brand-seal" aria-hidden="true">伴</span>
-        <div class="brand-text">
-          <h1>智迹闻·伴读</h1>
-          <p class="brand-sub">AuraTracer Companion · openJiuwen 个人已读版本差分核读</p>
-        </div>
-      </div>
-      <div class="health-chips" id="health-chips" aria-live="polite">
-        <span class="chip chip-muted">正在检查服务状态…</span>
+    <div class="masthead-in">
+      <a class="brand" href="#feed" data-nav="feed"><b>智迹闻</b><i aria-hidden="true"></i><span>AuraTracer</span></a>
+
+      <nav class="mast-nav" id="mast-nav" aria-label="主导航">
+        <button type="button" class="nav-link active" id="nav-feed" data-nav="feed" aria-current="page">情报</button>
+        <button type="button" class="nav-link" id="nav-briefing" data-nav="briefing">简报</button>
+        <button type="button" class="nav-link" id="nav-panorama" data-nav="panorama">全景</button>
+        <button type="button" class="nav-link" id="nav-models" data-nav="models">模型</button>
+        <button type="button" class="nav-link" id="nav-apps" data-nav="apps">应用</button>
+      </nav>
+
+      <div class="mast-right">
+        <button type="button" class="icon-btn" id="btn-mast-search" aria-label="检索">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+        </button>
+        <button type="button" class="mast-link" id="nav-reading" data-nav="audit">我的阅读</button>
+        <button type="button" class="btn-login" id="btn-auth-action">登录</button>
+        <span class="sync-pill" id="mast-sync-pill" hidden><i aria-hidden="true"></i>已同步</span>
+        <button type="button" class="icon-btn nav-mobile-toggle" id="btn-mobile-menu" aria-label="展开菜单" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
       </div>
     </div>
   </header>
 
-  <section class="tour-bar" aria-label="评委快速体验">
+  <!-- Collapsible Judge Quick-Tour (?tour=1 or Footer trigger; hidden by default for pure v8) -->
+  <section class="tour-bar" id="tour-bar" aria-label="评委快速体验" hidden>
     <div class="tour-inner">
       <div class="tour-head">
         <span class="eyebrow">Judge Quick-Tour · 评委快速体验</span>
-        <span class="tour-hint">桌面/手机均可，3 分钟内走完 4 个核心闭环</span>
+        <div>
+          <span class="tour-hint">桌面/手机均可，3 分钟走完核心闭环</span>
+          <button type="button" class="btn btn-sm" id="btn-close-tour" style="margin-left:8px;">收起</button>
+        </div>
       </div>
       <div class="tour-controls">
         <label class="user-switch">
-          <span>体验用户</span>
-          <input id="user-input" type="text" value="demo-xiaolin" maxlength="64"
-                 pattern="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}" autocomplete="off" spellcheck="false">
-          <button id="apply-user" class="btn btn-ghost btn-sm" type="button">切换</button>
+          <span>体验账号</span>
+          <input id="user-input" type="text" value="demo-xiaolin" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}" autocomplete="off" spellcheck="false">
+          <button id="apply-user" class="btn btn-sm" type="button">切换并登录</button>
         </label>
         <div class="tour-buttons">
-          <button id="tour-full" class="btn btn-primary" type="button">① 体验完整闭环：GPT-6 Cyber</button>
-          <button id="tour-read" class="btn btn-secondary btn-sm" type="button">② 模拟小林 11-06 读完 IT之家</button>
-          <button id="tour-reset" class="btn btn-ghost btn-sm" type="button">③ 重置已读记忆</button>
-          <button id="tour-ask" class="btn btn-secondary btn-sm" type="button">④ 追问出处</button>
-          <button id="tour-opml" class="btn btn-secondary btn-sm" type="button">⑤ 示例 OPML 体检</button>
+          <button id="tour-full" class="btn btn-dark btn-sm" type="button">① 体验完整闭环：GPT-6 Cyber</button>
+          <button id="tour-read" class="btn btn-cobalt btn-sm" type="button">② 模拟小林 11-06 读完 IT之家</button>
+          <button id="tour-reset" class="btn btn-sm" type="button">③ 重置已读记忆</button>
+          <button id="tour-ask" class="btn btn-sm" type="button">④ 追问出处</button>
+          <button id="tour-opml" class="btn btn-sm" type="button">⑤ 示例 OPML 体检</button>
         </div>
       </div>
-      <p class="tour-status" id="tour-status" role="status" aria-live="polite">点击「体验完整闭环」即可自动完成：未读 → 标已读 IT之家 11-06 → 查看增量简报与 &lt;small&gt;/&lt;ins&gt;/&lt;sup&gt; 标注 → 追问出处 → 上传示例 OPML 体检。</p>
+      <p class="tour-status" id="tour-status" role="status" aria-live="polite">点击「体验完整闭环」即可自动完成：登录 demo-xiaolin → 标记 IT之家 11-06 → 查看增量简报与语义标注 → 追问出处 → 示例 OPML 体检。</p>
+      <div class="health-chips" id="health-chips" aria-live="polite"></div>
     </div>
   </section>
 
-  <nav class="tabs" role="tablist" aria-label="主要视图">
-    <button class="tab-btn" role="tab" id="tab-briefing" aria-controls="view-briefing" aria-selected="true" data-view="briefing">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v2H4zm0 4h10v2H4zm0 4h16v2H4zm0 4h10v2H4z"/></svg>
-      <span>今日简报</span>
-    </button>
-    <button class="tab-btn" role="tab" id="tab-reader" aria-controls="view-reader" aria-selected="false" tabindex="-1" data-view="reader">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2zm2 2v10a1 1 0 0 0 1 1h9V6zm3 2h5v1.5h-5zm0 3h5v1.5h-5z"/></svg>
-      <span>阅读与标注</span>
-    </button>
-    <button class="tab-btn" role="tab" id="tab-qa" aria-controls="view-qa" aria-selected="false" tabindex="-1" data-view="qa">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H9l-4 4v-4H4zm2 2v6h12V7zm2 2h8v1.5H8zm0 3h5V13.5H8z"/></svg>
-      <span>事件追问</span>
-    </button>
-    <button class="tab-btn" role="tab" id="tab-audit" aria-controls="view-audit" aria-selected="false" tabindex="-1" data-view="audit">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16v2H4zM6 17V9h2v8zm4 0V5h2v12zm4 0v-5h2v5zm4 0V8h2v9z"/></svg>
-      <span>信源体检与记忆</span>
-    </button>
-  </nav>
+  <!-- Main Workspace (zero overflow:hidden clipping) -->
+  <main id="main" class="main-wrap">
 
-  <main id="main">
-    <!-- ============================== BRIEFING ============================== -->
-    <section id="view-briefing" class="view" role="tabpanel" aria-labelledby="tab-briefing">
-      <div class="view-head">
-        <div>
-          <h2>今日简报 <span class="ticker">个人已读版本差分</span></h2>
-          <p class="view-desc">只展示<strong>已读之后新增的实质事实</strong>、更正与口径提示；旧事实明确折叠为「未计入：你已读过的旧事实」。按 R1 规则，任何报道都不会被隐藏或删除。</p>
+    <!-- ==================== G1 / A1: 情报首页 ==================== -->
+    <section id="view-feed" class="view">
+      <div class="container">
+        <div class="header-block">
+          <div>
+            <h1>今日情报</h1>
+            <p class="lead" id="feed-lead">每条 AI 情报均带多源核验与更正。阅读与同步免费，<button type="button" class="inline-link" id="btn-feed-login-hint">无密码登录开启读后差分 →</button></p>
+          </div>
+          <div class="header-right">
+            <form class="search-box" id="feed-search-form" role="search">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+              <label for="feed-search-input" class="sr-only">搜索事件、模型或来源</label>
+              <input id="feed-search-input" type="search" placeholder="搜索事件、模型或来源">
+            </form>
+            <span class="date-meta" id="feed-date-meta">加载中…</span>
+          </div>
         </div>
-        <div class="view-actions">
-          <span class="user-badge" id="briefing-user-label">用户：demo-xiaolin</span>
-          <button id="btn-refresh-briefing" class="btn btn-ghost btn-sm" type="button">刷新简报</button>
-        </div>
-      </div>
 
-      <div id="briefing-stats" class="stat-row" aria-live="polite"></div>
-      <div id="briefing-alert" class="callout callout-muted" hidden></div>
-      <div id="briefing-body" class="briefing-grid">
-        <div class="briefing-col">
-          <h3 class="section-title">已读后有新进展 <span class="count-pill" id="count-updated">0</span></h3>
-          <div id="briefing-updated" class="card-stack"></div>
-          <h3 class="section-title">未读新事件 <span class="count-pill" id="count-new">0</span></h3>
-          <div id="briefing-new" class="card-stack"></div>
+        <div class="focus-bar" id="focus-bar">
+          <strong>今日焦点</strong>
+          <span class="date-meta">正在加载真实语料事件…</span>
         </div>
-        <aside class="briefing-col briefing-side">
-          <h3 class="section-title">无新进展 · 照常保留 <span class="count-pill" id="count-unchanged">0</span></h3>
-          <p class="side-note" id="unchanged-note">其余事件没有新进展，信息流里照常可看（R1：不隐藏、不删除任何报道）。</p>
-          <div id="briefing-unchanged" class="card-stack compact"></div>
-          <details class="fold" id="briefing-memory-fold">
-            <summary>openJiuwen LongTermMemory 游标读取实证</summary>
-            <div id="briefing-memory-trace" class="trace-box"></div>
-          </details>
-        </aside>
+
+        <div class="filter-bar">
+          <div class="sub-tabs" id="feed-filter-tabs">
+            <button type="button" class="sub-tab active" data-feed-filter="all" aria-pressed="true">精选</button>
+            <button type="button" class="sub-tab" data-feed-filter="updated" aria-pressed="false" id="tab-feed-updated" hidden>有新进展</button>
+            <button type="button" class="sub-tab" data-feed-filter="primary" aria-pressed="false">一手</button>
+            <button type="button" class="sub-tab" data-feed-filter="multi" aria-pressed="false">多源</button>
+          </div>
+          <div class="filter-meta">
+            <button type="button" class="toggle-dot" id="btn-feed-unread" aria-pressed="false" hidden><i aria-hidden="true"></i>只看未读</button>
+            <span id="feed-count-meta">—</span>
+          </div>
+        </div>
+
+        <section class="ledger" id="feed-ledger" aria-label="情报列表"></section>
+        <details class="disc-fold" id="feed-read-fold" hidden>
+          <summary id="feed-read-summary">已读 · 无新进展</summary>
+          <div id="feed-read-list"></div>
+        </details>
       </div>
     </section>
 
-    <!-- ============================== READER ============================== -->
-    <section id="view-reader" class="view" role="tabpanel" aria-labelledby="tab-reader" hidden>
-      <div class="view-head">
-        <div>
-          <h2>阅读与原文标注 <span class="ticker">语义差分 · 最多 3 处</span></h2>
-          <p class="view-desc">用真实 openJiuwen <code>CompanionHarnessRail</code> 约束标注：<code>&lt;small&gt;</code> 已读旧事实淡化、<code>&lt;ins&gt;</code> 已读后新增事实高亮、<code>&lt;sup&gt;</code> 自报/范围口径提示；每处均带可点击来源证据，全部报道按时间顺序完整保留。</p>
+    <!-- ==================== G3 / A3: 今日简报 ==================== -->
+    <section id="view-briefing" class="view" hidden>
+      <div class="container-narrow">
+        <div class="header-block">
+          <div>
+            <h2 class="page-h1" id="briefing-heading">每日简报</h2>
+            <p class="lead" id="briefing-sub">基于当前真实事件语料生成的结构化简报（示意期次标注 · 公共免费阅读）</p>
+          </div>
+          <div class="header-right">
+            <button type="button" class="toggle-dot" id="btn-briefing-unread-only" aria-pressed="false" hidden><i aria-hidden="true"></i>仅看未读增量（可切回全部）</button>
+            <span class="date-meta">快报 · 周报 · 月报 · 深度阅读 · RSS</span>
+          </div>
         </div>
-        <div class="view-actions">
-          <button id="btn-refresh-annotate" class="btn btn-ghost btn-sm" type="button">刷新标注</button>
-        </div>
-      </div>
 
-      <div class="control-strip card">
-        <label class="field field-grow">
-          <span>选择事件（21 个真实多源事件）</span>
-          <select id="event-select"></select>
-        </label>
-        <label class="field field-grow">
-          <span>已读进度 / 版本游标（“标记读到第 N 篇报道”）</span>
-          <select id="version-select"></select>
-        </label>
-        <button id="btn-mark-read" class="btn btn-primary" type="button">标记读到此处</button>
-      </div>
-      <div id="reader-status" class="status-line" role="status" aria-live="polite"></div>
-
-      <div class="reader-grid">
-        <div class="reader-main">
-          <div id="reader-article" class="article-shell card">
-            <p class="loading">正在加载事件投影…</p>
-          </div>
-          <details class="fold" id="reader-raw-fold">
-            <summary>原始 annotate 响应（不伪造，供核验）</summary>
-            <pre id="reader-raw" class="code-box"></pre>
-          </details>
-        </div>
-        <aside class="reader-side">
-          <div class="card" id="reader-diff-card">
-            <h3 class="card-title">版本差分状态</h3>
-            <div id="reader-diff-summary" class="kv-list"></div>
-          </div>
-
-          <div class="card">
-            <h3 class="card-title">语义标注清单（&lt;small&gt; / &lt;ins&gt; / &lt;sup&gt;）</h3>
-            <div id="reader-annotations-cards" class="ann-cards"></div>
-          </div>
-
-          <div class="card" id="reader-rail-card">
-            <h3 class="card-title">CompanionHarnessRail R1–R4 核验</h3>
-            <div id="reader-rail-badge" class="rail-badge"></div>
-          </div>
-
-          <div class="card">
-            <h3 class="card-title">全部报道（按时间顺序 · R1 全部保留）</h3>
-            <div id="reader-reports" class="report-list"></div>
-          </div>
-
-          <details class="fold">
-            <summary>记忆游标写入 / 读取实证</summary>
-            <div id="reader-memory-trace" class="trace-box"></div>
-          </details>
-        </aside>
+        <div class="corr-strip" id="briefing-corr-strip" hidden></div>
+        <div id="briefing-list"></div>
+        <details class="disc-fold" id="briefing-index-fold">
+          <summary id="briefing-index-summary">▸ 本期完整索引</summary>
+          <div id="briefing-index-body" style="margin-top:10px;"></div>
+        </details>
       </div>
     </section>
 
-    <!-- ============================== QA ============================== -->
-    <section id="view-qa" class="view" role="tabpanel" aria-labelledby="tab-qa" hidden>
-      <div class="view-head">
-        <div>
-          <h2>事件追问 <span class="ticker">openJiuwen 多智能体 · 逐句引证</span></h2>
-          <p class="view-desc">Reader 调工具检索 → Verifier 核对逐句证据 → Critic 排查「旧事实包装成新进展 / 转载冒充一手」→ 严格二元共识门保留或弃答；全程触发真实 <code>ReActAgent</code> + <code>CompanionHarnessRail</code> + <code>Workflow</code>。</p>
+    <!-- ==================== G2 / A2: 事件完整档案（阅读与标注） ==================== -->
+    <section id="view-reader" class="view" hidden>
+      <div class="container-spread">
+        <div class="crumb">
+          <button type="button" data-nav="feed">最新</button>
+          <span>/</span>
+          <span id="reader-crumb-cat">事件档案</span>
+          <span style="margin-left:auto;">
+            <select id="event-select" aria-label="快速切换事件" style="font-size:12px;border:1px solid var(--rule);background:var(--surface);padding:2px 6px;border-radius:2px;"></select>
+          </span>
         </div>
-        <div class="view-actions">
-          <span class="user-badge" id="qa-event-label">当前事件：—</span>
-        </div>
+        <div id="reader-root"></div>
       </div>
+    </section>
 
-      <div id="qa-llm-banner" class="callout" hidden></div>
-
-      <div class="qa-grid">
-        <div class="qa-main">
-          <div class="preset-row" aria-label="预设追问">
-            <button class="chip-btn qa-preset" type="button" data-q="我上次读到哪了？">我上次读到哪了？</button>
-            <button class="chip-btn qa-preset" type="button" data-q="51% 的提升靠谱吗？">51% 的提升靠谱吗？</button>
-            <button class="chip-btn qa-preset" type="button" data-q="后来有更正或开放范围限制吗？">后来有更正或开放范围限制吗？</button>
+    <!-- ==================== 事件追问（独立视图 + 事件内嵌互通） ==================== -->
+    <section id="view-qa" class="view" hidden>
+      <div class="container-desk">
+        <div class="header-block">
+          <div>
+            <h2 class="page-h1">事件追问</h2>
+            <p class="lead" id="qa-view-event-label">基于结构化事实与来源域名的逐句引证问答</p>
           </div>
-          <form id="qa-form" class="qa-form">
-            <label class="sr-only" for="qa-input">输入你的问题</label>
-            <textarea id="qa-input" rows="2" maxlength="4000" placeholder="例如：GPT-6 Cyber 有哪些新增事实？51% 是自报口径吗？"></textarea>
-            <button id="qa-send" class="btn btn-primary" type="submit">提问</button>
+          <span class="date-meta">fail-closed 核验门禁</span>
+        </div>
+        <div class="qa-panel">
+          <div class="qa-head"><b>就当前事件提问</b><span id="qa-mode-badge">预置公共缓存 · 免费体验</span></div>
+          <div id="qa-cached-area"></div>
+          <div class="qa-thread" id="qa-thread"></div>
+          <form class="qa-input-row" id="qa-form">
+            <label for="qa-input" class="sr-only">输入追问</label>
+            <input id="qa-input" type="text" placeholder="针对当前事件继续追问…">
+            <button type="submit" class="qa-send" id="qa-send-btn" aria-label="发送">↑</button>
           </form>
-          <div id="qa-thread" class="qa-thread" aria-live="polite"></div>
-        </div>
-        <aside class="qa-side">
-          <div class="card" id="qa-audit-card">
-            <h3 class="card-title">openJiuwen 运行实证面板</h3>
-            <div id="qa-audit-panel" class="audit-panel">
-              <p class="muted">提问后在此展示真实返回的 execution_mode、工具调用、Verifier/Critic 逐句裁决与 Rail 生命周期钩子计数。</p>
-            </div>
+          <div class="qa-ch-bar">
+            <span id="qa-channel-label">当前状态：未登录（预置公共缓存免费体验）</span>
+            <button type="button" class="btn-plain" style="color:var(--cobalt);" data-nav="audit" data-audit-tab="channels">模型与渠道 →</button>
           </div>
-        </aside>
+          <p class="qa-note">阅读与预置公共缓存问答免费。仅实时追问调用模型：网站默认模型按量计费，自有渠道 BYOK 平台 0 功能费（供应商可能另收费）。</p>
+        </div>
+        <div id="qa-inline-login" class="inline-login-box" hidden></div>
+        <details class="fold" id="qa-audit-fold">
+          <summary>核验记录与执行轨迹</summary>
+          <pre id="qa-audit-trace" class="code-box">尚未发起实时追问。</pre>
+        </details>
       </div>
     </section>
 
-    <!-- ============================== AUDIT + MEMORY + EVAL ============================== -->
-    <section id="view-audit" class="view" role="tabpanel" aria-labelledby="tab-audit" hidden>
-      <div class="view-head">
-        <div>
-          <h2>信源体检 · 记忆隐私 · 评测</h2>
-          <p class="view-desc">OPML 体检严格区分「近 30 天匹配数」与「样本量」——低样本只列出、不评价。记忆面板可一键导出 / 清除 openJiuwen <code>LongTermMemory</code> 数据，并经显式同意同步主站已读。</p>
+    <!-- ==================== 全景 / 专题 / 时间线 / 洞察 ==================== -->
+    <section id="view-panorama" class="view" hidden>
+      <div class="container">
+        <div class="header-block">
+          <div>
+            <h2 class="page-h1">全景与时间线</h2>
+            <p class="lead">按类别、实体与报道阶段汇总事件脉络（专题 · 时间线 · 洞察二级入口）</p>
+          </div>
+          <span class="date-meta" id="pano-meta">—</span>
+        </div>
+        <div id="panorama-content" style="margin-top:20px;"></div>
+      </div>
+    </section>
+
+    <!-- ==================== G4 / A4: 模型榜 ==================== -->
+    <section id="view-models" class="view" hidden>
+      <div class="container">
+        <div class="header-block">
+          <div>
+            <h2 class="page-h1">模型榜</h2>
+            <p class="lead" id="models-lead">客观基准综合排名、单测表现与近期新收录（演示目录 · 示意数据）</p>
+          </div>
+          <button type="button" class="btn-plain" id="btn-models-follow-filter" style="color:var(--cobalt);font-weight:500;" hidden>仅看已关注 (3) · 未开启</button>
+        </div>
+        <div class="filter-bar">
+          <div class="sub-tabs" id="models-tabs">
+            <button type="button" class="sub-tab active" data-models-tab="composite" aria-pressed="true">综合榜</button>
+            <button type="button" class="sub-tab" data-models-tab="eval" aria-pressed="false">单测榜</button>
+            <button type="button" class="sub-tab" data-models-tab="recent" aria-pressed="false">近期新发布</button>
+          </div>
+          <span class="filter-meta">评测口径 · MIT 目录许可</span>
+        </div>
+        <div class="data-table-wrap" id="models-table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- ==================== G5 / A5: 应用与 8/8 官方状态 ==================== -->
+    <section id="view-apps" class="view" hidden>
+      <div class="container">
+        <div class="header-block">
+          <div>
+            <h2 class="page-h1">应用与官方状态</h2>
+            <p class="lead" id="apps-lead">AI 工具目录对比与 8 家官方 API 服务实时状态（演示目录 · 示意数据）</p>
+          </div>
+          <button type="button" class="btn-plain" id="btn-apps-follow-filter" style="color:var(--cobalt);font-weight:500;" hidden>仅看已关注 (4) · 未开启</button>
+        </div>
+        <div class="filter-bar">
+          <div class="sub-tabs" id="apps-tabs">
+            <button type="button" class="sub-tab active" data-apps-tab="dir" aria-pressed="true">应用目录 6（演示样本）</button>
+            <button type="button" class="sub-tab" data-apps-tab="status" aria-pressed="false">官方状态 · 8/8 正常</button>
+          </div>
+          <button type="button" class="btn-plain" id="btn-apps-compare" style="color:var(--cobalt);font-weight:500;">比较已选（0/4）→</button>
+        </div>
+        <div id="apps-content"></div>
+      </div>
+    </section>
+
+    <!-- ==================== G6 / A6: 我的阅读 / 我的情报台（信源体检与记忆） ==================== -->
+    <section id="view-audit" class="view" hidden>
+      <div class="container" id="audit-guest-wrap">
+        <div class="reading-guest-grid">
+          <div>
+            <div class="header-block">
+              <div>
+                <h2 class="page-h1">我的阅读</h2>
+                <p class="lead">仅存本机浏览器，无需登录即可收藏、导出与体验单次信源体检。</p>
+              </div>
+            </div>
+            <div class="sec-head"><h3>本机收藏</h3><span id="guest-saved-count">0 条</span></div>
+            <div id="guest-saved-list"></div>
+
+            <div class="sec-head"><h3>单次 OPML 信源体检</h3><span id="guest-opml-meta">调用真实 /api/companion/opml-audit</span></div>
+            <div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-cobalt btn-sm" id="btn-guest-sample-opml">加载并体检示例 OPML</button>
+              <label class="btn btn-sm" for="guest-opml-file">上传 .opml<input type="file" id="guest-opml-file" accept=".opml,.xml" hidden></label>
+            </div>
+            <ul class="opml-list" id="guest-opml-result"></ul>
+
+            <div style="margin-top:20px;display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;">
+              <button type="button" class="btn-plain" id="btn-guest-export">导出（仅本机）</button>
+              <label class="btn-plain" style="cursor:pointer;" for="btn-guest-import">导入（仅本机）<input type="file" id="btn-guest-import" accept="application/json,.json" hidden></label>
+              <button type="button" class="btn-plain" id="btn-guest-clear-read">清除已读（仅本机）</button>
+              <button type="button" class="btn-danger" id="btn-guest-clear-all">全部清除（仅本机 · 须确认）</button>
+            </div>
+          </div>
+
+          <aside class="login-panel" aria-label="无密码演示登录">
+            <h2>登录智迹闻</h2>
+            <p class="date-meta" style="margin-top:4px;">本地演示无密码会话（兼容 X-Companion-User）</p>
+            <ul class="benefits">
+              <li>阅读与预置公共缓存问答免费，云同步与提醒免费</li>
+              <li>阅读与预置公共缓存问答免费。仅实时追问调用模型：网站默认模型按量计费，自有渠道 BYOK 平台 0 功能费（供应商可能另收费）。</li>
+              <li>不设会员功能锁，随时导出全部记录</li>
+            </ul>
+            <form id="guest-login-form">
+              <label for="login-account-input" class="sr-only">输入演示账号或邮箱</label>
+              <input id="login-account-input" class="field-input" type="text" placeholder="you@example.com 或 demo-xiaolin" required>
+              <label class="merge-check">
+                <input type="checkbox" id="merge-local-checkbox">
+                <span id="merge-local-label">首次登录后手动合并本机收藏到当前账号（默认不勾选，可跳过，登出不串号）</span>
+              </label>
+              <button type="submit" class="btn btn-dark" style="width:100%;height:38px;margin-top:12px;">登录并进入情报台</button>
+            </form>
+          </aside>
         </div>
       </div>
 
-      <div class="audit-grid">
-        <!-- OPML -->
-        <section class="card audit-card" aria-labelledby="opml-title">
-          <h3 class="card-title" id="opml-title">① 信源体检（OPML Audit）</h3>
-          <div class="opml-inputs">
-            <label class="field">
-              <span>上传 OPML 文件（.opml / .xml）</span>
-              <input id="opml-file" type="file" accept=".opml,.xml,text/xml,application/xml">
-            </label>
-            <div class="inline-fields">
-              <label class="field">
-                <span>窗口天数</span>
-                <input id="opml-window" type="number" min="1" max="365" value="30">
-              </label>
-              <label class="field">
-                <span>最小样本量 min_sample</span>
-                <input id="opml-minsample" type="number" min="1" max="1000" value="3">
-              </label>
-            </div>
-            <label class="field">
-              <span>或直接粘贴 OPML XML</span>
-              <textarea id="opml-text" rows="5" placeholder="<?xml version=&quot;1.0&quot;?><opml version=&quot;2.0&quot;>…"></textarea>
-            </label>
-            <div class="button-row">
-              <button id="btn-load-sample-opml" class="btn btn-secondary btn-sm" type="button">加载内置示例 OPML（data/sample_feeds.opml）</button>
-              <button id="btn-run-opml" class="btn btn-primary btn-sm" type="button">开始体检</button>
-            </div>
+      <div class="container-desk" id="audit-auth-wrap" hidden>
+        <div class="header-block">
+          <div>
+            <h2 class="page-h1">我的情报台</h2>
+            <p class="lead" id="auth-user-lead">—</p>
           </div>
-          <div id="opml-status" class="status-line" role="status" aria-live="polite"></div>
-          <div id="opml-summary" class="stat-row"></div>
-          <div id="opml-results" class="table-wrap"></div>
-          <details class="fold" id="opml-warnings-fold" hidden>
-            <summary>解析警告与重复项</summary>
-            <div id="opml-warnings" class="trace-box"></div>
-          </details>
-        </section>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <span class="date-meta" id="auth-sync-time">已同步</span>
+            <button type="button" class="btn btn-sm" id="btn-logout">退出登录</button>
+          </div>
+        </div>
 
-        <!-- Memory privacy -->
-        <section class="card audit-card" aria-labelledby="memory-title">
-          <h3 class="card-title" id="memory-title">② 记忆隐私面板（openJiuwen LongTermMemory）</h3>
-          <p class="card-desc">所有游标、问答摘要与 episodic notes 仅存于本地 SQLite + openJiuwen 记忆引擎；支持随时导出或彻底清除。</p>
-          <div class="button-row">
-            <button id="btn-memory-refresh" class="btn btn-secondary btn-sm" type="button">读取当前记忆</button>
-            <button id="btn-memory-export" class="btn btn-ghost btn-sm" type="button">导出 JSON</button>
-            <button id="btn-memory-clear" class="btn btn-danger btn-sm" type="button">清除全部记忆</button>
+        <div class="filter-bar">
+          <div class="sub-tabs" id="auth-desk-tabs">
+            <button type="button" class="sub-tab active" data-audit-tab="channels" aria-pressed="true">模型与渠道</button>
+            <button type="button" class="sub-tab" data-audit-tab="diff" aria-pressed="false">读后差分</button>
+            <button type="button" class="sub-tab" data-audit-tab="opml" aria-pressed="false">信源体检与评测</button>
           </div>
-          <div id="memory-status" class="status-line" role="status" aria-live="polite"></div>
-          <div id="memory-overview" class="kv-list"></div>
-          <h4 class="sub-title">已读游标（Read Cursors）</h4>
-          <div id="memory-cursors" class="table-wrap"></div>
-          <h4 class="sub-title">Episodic 问答笔记</h4>
-          <div id="memory-notes" class="note-list"></div>
-          <h4 class="sub-title">问答历史消息</h4>
-          <div id="memory-messages" class="note-list"></div>
+        </div>
 
-          <div class="sync-box">
-            <h4 class="sub-title">同意并同步主站已读（POST /api/companion/read/sync）</h4>
-            <label class="checkbox-row">
-              <input id="sync-consent" type="checkbox">
-              <span>我明确同意将主站 <code>auratracer-reading-v1</code> 本地已读记录导入伴读记忆（未勾选将被服务器拒绝）。</span>
-            </label>
-            <label class="field">
-              <span>同步载荷 JSON（可编辑）</span>
-              <textarea id="sync-payload" rows="5" spellcheck="false" placeholder='{"version":"auratracer-reading-v1","cursors":[…]}'></textarea>
-            </label>
-            <div class="button-row">
-              <button id="btn-sync-prepare" class="btn btn-ghost btn-sm" type="button">生成示例同步载荷</button>
-              <button id="btn-sync-run" class="btn btn-primary btn-sm" type="button">同意并同步主站已读</button>
-            </div>
-            <div id="sync-status" class="status-line" role="status" aria-live="polite"></div>
-          </div>
-          <details class="fold">
-            <summary>最近一次记忆操作 trace</summary>
-            <div id="memory-trace" class="trace-box"></div>
-          </details>
-        </section>
+        <div id="auth-tab-channels">
+          <div class="free-note">阅读与预置公共缓存问答免费。仅实时追问调用模型：网站默认模型按量计费，自有渠道 BYOK 平台 0 功能费（供应商可能另收费）。</div>
+          <div class="ch-stack">
+            <article class="ch-panel selected" id="panel-ch-default">
+              <div class="ch-top">
+                <div class="ch-title-row">
+                  <input type="radio" name="model-channel" id="radio-ch-default" value="default" checked>
+                  <label for="radio-ch-default" class="ch-title">网站默认模型（开箱即用）</label>
+                </div>
+                <span class="ch-badge" id="badge-ch-default">当前使用 · 按量计费</span>
+              </div>
+              <p style="margin-top:6px;padding-left:24px;font-size:13.5px;color:var(--secondary);">演示环境绑定白名单限时免费通道 <code>subq/subq-savant-1.4</code>（独立账本）；预置公共缓存问答命中免费。</p>
+              <div class="ch-billing" style="padding-left:24px;">
+                <span>金额均为示意 · 可用余额 <strong>¥12.40</strong> · 本月模型调用 ¥1.85</span>
+                <span>按次透明计费</span>
+              </div>
+            </article>
 
-        <!-- Evaluation -->
-        <section class="card audit-card audit-wide" aria-labelledby="eval-title">
-          <h3 class="card-title" id="eval-title">③ 评测与 RSI 调优结果（D6 · 真实 openJiuwen MetricEvaluator）</h3>
-          <div id="eval-summary-card" class="eval-card">
-            <p class="loading">正在加载评测摘要…</p>
+            <article class="ch-panel" id="panel-ch-byok">
+              <div class="ch-top">
+                <div class="ch-title-row">
+                  <input type="radio" name="model-channel" id="radio-ch-byok" value="byok">
+                  <label for="radio-ch-byok" class="ch-title">接入自有渠道模型（BYOK）</label>
+                </div>
+                <span class="ch-badge muted" id="badge-ch-byok">平台 0 功能费</span>
+              </div>
+              <p style="margin-top:6px;padding-left:24px;font-size:13.5px;color:var(--secondary);">填入兼容 OpenAI 协议的自有入口与密钥；仅存当前浏览器会话内存、绝不写入服务端数据库或日志。</p>
+              <div class="byok-grid" style="padding-left:24px;">
+                <div class="byok-field">
+                  <label for="byok-base-url">接口地址 Base URL</label>
+                  <input id="byok-base-url" class="field-input" type="url" placeholder="https://your-provider.example/v1">
+                </div>
+                <div class="byok-field">
+                  <label for="byok-model">模型 ID</label>
+                  <input id="byok-model" class="field-input" type="text" placeholder="填入你的已授权模型名">
+                </div>
+                <div class="byok-field full">
+                  <label for="byok-key">API Key（仅会话内存，随时可移除）</label>
+                  <input id="byok-key" class="field-input" type="password" placeholder="sk-...">
+                </div>
+              </div>
+              <div class="ch-billing" style="padding-left:24px;">
+                <span>测试连通如触发调用可能产生供应商费用。</span>
+                <div style="display:flex;gap:12px;">
+                  <button type="button" class="btn-plain" id="btn-byok-remove">移除渠道</button>
+                  <button type="button" class="btn-plain" id="btn-byok-test" style="color:var(--cobalt);">测试配置</button>
+                  <button type="button" class="btn btn-cobalt btn-sm" id="btn-byok-select">切换为此渠道</button>
+                </div>
+              </div>
+            </article>
           </div>
-        </section>
+        </div>
+
+        <div id="auth-tab-diff" hidden style="margin-top:16px;">
+          <div id="auth-diff-list"></div>
+        </div>
+
+        <div id="auth-tab-opml" hidden style="margin-top:16px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <button type="button" class="btn btn-cobalt btn-sm" id="btn-auth-sample-opml">体检示例 OPML</button>
+            <button type="button" class="btn btn-sm" id="btn-load-eval">加载 64 例 RSI 评测汇总</button>
+          </div>
+          <ul class="opml-list" id="auth-opml-result"></ul>
+          <div id="auth-eval-summary" style="margin-top:18px;"></div>
+        </div>
+
+        <div class="data-foot">
+          <button type="button" class="btn-plain" id="btn-auth-export">导出全部云端记忆（JSON）</button>
+          <div class="clears">
+            <button type="button" class="btn-plain" id="btn-auth-clear-local">清除本机缓存（保留云端）</button>
+            <button type="button" class="btn-danger" id="btn-auth-clear-cloud">清除全部同步数据（须二次确认账号与范围）</button>
+          </div>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <p>合规边界：不读取、不缓存、不展示私有 <code>content_text</code>；不硬编码密钥；不伪造 openJiuwen 执行轨迹；Q&amp;A 未配置 <code>SUBQ_API_KEY</code> 时保持 fail-closed 503，其余确定性能力（简报 / 标注 / OPML 体检 / 记忆导出）无需任何模型密钥即可运行。</p>
-  </footer>
+  <!-- Right Slide-over Quick-Read Drawer -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="quick-drawer" id="quick-drawer" role="dialog" aria-modal="true" aria-label="快速阅读" hidden>
+    <div class="drawer-bar">
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button type="button" class="btn btn-sm" id="btn-drawer-close">关闭</button>
+        <button type="button" class="btn btn-sm" id="btn-drawer-copy">复制链接</button>
+      </div>
+      <button type="button" class="btn-plain" id="btn-drawer-standalone" style="color:var(--cobalt);font-weight:500;">独立页 ↗</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- 46px Minimal Footer -->
+  <footer class="footer">
+    <div class="footer-in">
+      <span>
+        <button type="button" id="btn-footer-mcp">数据与 MCP ↗</button> ·
+        <button type="button" data-nav="briefing">简报</button> ·
+        <button type="button" id="btn-footer-opml">OPML</button> ·
+        <span>MIT / Apache-2.0</span> ·
+        <button type="button" id="btn-footer-about">关于</button> ·
+        <button type="button" id="btn-toggle-tour">评委体验</button>
+      </span>
+      <span>
+        演示数据 ·
+        <button type="button" id="btn-lang-note">EN</button> ·
+        <button type="button" id="btn-theme-toggle">深色模式</button>
+      </span>
+    </div>
+  </footer>
+</div>
 </body>
 </html>
