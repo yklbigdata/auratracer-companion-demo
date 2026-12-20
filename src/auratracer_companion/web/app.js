@@ -513,6 +513,23 @@ function renderFeed() {
 // ---------------------------------------------------------------------------
 // G2 / A2: Shared Event Dossier Renderer (P0-1, P0-2, P1-1, P2-2)
 // ---------------------------------------------------------------------------
+function fmtInlineText(raw) {
+  const escaped = esc(raw || '');
+  return escaped.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+}
+
+function renderCites(cites, singleSource) {
+  if (singleSource || !Array.isArray(cites) || !cites.length) return '';
+  return cites.map((ref) => {
+    const num = ref && ref.num != null ? ref.num : '';
+    const rid = ref && ref.report_id ? String(ref.report_id) : '';
+    if (!num) return '';
+    return rid
+      ? `<a class="sup-ref" href="#report-${esc(rid)}">[${esc(num)}]</a>`
+      : `<span class="sup-ref">[${esc(num)}]</span>`;
+  }).join('');
+}
+
 function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDrawer = false } = {}) {
   const isAuth = Boolean(state.user);
   // P0-1: HIGHEST-PRIORITY review_state gate (retired / under review)
@@ -566,28 +583,82 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
     </div>`;
   }
 
-  // Takeaways (Auth supports lossless 'all' vs 'new' filter — NEVER mutates read state)
+  // Block 2: Takeaways (native detail.article_takeaways first; Auth overlays delta without hiding original rows)
+  const nativeTakeaways = Array.isArray(detail.article_takeaways) ? detail.article_takeaways : [];
   const takeawayItems = [];
   if (isAuth && hasDiffUpdates) {
-    newFacts.forEach((f, idx) => takeawayItems.push(`<li><span class="tag-new">${idx < 2 ? '● 新增' : '新增'}</span><ins class="companion-ann companion-ann-new_fact">${esc(f.text || f)}</ins></li>`));
+    newFacts.forEach((f, idx) => takeawayItems.push(`<li><span class="tag-new">${idx < 2 ? '● 新增' : '新增'}</span><ins class="companion-ann companion-ann-new_fact">${fmtInlineText(factText(f))}</ins></li>`));
     if (state.takeawayMode === 'all') {
-      oldFacts.slice(0, 2).forEach((f) => takeawayItems.push(`<li><span class="tag-read">已读</span><small class="companion-ann companion-ann-already_read">${esc(f.text || f)}</small></li>`));
+      if (nativeTakeaways.length) {
+        nativeTakeaways.forEach((tw) => {
+          takeawayItems.push(`<li>${tw.lead ? `<strong class="tw-lead">${esc(tw.lead)}</strong> ` : ''}${fmtInlineText(tw.text)}${renderCites(tw.cites, singleSource)}</li>`);
+        });
+      } else {
+        oldFacts.slice(0, 2).forEach((f) => takeawayItems.push(`<li><span class="tag-read">已读</span><small class="companion-ann companion-ann-already_read">${fmtInlineText(factText(f))}</small></li>`));
+      }
     }
+  } else if (nativeTakeaways.length) {
+    nativeTakeaways.forEach((tw) => {
+      takeawayItems.push(`<li>${tw.lead ? `<strong class="tw-lead">${esc(tw.lead)}</strong> ` : ''}${fmtInlineText(tw.text)}${renderCites(tw.cites, singleSource)}</li>`);
+    });
   } else {
-    claims.slice(0, 3).forEach((c, i) => takeawayItems.push(`<li>${esc(c.text)}${singleSource ? '' : `<span class="sup-ref">[${i + 1}]</span>`}</li>`));
+    claims.slice(0, 3).forEach((c, i) => takeawayItems.push(`<li>${fmtInlineText(c.text)}${singleSource ? '' : `<span class="sup-ref">[${i + 1}]</span>`}</li>`));
   }
   if (!takeawayItems.length && detail.summary) {
-    takeawayItems.push(`<li>${esc(detail.summary)}</li>`);
+    takeawayItems.push(`<li>${fmtInlineText(detail.summary)}</li>`);
   }
 
-  // KPI strip (deterministic real corpus metrics)
+  // Block 3: KPI strip (native structured.key_figures when present, fallback to corpus stats)
+  const nativeFigures = Array.isArray(detail.structured?.key_figures) ? detail.structured.key_figures : [];
   const primaryCount = reports.filter((r) => r.source_role === 'primary').length;
-  const kpiHtml = `<section class="kpi-strip" aria-label="关键数据">
+  const kpiHtml = nativeFigures.length
+    ? `<section class="kpi-strip" aria-label="关键数据">${nativeFigures.slice(0, 6).map((f) => {
+        const diffNote = Array.isArray(f.reported_values) && f.reported_values.length > 1
+          ? `不同口径：${f.reported_values.slice(0, 2).map((rv) => `${rv.source_name || ''} ${rv.value || ''}`).join('；')}`
+          : '';
+        return `<div class="kpi"><span class="kpi-label">${esc(f.label || '关键指标')}</span><strong class="kpi-val">${esc(f.value || '—')}${renderCites(f.cites, singleSource)}</strong>${diffNote ? `<span class="kpi-sub">${esc(diffNote)}</span>` : ''}</div>`;
+      }).join('')}</section>`
+    : `<section class="kpi-strip" aria-label="关键数据">
     <div class="kpi"><span class="kpi-label">收录报道</span><strong class="kpi-val">${esc(reports.length)} 篇</strong><span class="kpi-sub">跨时间完整保留</span></div>
-    <div class="kpi"><span class="kpi-label">发布方数</span><strong class="kpi-val">${esc(detail.publisher_count || 1)} 家</strong><span class="kpi-sub">多源独立核对</span></div>
+    <div class="kpi"><span class="kpi-label">发布方数</span><strong class="kpi-val">${esc(detail.publisher_count || 1)} 家</strong><span class="kpi-sub">${singleSource ? '单源收录' : '多源独立核对'}</span></div>
     <div class="kpi"><span class="kpi-label">一手来源</span><strong class="kpi-val">${esc(primaryCount)} 篇</strong><span class="kpi-sub">${primaryCount > 0 ? '含官方/首发依据' : '当前为二手报道'}</span></div>
     <div class="kpi"><span class="kpi-label">结构化事实</span><strong class="kpi-val">${esc(claims.length)} 条</strong><span class="kpi-sub">${caveats.length ? `含 ${caveats.length} 项口径提示` : '无异常口径冲突'}</span></div>
   </section>`;
+
+  // Block 4: Native article_sections (paragraph / bullets / quote) with summary fallback
+  const nativeSections = Array.isArray(detail.article_sections) ? detail.article_sections : [];
+  const nativeProseHtml = nativeSections.length
+    ? `<section class="ev-article" id="ev-article-body" aria-label="新闻正文">${nativeSections.map((sec) => {
+        const heading = sec.heading && nativeSections.length > 1 ? `<h4 class="ev-article-h">${esc(sec.heading)}</h4>` : '';
+        if (sec.kind === 'bullets') {
+          const items = Array.isArray(sec.items) ? sec.items : [];
+          return `${heading}<ul class="ev-article-bullets">${items.map((it) => `<li>${it.lead ? `<strong>${esc(it.lead)}</strong> ` : ''}${fmtInlineText(it.text)}${renderCites(it.cites, singleSource)}</li>`).join('')}</ul>`;
+        }
+        if (sec.kind === 'quote') {
+          return `${heading}<blockquote class="ev-article-quote"><p>${fmtInlineText(sec.text)}${renderCites(sec.cites, singleSource)}</p>${sec.attribution ? `<footer>—— ${esc(sec.attribution)}</footer>` : ''}</blockquote>`;
+        }
+        const sents = Array.isArray(sec.sentences) ? sec.sentences : [];
+        const body = sents.length
+          ? sents.map((sn) => `${fmtInlineText(sn.text)}${renderCites(sn.cites, singleSource)}`).join('')
+          : fmtInlineText(sec.text || '');
+        return `${heading}<p class="ev-article-p">${body}</p>`;
+      }).join('')}</section>`
+    : '';
+
+  // Block 5: Native data comparison tables (article_tables / structured.tables)
+  const nativeTables = Array.isArray(detail.article_tables) && detail.article_tables.length
+    ? detail.article_tables
+    : (Array.isArray(detail.structured?.tables) ? detail.structured.tables : []);
+  const tablesHtml = nativeTables.length
+    ? `<div class="ev-data-tables">${nativeTables.map((tbl) => {
+        const headers = Array.isArray(tbl.headers) ? tbl.headers : [];
+        const rows = Array.isArray(tbl.rows) ? tbl.rows : [];
+        return `<figure class="ev-table-fig"><figcaption>${esc(tbl.caption || '数据对照')}${tbl.unit ? ` <span>${esc(tbl.unit)}</span>` : ''}</figcaption><div class="ev-table-scroll"><table class="ev-data-table"><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}${singleSource ? '' : '<th>出处</th>'}</tr></thead><tbody>${rows.map((row) => {
+          const cells = Array.isArray(row.cells) ? row.cells : (Array.isArray(row) ? row : []);
+          return `<tr>${cells.map((cell) => `<td>${esc(cell)}</td>`).join('')}${singleSource ? '' : `<td>${renderCites(row.cites, false)}</td>`}</tr>`;
+        }).join('')}</tbody></table></div></figure>`;
+      }).join('')}</div>`
+    : '';
 
   // Semantic annotation HTML from real backend (preserves <small>/<ins>/<sup> + R1-R4)
   const annotatedBlock = isAuth && annotate?.html
@@ -604,7 +675,13 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
     return `<g transform="translate(0,${idx * 28})"><text x="0" y="15" font-size="12" fill="var(--secondary)">${esc(ROLE_LABELS[role] || role)}</text><rect x="110" y="3" width="${w}" height="14" fill="${fill}" rx="1"/><text x="${118 + w}" y="15" font-size="12" font-weight="600" fill="var(--ink)">${count}</text></g>`;
   }).join('');
 
-  // Disagreement / caveats / corrections block (reads real schema.py fields)
+  // Block 6: Disagreement / caveats / corrections block (native detail.disagreements & detail.corrections + diff)
+  const nativeDisagreements = Array.isArray(detail.disagreements) && detail.disagreements.length
+    ? detail.disagreements
+    : (Array.isArray(detail.structured?.disagreements) ? detail.structured.disagreements : []);
+  const nativeCorrections = Array.isArray(detail.corrections) && detail.corrections.length
+    ? detail.corrections
+    : (Array.isArray(detail.structured?.corrections) ? detail.structured.corrections : []);
   const diffCorrections = Array.isArray(diff?.corrections) ? diff.corrections : [];
   const claimCaveats = claims.filter((c) => c.is_caveat || c.caveat);
   const claimCorrections = claims.filter((c) => c.is_correction);
@@ -614,8 +691,13 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
     ...(caveats.length ? [] : claimCaveats),
     ...(diffCorrections.length ? [] : claimCorrections),
   ].slice(0, 4);
-  const disHtml = mergedIssues.length
-    ? `<section class="ev-block"><div class="block-head"><h3>口径提示与更正</h3><span>${singleSource ? '单源提示' : '多源核验'}</span></div><div class="dis-box"><div class="dis-issue">需注意的自报、更正或适用范围前提</div>${mergedIssues.map((cv) => `<p class="corr-line">${esc(factText(cv) || cv.caveat || '')}</p>`).join('')}</div></section>`
+  const disItemsHtml = nativeDisagreements.map((d) => {
+    const dClaims = Array.isArray(d.claims) ? d.claims : [];
+    return `<div class="dis-box"><div class="dis-issue">${esc(d.issue || '表述分歧')}</div>${dClaims.map((cl) => `<p class="corr-line">${fmtInlineText(cl.text || '')}${renderCites(cl.cites, singleSource)}${cl.excerpt ? `<span class="dis-excerpt">「${esc(cl.excerpt)}」</span>` : ''}</p>`).join('')}</div>`;
+  }).join('');
+  const corrItemsHtml = nativeCorrections.map((co) => `<p class="corr-line">更正：${fmtInlineText(co.text || factText(co))}${renderCites(co.cites, singleSource)}</p>`).join('');
+  const disHtml = (nativeDisagreements.length || nativeCorrections.length || mergedIssues.length)
+    ? `<section class="ev-block"><div class="block-head"><h3>分歧、口径提示与更正</h3><span>${singleSource ? '单源提示' : '多源核验'}</span></div>${disItemsHtml}${(nativeCorrections.length || mergedIssues.length) ? `<div class="dis-box">${nativeDisagreements.length ? '' : '<div class="dis-issue">需注意的自报、更正或适用范围前提</div>'}${corrItemsHtml}${mergedIssues.map((cv) => `<p class="corr-line">${esc(factText(cv) || cv.caveat || '')}</p>`).join('')}</div>` : ''}</section>`
     : '';
 
   // Inline Q&A panel (free cached-qa for Guest; live qa + channel hint for Auth)
@@ -720,13 +802,14 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
       </section>
       ${kpiHtml}
       <section class="ev-block ev-prose">
-        <div class="block-head"><h3>新闻正文与摘要</h3><span>不存原文正文 · 仅结构化合成</span></div>
-        <p>${esc(detail.summary || detail.title)}</p>
+        <div class="block-head"><h3>新闻正文与摘要</h3><span>${nativeSections.length ? `原生 ${nativeSections.length} 节 · ` : ''}不存原文正文 · 仅结构化合成</span></div>
+        ${nativeProseHtml || `<p>${fmtInlineText(detail.summary || detail.title)}</p>`}
         ${annotatedBlock}
       </section>
       <section class="ev-block">
-        <div class="block-head"><h3>数据对照与来源构成</h3><span>当前快照</span></div>
-        <div class="ev-table-wrap"><table class="ev-table">
+        <div class="block-head"><h3>数据对照与来源构成</h3><span>${nativeTables.length ? `${nativeTables.length} 张对照表` : '当前快照'}</span></div>
+        ${tablesHtml}
+        <div class="ev-table-wrap"${nativeTables.length ? ' style="margin-top:14px;"' : ''}><table class="ev-table">
           <thead><tr><th>来源角色</th><th>篇数</th><th>说明</th></tr></thead>
           <tbody>${Object.entries(roleCounts).map(([role, count]) => `<tr><td>${esc(ROLE_LABELS[role] || role)}</td><td>${count}</td><td>${role === 'primary' ? '官方或首发来源' : '媒体/社区跟进'}</td></tr>`).join('')}</tbody>
         </table></div>

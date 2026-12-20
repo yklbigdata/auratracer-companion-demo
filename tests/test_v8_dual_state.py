@@ -205,3 +205,19 @@ def test_v8_web_tokens_dual_state_and_redlines():
     assert "仅看已关注" in html and "仅看已关注" in js
     assert "Cohere API" in js and "Groq Cloud" in js
     assert "reading_cursor_id" not in html and "reading_cursor_id" not in js
+    assert "companion-shell-v8-3" in (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+    assert "?v=v8-3" in html
+    # Native 11-block hooks & safe bold escaping
+    for needle in (
+        "function fmtInlineText(",
+        "detail.article_takeaways",
+        "detail.structured?.key_figures",
+        "detail.article_sections",
+        "detail.article_tables",
+        "detail.disagreements",
+        "detail.corrections",
+        "ev-article-bullets",
+        "ev-article-quote",
+        "ev-data-table",
+    ):
+        assert needle in js, f"缺失原生 11 区块渲染钩子: {needle}"
