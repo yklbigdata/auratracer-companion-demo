@@ -1053,6 +1053,31 @@ class CompanionMemory:
             "memory_trace": local_trace,
         }
 
+    async def delete_read_cursor(
+        self,
+        user_id: str,
+        event_id: str,
+        trace: list[dict[str, Any]] | None = None,
+    ) -> bool:
+        """Delete only a single event's read cursor for the given user/scope."""
+        local_trace: list[dict[str, Any]] = trace if trace is not None else []
+        ltm = await self.ensure_ready(local_trace)
+        var_name = _safe_var_name(event_id)
+        values = await ltm.get_variables([var_name], user_id=user_id, scope_id=self.scope_id)
+        existed = isinstance(values, dict) and var_name in values and values.get(var_name) is not None
+        await ltm.delete_variables([var_name], user_id=user_id, scope_id=self.scope_id)
+        _trace(
+            local_trace,
+            backend="openjiuwen",
+            class_name="LongTermMemory",
+            method="delete_variables",
+            user_id=user_id,
+            event_id=event_id,
+            var_name=var_name,
+            existed=existed,
+        )
+        return existed
+
     async def delete_user_data(
         self, user_id: str, trace: list[dict[str, Any]] | None = None
     ) -> dict[str, Any]:

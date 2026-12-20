@@ -134,9 +134,30 @@ function setTourStatus(msg, kind = '') {
 }
 
 function normalizeUser(raw) {
-  const cleaned = String(raw || '').trim().replace(/@.*/, '').replace(/[^A-Za-z0-9_.-]/g, '-').slice(0, 64);
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return 'demo-xiaolin';
+  const cleaned = s.replace(/@/g, '-at-').replace(/[^A-Za-z0-9_.-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 64);
   if (!cleaned || !VALID_USER_RE.test(cleaned)) return 'demo-xiaolin';
   return cleaned;
+}
+
+function factText(item) {
+  if (!item) return '';
+  return typeof item === 'string' ? item : String(item.text || item.summary || '');
+}
+
+function resetChannelUiToDefault() {
+  state.channelMode = 'default';
+  state.byokSession = { baseUrl: '', model: '', apiKey: '' };
+  if ($('byok-base-url')) $('byok-base-url').value = '';
+  if ($('byok-model')) $('byok-model').value = '';
+  if ($('byok-key')) $('byok-key').value = '';
+  if ($('radio-ch-default')) $('radio-ch-default').checked = true;
+  if ($('radio-ch-byok')) $('radio-ch-byok').checked = false;
+  if ($('panel-ch-default')) $('panel-ch-default').classList.add('selected');
+  if ($('panel-ch-byok')) $('panel-ch-byok').classList.remove('selected');
+  if ($('badge-ch-default')) $('badge-ch-default').textContent = '当前使用 · 按量计费';
+  if ($('badge-ch-byok')) $('badge-ch-byok').textContent = '平台 0 功能费';
 }
 
 async function api(path, { method = 'GET', body, formData, requireUser = false } = {}) {
@@ -178,8 +199,9 @@ function updateAuthChrome() {
     authBtn.textContent = '登录';
   }
   if (syncPill) {
-    syncPill.hidden = !isAuth;
-    syncPill.innerHTML = `<i aria-hidden="true"></i>已同步`;
+    const syncedOk = isAuth && Boolean(state.briefing);
+    syncPill.hidden = !syncedOk;
+    if (syncedOk) syncPill.innerHTML = `<i aria-hidden="true"></i>已同步`;
   }
   const tabUpdated = $('tab-feed-updated');
   const btnUnread = $('btn-feed-unread');
@@ -210,31 +232,46 @@ function updateAuthChrome() {
 
 async function loginAs(rawAccount, { mergeLocal = false } = {}) {
   const nextUser = normalizeUser(rawAccount);
+  state.authGen = (state.authGen || 0) + 1;
+  const gen = state.authGen;
   state.user = nextUser;
   state.qaThread = [];
+  state.qaConversationId = `conv-${nextUser}-${Date.now().toString(36)}`;
   state.briefing = null;
   state.annotate = null;
+  state.cursorByEvent = {};
   state.undoAvailable = {};
-  state.channelMode = 'default';
+  resetChannelUiToDefault();
+  if ($('qa-inline-login')) $('qa-inline-login').hidden = true;
+  if ($('qa-audit-trace')) $('qa-audit-trace').textContent = '';
   if ($('user-input')) $('user-input').value = nextUser;
 
-  // Anti-cross-account one-way migration guard (NEVER auto-merge without explicit checkbox)
+  // Anti-cross-account one-way migration guard (NEVER auto-merge without explicit checkbox;
+  // once claimed by an account, a foreign account cannot claim that same local batch)
   if (mergeLocal) {
     let migrated = null;
-    try { migrated = JSON.parse(localStorage.getItem(MIGRATED_KEY) || 'null'); } catch { migrated = null; }
+    try { migrated = JSON.parse(localStorage.getItem(MIGRATED_KEY) || 'null'); } catch { migrated = { invalid: true }; }
     const savedEntries = Object.entries(state.localReading.saved || {}).map(([id, v]) => ({
       event_id: id,
       read_at: new Date(v.at || Date.now()).toISOString(),
     }));
-    if (savedEntries.length && (!migrated || migrated.accountId !== nextUser)) {
+    const claimedByOther = Boolean(migrated && (migrated.invalid || (migrated.accountId && migrated.accountId !== nextUser)));
+    if (claimedByOther) {
+      toast('本机收藏已归属其他账号或标记损坏，已跳过自动合并以防串号', true);
+    } else if (savedEntries.length && (!migrated || !migrated.mergedAt)) {
       try {
-        await api('/api/companion/read/sync', {
+        const res = await api('/api/companion/read/sync', {
           method: 'POST',
           body: { consent: true, payload: { schema: READING_KEY, cursors: savedEntries } },
           requireUser: true,
         });
-        localStorage.setItem(MIGRATED_KEY, JSON.stringify({ accountId: nextUser, mergedAt: new Date().toISOString() }));
-        toast(`已合并本机 ${savedEntries.length} 条记录至 ${nextUser}`);
+        if (gen !== state.authGen) return;
+        const imported = Number(res.imported_count || 0);
+        const skippedCount = Array.isArray(res.skipped) ? res.skipped.length : 0;
+        if (imported > 0) {
+          localStorage.setItem(MIGRATED_KEY, JSON.stringify({ accountId: nextUser, mergedAt: new Date().toISOString(), importedCount: imported }));
+        }
+        toast(`合并完成：导入 ${imported} 条${skippedCount ? `，跳过 ${skippedCount} 条` : ''}`);
       } catch (err) {
         toast(`合并未完成：${err.message}`, true);
       }
@@ -242,23 +279,31 @@ async function loginAs(rawAccount, { mergeLocal = false } = {}) {
   }
   updateAuthChrome();
   await refreshActiveAccountData();
+  if (gen !== state.authGen) return;
   // IMPORTANT: NEVER auto-submit draft QA question after login (avoid unexpected paid call)
   if (state.qaDraft && $('qa-input')) $('qa-input').value = state.qaDraft;
+  updateAuthChrome();
   renderAllCurrent();
 }
 
 function logout() {
+  state.authGen = (state.authGen || 0) + 1;
+  state.eventReqGen = (state.eventReqGen || 0) + 1;
   state.user = null;
   state.briefing = null;
   state.annotate = null;
+  state.cursorByEvent = {};
   state.undoAvailable = {};
   state.qaThread = [];
+  state.qaConversationId = '';
   state.feedUnreadOnly = false;
   state.briefingUnreadOnly = false;
   if (state.feedFilter === 'updated') state.feedFilter = 'all';
-  state.byokSession = { baseUrl: '', model: '', apiKey: '' };
-  state.channelMode = 'default';
-  if ($('byok-key')) $('byok-key').value = '';
+  if ($('qa-inline-login')) $('qa-inline-login').hidden = true;
+  if ($('qa-audit-trace')) $('qa-audit-trace').textContent = '';
+  if ($('auth-opml-result')) $('auth-opml-result').innerHTML = '';
+  if ($('login-account-input')) $('login-account-input').value = '';
+  resetChannelUiToDefault();
   updateAuthChrome();
   renderAllCurrent();
   toast('已退出登录，不会把上个账号状态带入后续会话');
@@ -427,8 +472,8 @@ function renderFeed() {
         flagHtml = `<span class="flag">多源收录</span>`;
       }
       const desc = isAuth && en && en.status === 'updated_since_read' && en.top_new_facts?.[0]
-        ? `你读到 ${en.cursor_source_name || '前次位置'} 之后：${en.top_new_facts[0]}`
-        : (ev.summary || ev.title);
+        ? `你读到 ${en.last_read_source || en.cursor_source_name || '前次位置'} 之后：${factText(en.top_new_facts[0])}`
+        : (ev.review_state ? '该条目正在复核或已退出收录。' : (ev.summary || ev.title));
       return `<article class="entry">
         <div class="gutter">
           <span>${esc(fmtShortDate(ev.latest_report_at || ev.news_time))}</span>
@@ -491,13 +536,18 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
   const saved = Boolean(state.localReading.saved?.[detail.id]);
   const readLocal = Boolean(state.localReading.read?.[detail.id]);
   const diff = annotate?.diff || null;
-  const cursor = annotate?.cursor || annotate?.read_cursor || state.cursorByEvent?.[detail.id] || null;
+  const serverHasCursorField = Boolean(annotate && ('cursor' in annotate || 'read_cursor' in annotate));
+  const cursor = serverHasCursorField
+    ? (annotate.cursor || annotate.read_cursor || null)
+    : (state.cursorByEvent?.[detail.id] || null);
   const cursorSourceName = cursor
     ? (cursor.source_name || cursor.up_to_source_name || (cursor.up_to_report_id ? (reports.find((r) => r.id === cursor.up_to_report_id)?.source_name || '') : ''))
     : '';
   const hasDiffUpdates = isAuth && diff && (diff.status === 'updated_since_read' || diff.status === 'corrected_since_read');
-  const newFacts = (diff?.new_facts || []).slice(0, 4);
-  const oldFacts = (diff?.already_read_facts || []).slice(0, 4);
+  const newFactsAll = diff?.new_facts || [];
+  const oldFactsAll = diff?.excluded_already_read || diff?.already_read_facts || [];
+  const newFacts = newFactsAll.slice(0, 4);
+  const oldFacts = oldFactsAll.slice(0, 4);
   const caveats = (diff?.caveats || []).slice(0, 3);
   const undoOk = Boolean(state.undoAvailable[detail.id]);
 
@@ -506,7 +556,7 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
   if (isAuth && (hasDiffUpdates || undoOk)) {
     companionBar = `<div class="companion-bar">
       <span>${hasDiffUpdates
-        ? `上次读到 <b>${esc(cursorSourceName || '历史位置')}</b> · 新增 ${newFacts.length} 条要点${caveats.length ? ` · ${caveats.length} 项口径提示` : ''}（全文完整保留）`
+        ? `上次读到 <b>${esc(cursorSourceName || '历史位置')}</b> · 新增 ${newFactsAll.length} 条要点${caveats.length ? ` · ${caveats.length} 项口径提示` : ''}（全文完整保留）`
         : '已更新至最新报道游标（全文完整保留）'
       }</span>
       <div class="acts">
@@ -554,9 +604,18 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
     return `<g transform="translate(0,${idx * 28})"><text x="0" y="15" font-size="12" fill="var(--secondary)">${esc(ROLE_LABELS[role] || role)}</text><rect x="110" y="3" width="${w}" height="14" fill="${fill}" rx="1"/><text x="${118 + w}" y="15" font-size="12" font-weight="600" fill="var(--ink)">${count}</text></g>`;
   }).join('');
 
-  // Disagreement / caveats block
-  const disHtml = caveats.length || claims.some((c) => c.caveat)
-    ? `<section class="ev-block"><div class="block-head"><h3>口径提示与更正</h3><span>多源核验</span></div><div class="dis-box"><div class="dis-issue">需注意的自报或适用范围前提</div>${(caveats.length ? caveats : claims.filter((c) => c.caveat).slice(0, 2)).map((cv) => `<p class="corr-line">${esc(cv.text || cv.caveat || cv)}</p>`).join('')}</div></section>`
+  // Disagreement / caveats / corrections block (reads real schema.py fields)
+  const diffCorrections = Array.isArray(diff?.corrections) ? diff.corrections : [];
+  const claimCaveats = claims.filter((c) => c.is_caveat || c.caveat);
+  const claimCorrections = claims.filter((c) => c.is_correction);
+  const mergedIssues = [
+    ...diffCorrections,
+    ...caveats,
+    ...(caveats.length ? [] : claimCaveats),
+    ...(diffCorrections.length ? [] : claimCorrections),
+  ].slice(0, 4);
+  const disHtml = mergedIssues.length
+    ? `<section class="ev-block"><div class="block-head"><h3>口径提示与更正</h3><span>${singleSource ? '单源提示' : '多源核验'}</span></div><div class="dis-box"><div class="dis-issue">需注意的自报、更正或适用范围前提</div>${mergedIssues.map((cv) => `<p class="corr-line">${esc(factText(cv) || cv.caveat || '')}</p>`).join('')}</div></section>`
     : '';
 
   // Inline Q&A panel (free cached-qa for Guest; live qa + channel hint for Auth)
@@ -597,17 +656,20 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
     <ol class="ref-list">
       ${filteredReports.map((r, i) => {
         const isCursor = isAuth && cursor && (cursor.up_to_report_id === r.id || (!cursor.up_to_report_id && cursorSourceName === r.source_name));
-        const excerpt = r.excerpt || r.snippet || r.summary || '';
+        const excerptList = Array.isArray(r.cited_excerpts) && r.cited_excerpts.length
+          ? r.cited_excerpts.map((ex) => (typeof ex === 'string' ? ex : String(ex.text || ''))).filter(Boolean)
+          : ((r.excerpt || r.snippet) ? [String(r.excerpt || r.snippet)] : []);
         const roleTxt = ROLE_LABELS[r.source_role] || '报道';
+        const refNum = r.cite_num || (i + 1);
         return `<li class="ref-row${isCursor ? ' cursor' : ''}" id="report-${esc(r.id)}">
-          ${singleSource ? '<span></span>' : `<span class="ref-num">[${i + 1}]</span>`}
+          ${singleSource ? '<span></span>' : `<span class="ref-num">[${esc(refNum)}]</span>`}
           <div>
             <div class="ref-meta">
               <div class="ref-meta-l"><span>${esc(r.source_name || '未知来源')}</span><span>${esc(fmtShortDate(r.published_at || r.published))}</span><span class="role-tag${r.source_role === 'primary' ? ' p' : ''}">${esc(roleTxt)}</span></div>
               ${isAuth && !singleSource ? `<button type="button" class="ref-cur-btn${isCursor ? ' on' : ''}" data-set-cursor-report="${esc(r.id)}" data-set-cursor-source="${esc(r.source_name || '')}">${isCursor ? '● 当前阅读游标' : '设为读到这篇'}</button>` : ''}
             </div>
             <div class="ref-title"><a href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener noreferrer">${esc(r.title || r.url)} ↗</a></div>
-            ${excerpt ? `<details class="ref-excerpt"><summary>${singleSource ? '原文摘录' : '引用摘录（1）'}</summary><p style="margin-top:4px;">${esc(excerpt)}</p></details>` : ''}
+            ${excerptList.length ? `<details class="ref-excerpt"><summary>${singleSource ? '原文摘录' : `引用摘录（${excerptList.length}）`}</summary>${excerptList.map((txt) => `<p style="margin-top:4px;">${esc(txt)}</p>`).join('')}</details>` : ''}
           </div>
         </li>`;
       }).join('')}
@@ -620,7 +682,7 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
     ${isAuth ? `<section><h3>阅读游标</h3><div class="cursor-card"><strong>${cursor ? `你读到：${esc(cursorSourceName || '已标记版本')} · ${esc(fmtShortDate(cursor.read_at))}` : '尚未设定报道游标'}</strong>${cursor ? '打开详情或抽屉不会覆盖此基线；仅在参考文献中选择「设为读到这篇」才显式更新。' : '在左侧参考文献中选择「设为读到这篇」即可开启版本差分。'}</div></section>` : ''}
     <section><h3>进展脉络</h3>
       <ol class="stage-list">
-        ${versions.slice(-5).reverse().map((v, idx) => `<li class="${idx === 0 ? 'now' : ''}"><div class="stage-date">${esc(fmtShortDate(v.as_of || v.latest_report_at))}</div><h4>${esc(v.up_to_source_name || `版本 ${v.version_index || idx + 1}`)}</h4><p>累计 ${esc((v.report_ids || []).length)} 篇报道</p></li>`).join('') || '<li><div class="stage-date">当前快照</div><h4>完整事件档案</h4></li>'}
+        ${versions.slice(-5).reverse().map((v, idx) => `<li class="${idx === 0 ? 'now' : ''}"><div class="stage-date">${esc(fmtShortDate(v.timestamp || v.as_of || v.latest_report_at))}</div><h4>${esc(v.up_to_source_name || `版本 ${v.rev_index || v.version_index || idx + 1}`)}</h4><p>累计 ${esc((v.report_ids || []).length)} 篇报道</p></li>`).join('') || '<li><div class="stage-date">当前快照</div><h4>完整事件档案</h4></li>'}
       </ol>
     </section>
     <section><h3>关联实体</h3><div class="entities">${(detail.entities || []).slice(0, 8).map((ent) => `<button type="button" class="ent" data-ent-search="${esc(ent)}">${esc(ent)}</button>`).join('') || '<span class="date-meta">暂无提取实体</span>'}</div></section>
@@ -808,9 +870,14 @@ function rerenderDossierContainer(root, detail, isDrawer) {
 
 async function openEventPage(eventId, { switchToView = true } = {}) {
   state.selectedEventId = eventId;
+  state.eventReqGen = (state.eventReqGen || 0) + 1;
+  const reqGen = state.eventReqGen;
+  const authGen = state.authGen || 0;
   state.roleFilter = 'all';
   state.takeawayMode = 'all';
   state.cachedQaSelectedIdx = 0;
+  state.annotate = null;
+  state.cachedQa = null;
   if ($('event-select')) $('event-select').value = eventId;
   if (switchToView) switchView('reader', { push: true });
   const root = $('reader-root');
@@ -821,16 +888,20 @@ async function openEventPage(eventId, { switchToView = true } = {}) {
       api(`/api/companion/events/${encodeURIComponent(eventId)}`),
       api(`/api/companion/events/${encodeURIComponent(eventId)}/cached-qa`).catch(() => null),
     ]);
+    if (reqGen !== state.eventReqGen || authGen !== (state.authGen || 0)) return;
     state.eventDetail = detail;
-    state.cachedQa = cqa;
+    state.cachedQa = cqa && cqa.event_id === detail.id ? cqa : null;
     if (state.user && !detail.review_state) {
-      state.annotate = await api(`/api/companion/annotate/${encodeURIComponent(eventId)}`, { requireUser: true }).catch(() => null);
+      const ann = await api(`/api/companion/annotate/${encodeURIComponent(eventId)}`, { requireUser: true }).catch(() => null);
+      if (reqGen !== state.eventReqGen || authGen !== (state.authGen || 0)) return;
+      state.annotate = ann;
     } else {
       state.annotate = null;
     }
-    if ($('reader-crumb-cat')) $('reader-crumb-cat').textContent = detail.category || '事件档案';
+    if ($('reader-crumb-cat')) $('reader-crumb-cat').textContent = detail.review_state ? '复核提示' : (detail.category || '事件档案');
     rerenderDossierContainer(root, detail, false);
   } catch (err) {
+    if (reqGen !== state.eventReqGen || authGen !== (state.authGen || 0)) return;
     if (root) root.innerHTML = `<p style="padding:24px 0;color:var(--oxblood);">加载失败：${esc(err.message)} <button type="button" class="btn btn-sm" id="btn-retry-ev">重试</button></p>`;
     $('btn-retry-ev')?.addEventListener('click', () => openEventPage(eventId, { switchToView: false }));
   }
@@ -838,6 +909,9 @@ async function openEventPage(eventId, { switchToView = true } = {}) {
 
 async function openQuickDrawer(eventId) {
   state.drawerEventId = eventId;
+  state.eventReqGen = (state.eventReqGen || 0) + 1;
+  const reqGen = state.eventReqGen;
+  const authGen = state.authGen || 0;
   $('drawer-backdrop').hidden = false;
   $('quick-drawer').hidden = false;
   const body = $('drawer-body');
@@ -848,14 +922,16 @@ async function openQuickDrawer(eventId) {
       api(`/api/companion/events/${encodeURIComponent(eventId)}`),
       api(`/api/companion/events/${encodeURIComponent(eventId)}/cached-qa`).catch(() => null),
     ]);
+    if (reqGen !== state.eventReqGen || authGen !== (state.authGen || 0) || $('quick-drawer').hidden) return;
     let ann = null;
     if (state.user && !detail.review_state) {
       ann = await api(`/api/companion/annotate/${encodeURIComponent(eventId)}`, { requireUser: true }).catch(() => null);
+      if (reqGen !== state.eventReqGen || authGen !== (state.authGen || 0) || $('quick-drawer').hidden) return;
     }
     state.selectedEventId = eventId;
     state.eventDetail = detail;
     state.annotate = ann;
-    state.cachedQa = cqa;
+    state.cachedQa = cqa && cqa.event_id === detail.id ? cqa : null;
     rerenderDossierContainer(body, detail, true);
   } catch (err) {
     body.innerHTML = `<p style="color:var(--oxblood);">加载失败：${esc(err.message)} <button type="button" class="btn btn-sm" id="btn-retry-drawer">重试</button></p>`;
@@ -900,7 +976,7 @@ function renderBriefing() {
     const isUpd = item.status === 'updated_since_read' || item.status === 'corrected_since_read';
     const dot = isUpd && oxUsed < 1 ? (oxUsed++, '<i class="ox-dot" aria-hidden="true"></i>') : '';
     const tagTxt = isUpd ? '读后新增' : item.status === 'new_event' ? '未读' : item.status === 'unchanged_since_read' ? '已读' : '公共核验';
-    const desc = (item.top_new_facts && item.top_new_facts[0]) || item.summary || item.title;
+    const desc = (item.top_new_facts && factText(item.top_new_facts[0])) || (item.review_state ? '该条目正在复核或已退出收录。' : (item.summary || item.title));
     return `<article class="brief-item">
       <div class="brief-num">${String(idx + 1).padStart(2, '0')}</div>
       <div>
@@ -1071,6 +1147,20 @@ async function submitLiveQa(question) {
     $('btn-inline-go-login')?.addEventListener('click', () => switchView('audit'));
     return;
   }
+  if (state.eventDetail?.review_state) {
+    toast('该条目正在复核或已退出收录，暂不支持问答', true);
+    return;
+  }
+  const matchedCache = (state.cachedQa?.event_id === state.selectedEventId ? state.cachedQa?.items : [])
+    .find((it) => it && it.question && it.question.trim() === question.trim());
+  if (matchedCache) {
+    state.qaThread.push({ q: question, a: matchedCache.answer || '', cites: matchedCache.citations || [] });
+    state.qaDraft = '';
+    if ($('qa-input')) $('qa-input').value = '';
+    renderQaView();
+    toast('已命中预置公共缓存问答（0 LLM 调用 · 免费）');
+    return;
+  }
   if (state.channelMode === 'byok') {
     toast('BYOK 密钥仅存前端内存；演示后端不代持密钥，切回默认模型即可联调');
     return;
@@ -1128,7 +1218,13 @@ async function runOpmlAudit(opmlXml, targetListId) {
     body: { opml_xml: opmlXml, window_days: 30, min_sample: 3 },
   });
   const metrics = res.metrics || [];
-  el.innerHTML = metrics.slice(0, 8).map((m) => `<li><strong>${esc(m.tier_label || m.tier || '待评')}</strong><span>${esc(m.domain)} · 命中 ${esc(m.match_count || 0)} 条${m.median_lag_hours !== null && m.median_lag_hours !== undefined ? ` · 中位延迟 ${esc(m.median_lag_hours)} 小时` : ' · 样本不足不评分'}</span></li>`).join('') || '<li><strong>空结果</strong><span>未识别到有效订阅源</span></li>';
+  el.innerHTML = metrics.slice(0, 8).map((m) => {
+    const label = m.rating || m.tier_label || m.tier || '待评';
+    const lagText = (m.median_lag_minutes !== null && m.median_lag_minutes !== undefined)
+      ? ` · 中位延迟 ${esc(m.median_lag_minutes)} 分钟`
+      : (m.median_lag_hours !== null && m.median_lag_hours !== undefined ? ` · 中位延迟 ${esc(m.median_lag_hours)} 小时` : ' · 样本不足不评分');
+    return `<li><strong>${esc(label)}</strong><span>${esc(m.domain)} · 命中 ${esc(m.match_count || 0)} 条${lagText}</span></li>`;
+  }).join('') || '<li><strong>空结果</strong><span>未识别到有效订阅源</span></li>';
   toast(`OPML 体检完成：共 ${res.feed_count || metrics.length} 个订阅源`);
 }
 
@@ -1375,6 +1471,7 @@ function bindEvents() {
     await api('/api/companion/memory', { method: 'DELETE', requireUser: true });
     state.briefing = null;
     state.annotate = null;
+    state.cursorByEvent = {};
     state.undoAvailable = {};
     await refreshActiveAccountData();
     renderAllCurrent();
@@ -1407,16 +1504,21 @@ function bindEvents() {
   });
   $('tour-read')?.addEventListener('click', () => tourMarkITHome().then(() => renderAllCurrent()).catch((e) => setTourStatus(e.message, 'err')));
   $('tour-reset')?.addEventListener('click', async () => {
-    if (!state.user) await loginAs($('user-input').value || 'demo-xiaolin');
+    const targetUser = state.user || normalizeUser($('user-input').value || 'demo-xiaolin');
+    if (!window.confirm(`确认重置演示账号「${targetUser}」的云端已读记忆？`)) return;
+    if (!state.user) await loginAs(targetUser);
     await api('/api/companion/memory', { method: 'DELETE', requireUser: true });
+    state.cursorByEvent = {};
+    state.annotate = null;
     state.undoAvailable = {};
     await refreshActiveAccountData();
     renderAllCurrent();
-    setTourStatus('已重置当前账号云端已读记忆。', 'ok');
+    setTourStatus(`已重置账号 ${targetUser} 云端已读记忆。`, 'ok');
   });
   $('tour-ask')?.addEventListener('click', () => switchView('qa'));
   $('tour-opml')?.addEventListener('click', async () => {
     switchView('audit');
+    if (state.user) { state.auditTab = 'opml'; syncAuditTabs(); }
     const xml = await api('/api/companion/sample-opml');
     await runOpmlAudit(xml, state.user ? 'auth-opml-result' : 'guest-opml-result');
     setTourStatus('已完成示例 OPML 体检。', 'ok');
@@ -1438,7 +1540,7 @@ async function init() {
 
   bindEvents();
   updateAuthChrome();
-  await Promise.all([loadHealth(), loadEvents()]);
+  await Promise.all([loadHealth().catch(() => null), loadEvents().catch(() => null)]);
   const hash = location.hash.replace('#', '');
   switchView(VIEWS.includes(hash) ? hash : 'feed', { push: false });
   renderFeed();

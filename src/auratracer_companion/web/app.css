@@ -16,7 +16,7 @@ html[data-theme="light"] {
   --ink-soft: #47453F;
   --ink-2: #47453F;
   --secondary: #47453F;
-  --muted: #78746B;
+  --muted: #5F5B53;
   --line: #DDD8CE;
   --rule: #DDD8CE;
   --rule-strong: #BEB7AA;
@@ -76,6 +76,7 @@ html[data-theme="dark"] {
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
 
 html, body {
   min-height: 100vh;
@@ -759,6 +760,7 @@ table.mono-table td.alert { color: var(--oxblood); font-weight: 600; }
   font-size: 13px;
 }
 .toast.is-err { background: var(--oxblood); color: #fff; }
+html[data-theme="dark"] .toast.is-err { background: var(--oxblood); color: #121316; }
 .toast[hidden] { display: none; }
 
 /* ----------------------------- 46px Minimal Footer ----------------------------- */

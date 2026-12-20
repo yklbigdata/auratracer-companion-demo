@@ -191,6 +191,87 @@ def create_app(
     # ------------------------------------------------------------------ #
     # Events
     # ------------------------------------------------------------------ #
+    def _review_gated_projection(ev: Any, primary_sources: list[dict[str, Any]]) -> dict[str, Any]:
+        review_state = getattr(ev, "review_state", None)
+        minimal_reports = [
+            {
+                "id": r.id,
+                "source_name": r.source_name,
+                "url": r.url,
+                "published": r.published,
+                "title": r.title,
+            }
+            for r in ev.reports
+        ]
+        minimal_primary = [
+            {
+                "source_name": str(s.get("source_name") or ""),
+                "url": str(s.get("url") or ""),
+                "published": str(s.get("published") or ""),
+            }
+            for s in primary_sources
+            if s.get("url")
+        ]
+        return {
+            "id": ev.id,
+            "title": ev.title,
+            "review_state": review_state,
+            "report_count": len(ev.reports),
+            "publisher_count": ev.publisher_count,
+            "reports": minimal_reports,
+            "primary_sources": minimal_primary,
+            "event_versions": [],
+            "claims": [],
+        }
+
+    def _canonical_latest(ev: Any) -> tuple[list[str], str, str]:
+        versions = corpus.event_versions(ev.id)
+        if versions:
+            latest_ver = versions[-1]
+            return (
+                list(latest_ver.get("report_ids") or [r.id for r in ev.reports]),
+                str(latest_ver.get("up_to_report_id") or ""),
+                str(latest_ver.get("up_to_source_name") or ""),
+            )
+        if ev.reports:
+            return ([r.id for r in ev.reports], ev.reports[-1].id, ev.reports[-1].source_name)
+        return ([], "", "")
+
+    def _event_list_item(ev: Any) -> dict[str, Any]:
+        review_state = getattr(ev, "review_state", None)
+        if review_state:
+            return {
+                "id": ev.id,
+                "title": ev.title,
+                "news_time": ev.news_time,
+                "first_report_at": ev.first_report_at,
+                "latest_report_at": ev.latest_report_at,
+                "content_revision": ev.content_revision,
+                "report_count": len(ev.reports),
+                "publisher_count": ev.publisher_count,
+                "review_state": review_state,
+            }
+        return {
+            "id": ev.id,
+            "title": ev.title,
+            "summary": ev.summary,
+            "category": ev.category,
+            "category_id": ev.category_id,
+            "news_time": ev.news_time,
+            "first_report_at": ev.first_report_at,
+            "latest_report_at": ev.latest_report_at,
+            "content_revision": ev.content_revision,
+            "report_count": len(ev.reports),
+            "publisher_count": ev.publisher_count,
+            "entities": ev.entities,
+            "source_role_counts": _role_counts(ev),
+            "review_state": None,
+        }
+
+    def _domain_of(url: str) -> str:
+        m = re.match(r"^https?://(?:www\.)?([^/:?#]+)", str(url or ""), flags=re.IGNORECASE)
+        return m.group(1).lower() if m else ""
+
     @app.get("/api/companion/events")
     async def list_events(
         limit: int = 100,
@@ -208,25 +289,7 @@ def create_app(
             "data_as_of": corpus.data_as_of,
             "event_count": corpus.event_count(),
             "returned": len(events),
-            "events": [
-                {
-                    "id": ev.id,
-                    "title": ev.title,
-                    "summary": ev.summary,
-                    "category": ev.category,
-                    "category_id": ev.category_id,
-                    "news_time": ev.news_time,
-                    "first_report_at": ev.first_report_at,
-                    "latest_report_at": ev.latest_report_at,
-                    "content_revision": ev.content_revision,
-                    "report_count": len(ev.reports),
-                    "publisher_count": ev.publisher_count,
-                    "entities": ev.entities,
-                    "source_role_counts": _role_counts(ev),
-                    "review_state": getattr(ev, "review_state", None),
-                }
-                for ev in events
-            ],
+            "events": [_event_list_item(ev) for ev in events],
         })
 
     @app.get("/api/companion/events/{event_id}")
@@ -235,13 +298,12 @@ def create_app(
         if ev is None:
             raise HTTPException(status_code=404, detail=f"EVENT_NOT_FOUND:{event_id}")
         review_state = getattr(ev, "review_state", None)
-        payload = corpus.public_event_dict(ev, include_versions=True)
-        payload["review_state"] = review_state
         if review_state:
-            payload["event_versions"] = []
-            payload["primary_sources"] = corpus.primary_sources_for_event(event_id)
-            payload["claims"] = []
-            return sanitize_public_payload(payload)
+            return sanitize_public_payload(
+                _review_gated_projection(ev, corpus.primary_sources_for_event(event_id))
+            )
+        payload = corpus.public_event_dict(ev, include_versions=True)
+        payload["review_state"] = None
         payload["event_versions"] = corpus.event_versions(event_id)
         payload["primary_sources"] = corpus.primary_sources_for_event(event_id)
         payload["claims"] = [
@@ -267,25 +329,38 @@ def create_app(
             })
         claims = extract_claims(ev, thresholds=app.state.thresholds)
         primary_sources = corpus.primary_sources_for_event(event_id)
+        rep_by_id = {r.id: r for r in ev.reports}
         domains: list[str] = []
         for rep in ev.reports:
-            url = str(rep.url or "")
-            m = re.match(r"^https?://(?:www\.)?([^/:?#]+)", url, flags=re.IGNORECASE)
-            if m:
-                dom = m.group(1).lower()
-                if dom not in domains:
-                    domains.append(dom)
+            dom = _domain_of(rep.url)
+            if dom and dom not in domains:
+                domains.append(dom)
+
+        def _claim_citations(claim: Any | None) -> list[str]:
+            if claim is None:
+                return domains[:2]
+            ev_id = getattr(claim, "evidence_id", None)
+            if ev_id and ev_id in rep_by_id:
+                dom = _domain_of(rep_by_id[ev_id].url)
+                if dom:
+                    return [dom]
+            return domains[:1]
+
         primary_names = [
             str(s.get("source_name") or "") for s in primary_sources if s.get("source_name")
         ][:3]
-        first_claim = claims[0].text if claims else (ev.summary or ev.title)
+        first_obj = claims[0] if claims else None
+        second_obj = claims[1] if len(claims) > 1 else None
+        first_claim = first_obj.text if first_obj else (ev.summary or ev.title)
         second_claim = (
-            claims[1].text
-            if len(claims) > 1
+            second_obj.text
+            if second_obj
             else (
                 f"当前共收录 {len(ev.reports)} 篇报道、{ev.publisher_count} 个发布方，最新报道时间为 {ev.latest_report_at or ev.news_time or '待核'}。"
             )
         )
+        c1 = _claim_citations(first_obj)
+        c2 = _claim_citations(second_obj)
         items = [
             {
                 "id": "q-diff",
@@ -294,16 +369,16 @@ def create_app(
                     f"{first_claim}"
                     + (f"（一手或核心来源：{', '.join(primary_names)}）" if primary_names else "")
                 ),
-                "citations": domains[:2],
-                "verified_count": min(2, len(domains)) if domains else 0,
+                "citations": c1,
+                "verified_count": len(c1),
                 "cached": True,
             },
             {
                 "id": "q-timeline",
                 "question": "目前有多少方跟进，关键时间点是什么？",
                 "answer": f"{second_claim}",
-                "citations": domains[:2],
-                "verified_count": min(2, len(domains)) if domains else 0,
+                "citations": c2,
+                "verified_count": len(c2),
                 "cached": True,
             },
         ]
@@ -325,6 +400,8 @@ def create_app(
         ev = corpus.get_event(body.event_id)
         if ev is None:
             raise HTTPException(status_code=404, detail=f"EVENT_NOT_FOUND:{body.event_id}")
+        if getattr(ev, "review_state", None):
+            raise HTTPException(status_code=409, detail=f"EVENT_REVIEW_GATED:{ev.id}:{ev.review_state}")
         memory_trace: list[dict[str, Any]] = []
         snapshot = None
         if body.up_to_report_id or body.up_to_source_name:
@@ -339,7 +416,7 @@ def create_app(
                     detail="Unable to resolve requested up_to_report_id/up_to_source_name version snapshot",
                 )
 
-        current_ids = [r.id for r in ev.reports]
+        canon_ids, canon_report_id, canon_source_name = _canonical_latest(ev)
         seen_report_ids = list(body.seen_report_ids or [])
         seen_revision = body.seen_revision or ""
         up_to_report_id = body.up_to_report_id
@@ -352,11 +429,11 @@ def create_app(
         elif not seen_revision:
             seen_revision = ev.content_revision
             if not seen_report_ids:
-                seen_report_ids = current_ids
-                if not up_to_report_id and ev.reports:
-                    up_to_report_id = ev.reports[-1].id
-                if not source_name and ev.reports:
-                    source_name = ev.reports[-1].source_name
+                seen_report_ids = canon_ids
+                if not up_to_report_id:
+                    up_to_report_id = canon_report_id
+                if not source_name:
+                    source_name = canon_source_name
         elif not seen_report_ids:
             resolved = corpus.resolve_version(ev.id, revision=seen_revision)
             if resolved is not None:
@@ -364,11 +441,11 @@ def create_app(
                 up_to_report_id = up_to_report_id or str(resolved.get("up_to_report_id") or "")
                 source_name = source_name or str(resolved.get("up_to_source_name") or "")
             elif seen_revision == ev.content_revision:
-                seen_report_ids = current_ids
-                if not up_to_report_id and ev.reports:
-                    up_to_report_id = ev.reports[-1].id
-                if not source_name and ev.reports:
-                    source_name = ev.reports[-1].source_name
+                seen_report_ids = canon_ids
+                if not up_to_report_id:
+                    up_to_report_id = canon_report_id
+                if not source_name:
+                    source_name = canon_source_name
 
         seen_set = set(seen_report_ids)
         seen_facts = list(body.seen_facts or [])
@@ -387,10 +464,10 @@ def create_app(
             up_to_report_id=up_to_report_id,
         )
         previous = await memory.get_read_cursor(user_id, ev.id, trace=memory_trace)
+        await memory.save_read_cursor(cursor, trace=memory_trace)
         app.state.cursor_undo[(user_id, ev.id)] = (
             previous.model_dump(mode="json") if previous is not None else None
         )
-        await memory.save_read_cursor(cursor, trace=memory_trace)
         diff = compute_version_diff(ev, cursor, thresholds=app.state.thresholds)
         return sanitize_public_payload({
             "cursor": cursor.model_dump(mode="json"),
@@ -407,26 +484,16 @@ def create_app(
         ev = corpus.get_event(body.event_id)
         if ev is None:
             raise HTTPException(status_code=404, detail=f"EVENT_NOT_FOUND:{body.event_id}")
+        if getattr(ev, "review_state", None):
+            raise HTTPException(status_code=409, detail=f"EVENT_REVIEW_GATED:{ev.id}:{ev.review_state}")
         key = (user_id, ev.id)
         if key not in app.state.cursor_undo:
             raise HTTPException(status_code=404, detail="UNDO_SNAPSHOT_NOT_FOUND")
-        prev_raw = app.state.cursor_undo.pop(key)
+        prev_raw = app.state.cursor_undo[key]
         memory_trace: list[dict[str, Any]] = []
         if prev_raw is None:
-            # Remove only this event's cursor variable by resetting via delete/save?
-            # OpenJiuwen VariableManager does not expose single-key delete in 0.1.20.post1,
-            # so record a cleared empty snapshot or preserve via user data export minus this event.
-            current_data = await memory.export_user_data(user_id)
-            keep_cursors = [
-                c for c in (current_data.get("read_cursors") or [])
-                if c.get("event_id") != ev.id
-            ]
-            await memory.delete_user_data(user_id)
-            for item in keep_cursors:
-                try:
-                    await memory.save_read_cursor(ReadCursor.model_validate(item), trace=memory_trace)
-                except ValueError:
-                    continue
+            await memory.delete_read_cursor(user_id, ev.id, trace=memory_trace)
+            app.state.cursor_undo.pop(key, None)
             diff = compute_version_diff(ev, None, thresholds=app.state.thresholds)
             return sanitize_public_payload({
                 "restored": True,
@@ -438,6 +505,7 @@ def create_app(
             })
         restored = ReadCursor.model_validate(prev_raw)
         await memory.save_read_cursor(restored, trace=memory_trace)
+        app.state.cursor_undo.pop(key, None)
         diff = compute_version_diff(ev, restored, thresholds=app.state.thresholds)
         return sanitize_public_payload({
             "restored": True,
@@ -472,6 +540,9 @@ def create_app(
             ev = corpus.get_event(event_id)
             if ev is None:
                 skipped.append({"event_id": event_id, "reason": "unknown_event"})
+                continue
+            if getattr(ev, "review_state", None):
+                skipped.append({"event_id": event_id, "reason": "review_gated"})
                 continue
             snapshot = None
             if entry.get("up_to_report_id") or entry.get("up_to_source_name"):
@@ -529,6 +600,7 @@ def create_app(
                 ),
             )
             await memory.save_read_cursor(cursor, trace=memory_trace)
+            app.state.cursor_undo.pop((user_id, ev.id), None)
             imported.append(cursor.model_dump(mode="json"))
         return sanitize_public_payload({
             "consent": True,
@@ -569,6 +641,20 @@ def create_app(
         ev = corpus.get_event(event_id)
         if ev is None:
             raise HTTPException(status_code=404, detail=f"EVENT_NOT_FOUND:{event_id}")
+        review_state = getattr(ev, "review_state", None)
+        if review_state:
+            return sanitize_public_payload({
+                "event_id": ev.id,
+                "review_state": review_state,
+                "html": "",
+                "annotations": [],
+                "claims": [],
+                "cursor": None,
+                "diff": None,
+                "report_ids_preserved": [],
+                "rail_trace": [],
+                "memory_trace": [],
+            })
         memory_trace: list[dict[str, Any]] = []
         cursor = await memory.get_read_cursor(user, event_id, trace=memory_trace)
         cap = max(1, min(3, int(max_annotations)))
@@ -596,6 +682,13 @@ def create_app(
     @app.post("/api/companion/qa")
     async def qa(request: Request, body: QARequest) -> dict[str, Any]:
         user_id = _resolve_user(request)
+        if body.event_id:
+            target_ev = corpus.get_event(body.event_id)
+            if target_ev is not None and getattr(target_ev, "review_state", None):
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"EVENT_REVIEW_GATED:{target_ev.id}:{target_ev.review_state}",
+                )
         if not system.llm_configured:
             raise HTTPException(
                 status_code=503,
@@ -703,10 +796,10 @@ def create_app(
     @app.delete("/api/companion/memory")
     async def delete_memory(request: Request) -> dict[str, Any]:
         user_id = _resolve_user(request)
+        data = await memory.delete_user_data(user_id)
         stale_keys = [k for k in app.state.cursor_undo if k[0] == user_id]
         for k in stale_keys:
             app.state.cursor_undo.pop(k, None)
-        data = await memory.delete_user_data(user_id)
         return sanitize_public_payload(data)
 
     # ------------------------------------------------------------------ #

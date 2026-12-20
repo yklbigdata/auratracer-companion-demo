@@ -810,6 +810,8 @@ class CompanionAgentSystem:
         memory_trace: list[dict[str, Any]] = []
         resolved_event_id = self._resolve_event_id(question, event_id)
         event = self.corpus.get_event(resolved_event_id) if resolved_event_id else None
+        if event is not None and getattr(event, "review_state", None):
+            raise ValueError(f"EVENT_REVIEW_GATED:{resolved_event_id}:{event.review_state}")
         conversation_id = conversation_id or session_id or f"{user_id}-{uuid.uuid4().hex[:8]}"
 
         cursor = None
@@ -1092,6 +1094,8 @@ async def build_briefing(
         "unchanged_since_read": 3,
     }
     for ev in corpus.list_events(limit=limit):
+        if getattr(ev, "review_state", None):
+            continue
         cursor = await memory.get_read_cursor(user_id, ev.id, trace=local_trace)
         diff = compute_version_diff(ev, cursor, thresholds=thresholds)
         top_summary = ""

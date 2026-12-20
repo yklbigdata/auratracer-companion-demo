@@ -316,6 +316,11 @@ def normalize_event(raw: dict[str, Any]) -> EventRecord:
         language_counts=dict(data.get("language_counts") or {}),
         daily_reports=dict(data.get("daily_reports") or {}),
         ai_relevant=bool(data.get("ai_relevant", True)),
+        review_state=(
+            str(data.get("review_state")).strip() or None
+            if data.get("review_state")
+            else None
+        ),
     )
 
 

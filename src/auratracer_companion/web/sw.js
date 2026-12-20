@@ -5,12 +5,12 @@
  * - Static app shell uses cache-first with network fallback; navigations use
  *   network-first falling back to the cached shell.
  */
-const CACHE_VERSION = 'companion-shell-v8-1';
+const CACHE_VERSION = 'companion-shell-v8-2';
 const APP_SHELL = [
   '/',
   '/manifest.json',
-  '/static/app.css',
-  '/static/app.js',
+  '/static/app.css?v=v8-2',
+  '/static/app.js?v=v8-2',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
 ];
@@ -27,7 +27,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((key) => key !== CACHE_VERSION).map((key) => caches.delete(key))
+        keys
+          .filter((key) => key.startsWith('companion-shell-') && key !== CACHE_VERSION)
+          .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())
   );
@@ -62,8 +64,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_VERSION).then((cache) => cache.put('/index.html', copy)).catch(() => {});
+          if (response && response.ok && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put('/', copy)).catch(() => {});
+          }
           return response;
         })
         .catch(() => caches.match(request).then((hit) => hit || caches.match('/')))
@@ -71,7 +75,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: cache-first with network fallback + runtime update.
+  // Static JS/CSS: network-first so updated builds never get trapped behind stale SW caches.
+  if (url.pathname.startsWith('/static/')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Other static assets (icons/manifest): cache-first with network fallback.
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;

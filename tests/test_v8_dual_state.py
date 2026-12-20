@@ -35,19 +35,86 @@ def test_cached_qa_is_zero_llm_grounded_and_sanitized(corpus, tmp_path):
 
 
 def test_cached_qa_and_detail_respect_review_state_gate(corpus, tmp_path, monkeypatch):
+    from auratracer_companion.corpus import normalize_event
+
+    # P0-2: raw ingestion must preserve review_state
+    raw_gated = normalize_event({
+        "id": "ce-raw-gated",
+        "title": "已退收测试事件",
+        "summary": "不应外泄的摘要",
+        "category": "models",
+        "review_state": "reviewed_out_of_scope",
+        "reports": [{"id": "r-g1", "title": "来源", "url": "https://example.com/g1", "source_name": "Example", "published": "2026-11-06T00:00:00+00:00"}],
+    })
+    assert raw_gated.review_state == "reviewed_out_of_scope"
+
     ev = corpus.get_event("ce-b529285c262b")
     assert ev is not None
     with _client(corpus, tmp_path) as client:
         monkeypatch.setattr(ev, "review_state", "reviewed_out_of_scope", raising=False)
+        lst = client.get("/api/companion/events?limit=50").json()["events"]
+        gated_row = next(r for r in lst if r["id"] == "ce-b529285c262b")
+        assert gated_row["review_state"] == "reviewed_out_of_scope"
+        assert "summary" not in gated_row and "entities" not in gated_row
+
         cqa = client.get("/api/companion/events/ce-b529285c262b/cached-qa")
         assert cqa.status_code == 200
         assert cqa.json()["review_state"] == "reviewed_out_of_scope"
         assert cqa.json()["items"] == []
+
         detail = client.get("/api/companion/events/ce-b529285c262b")
         assert detail.status_code == 200
-        assert detail.json()["review_state"] == "reviewed_out_of_scope"
-        assert detail.json()["claims"] == []
-        assert detail.json()["event_versions"] == []
+        dj = detail.json()
+        assert dj["review_state"] == "reviewed_out_of_scope"
+        assert dj["claims"] == []
+        assert dj["event_versions"] == []
+        assert "summary" not in dj and "article_sections" not in dj
+
+        ann = client.get("/api/companion/annotate/ce-b529285c262b", headers={"X-Companion-User": "gate-alice"})
+        assert ann.status_code == 200
+        assert ann.json()["html"] == "" and ann.json()["claims"] == []
+
+        assert client.post("/api/companion/read", headers={"X-Companion-User": "gate-alice"}, json={"event_id": "ce-b529285c262b"}).status_code == 409
+        assert client.post("/api/companion/read/undo", headers={"X-Companion-User": "gate-alice"}, json={"event_id": "ce-b529285c262b"}).status_code == 409
+        assert client.post("/api/companion/qa", headers={"X-Companion-User": "gate-alice"}, json={"question": "test", "event_id": "ce-b529285c262b"}).status_code == 409
+
+        sync_res = client.post(
+            "/api/companion/read/sync",
+            headers={"X-Companion-User": "gate-alice"},
+            json={"consent": True, "payload": {"cursors": [{"event_id": "ce-b529285c262b"}]}},
+        ).json()
+        assert sync_res["imported_count"] == 0
+        assert sync_res["skipped"][0]["reason"] == "review_gated"
+
+        br = client.get("/api/companion/briefing?limit=50", headers={"X-Companion-User": "gate-alice"}).json()
+        assert all(e["event_id"] != "ce-b529285c262b" for e in br["entries"])
+
+
+def test_first_undo_preserves_other_events_and_uses_canonical_latest(corpus, tmp_path):
+    headers = {"X-Companion-User": "undo-preserve-alice"}
+    with _client(corpus, tmp_path) as client:
+        all_evs = client.get("/api/companion/events?limit=5").json()["events"]
+        assert len(all_evs) >= 2
+        ev1, ev2 = all_evs[0]["id"], all_evs[1]["id"]
+
+        r1 = client.post("/api/companion/read", headers=headers, json={"event_id": ev1})
+        assert r1.status_code == 200
+        # Verify canonical latest version matches event_versions[-1]
+        ev1_detail = client.get(f"/api/companion/events/{ev1}").json()
+        if ev1_detail["event_versions"]:
+            assert r1.json()["cursor"]["up_to_report_id"] == ev1_detail["event_versions"][-1]["up_to_report_id"]
+
+        # First write to ev2 (prev_raw is None), then undo ev2 -> ev1 MUST survive!
+        r2 = client.post("/api/companion/read", headers=headers, json={"event_id": ev2})
+        assert r2.status_code == 200
+        u2 = client.post("/api/companion/read/undo", headers=headers, json={"event_id": ev2})
+        assert u2.status_code == 200
+        assert u2.json()["cursor"] is None
+
+        exp = client.get("/api/companion/memory/export", headers=headers).json()
+        kept_ids = {c["event_id"] for c in exp["cursors"]}
+        assert ev1 in kept_ids
+        assert ev2 not in kept_ids
 
 
 def test_read_cursor_and_undo_restore_previous_snapshot(corpus, tmp_path):
