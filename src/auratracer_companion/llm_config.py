@@ -50,6 +50,12 @@ SUBQ_REASONING_EFFORT = "low"
 SUBQ_TEMPERATURE = 1
 SUBQ_MAX_TOKENS = 16384
 
+ANTDIGITAL_PROVIDER = "antdigital"
+ANTDIGITAL_MODEL = "ling-3.2-air"
+ANTDIGITAL_BASE_URL = "https://maas-api.antdigital.com/v1"
+ANTDIGITAL_TEMPERATURE = 0.2
+ANTDIGITAL_MAX_TOKENS = 4096
+
 
 class LLMNotConfiguredError(RuntimeError):
     """Raised when a live LLM is requested without SUBQ_API_KEY."""
@@ -90,16 +96,34 @@ def load_llm_config(
     usage_ledger_path: str | Path | None = None,
 ) -> LLMConfig:
     source = env if env is not None else os.environ
-    api_key = str(source.get("SUBQ_API_KEY") or "").strip()
-    base_url = str(source.get("SUBQ_BASE_URL") or SUBQ_BASE_URL).strip()
-    model_name = str(source.get("SUBQ_MODEL") or SUBQ_MODEL).strip()
     data_dir = str(source.get("COMPANION_DATA_DIR") or "").strip()
     fallback_ledger = (
         Path(data_dir) / "demo-usage.jsonl" if data_dir else DEFAULT_USAGE_LEDGER
     )
     ledger = str(usage_ledger_path or source.get("COMPANION_USAGE_LEDGER") or fallback_ledger)
+
+    explicit_provider = str(source.get("COMPANION_LLM_PROVIDER") or "").strip().lower()
+    maas_key = str(source.get("MAAS_API_KEY") or "").strip()
+    subq_key = str(source.get("SUBQ_API_KEY") or "").strip()
+
+    if explicit_provider == ANTDIGITAL_PROVIDER or (maas_key and explicit_provider != "subq"):
+        base_url = str(source.get("COMPANION_LLM_BASE_URL") or ANTDIGITAL_BASE_URL).strip()
+        model_name = str(source.get("COMPANION_LLM_MODEL") or ANTDIGITAL_MODEL).strip()
+        return LLMConfig(
+            provider=ANTDIGITAL_PROVIDER,
+            api_key=maas_key,
+            base_url=base_url,
+            model_name=model_name,
+            reasoning_effort="none",
+            temperature=ANTDIGITAL_TEMPERATURE,
+            max_tokens=ANTDIGITAL_MAX_TOKENS,
+            usage_ledger_path=ledger,
+        )
+
+    base_url = str(source.get("SUBQ_BASE_URL") or SUBQ_BASE_URL).strip()
+    model_name = str(source.get("SUBQ_MODEL") or SUBQ_MODEL).strip()
     return LLMConfig(
-        api_key=api_key,
+        api_key=subq_key,
         base_url=base_url,
         model_name=model_name,
         usage_ledger_path=ledger,
@@ -107,17 +131,22 @@ def load_llm_config(
 
 
 def _build_request_config(config: LLMConfig) -> ModelRequestConfig:
+    reasoning = (
+        ReasoningConfig(mode="disabled")
+        if config.provider == ANTDIGITAL_PROVIDER
+        else ReasoningConfig(mode="enabled", effort=config.reasoning_effort)
+    )
     return ModelRequestConfig(
         model_name=config.model_name,
         temperature=config.temperature,
         max_tokens=config.max_tokens,
-        reasoning=ReasoningConfig(mode="enabled", effort=config.reasoning_effort),
+        reasoning=reasoning,
     )
 
 
 def _build_client_config(config: LLMConfig) -> ModelClientConfig:
     return ModelClientConfig(
-        client_id="auratracer-companion-subq",
+        client_id=f"auratracer-companion-{config.provider}",
         client_provider="openai",
         api_key=config.api_key,
         api_base=config.base_url,
