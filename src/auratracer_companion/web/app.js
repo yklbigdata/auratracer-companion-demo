@@ -1,32 +1,217 @@
-/* 智迹闻 · AuraTracer v8「群青纪要 · Editorial Monograph」双态前端
+/* 智迹闻 · AuraTracer v9「群青纪要 · Editorial Monograph」双态前端
  * Vanilla ES module, ZERO build step, ZERO external CDN.
  * Talks strictly to local FastAPI /api/companion/* & /health endpoints.
+ * v9: Scheme A inline publisher pills + evidence popover/bottom sheet,
+ *     40-cap important-only briefing, 30px status ribbon + 720px model drawer,
+ *     AI Opportunities & CFP hub with client-side .ics export.
  */
+
+import {
+  BRIEFING_MAX_IMPORTANT,
+  SOURCE_FILTER_DEFS,
+  BRIEFING_CADENCES,
+  BRIEFING_DENSITIES,
+  OPP_CATEGORIES,
+  sourceCategory,
+  sourceCategoryCounts,
+  sourceRoleBadge,
+  shortPublisher,
+  resolveCiteEntries,
+  buildCitePillLabel,
+  reportExcerpt,
+  selectBriefingImportant,
+  briefingIssueKey,
+  briefingProgress,
+  briefingSourcePreview,
+  benchmarkBadge,
+  compareProviderCosts,
+  buildEnvTemplate,
+  countdownInfo,
+  filterOpportunities,
+  opportunityCategoryCounts,
+  buildIcs,
+} from './v9_logic.js?v=v9-1';
 
 const READING_KEY = 'auratracer-reading-v1';
 const MIGRATED_KEY = 'auratracer_migrated_v1';
+const BRIEFING_PROGRESS_KEY = 'auratracer-briefing-progress-v1';
+const OPP_SUBMISSIONS_KEY = 'auratracer-opportunity-submissions-v1';
+const OPP_SAVED_KEY = 'auratracer-opportunity-saved-v1';
 const DEFAULT_EVENT_ID = 'ce-b529285c262b';
 const IT_HOME_READ_AT = '2026-11-06T12:00:00+00:00';
 const VALID_USER_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+const BRIEFING_ISSUE_NO = '042';
+const BRIEFING_MAX_CAP = BRIEFING_MAX_IMPORTANT; // hard cap 40
 
+const ROLE_LABELS = {
+  primary: '一手',
+  reported_evidence: '一线',
+  commentary: '观点',
+  syndicated: '转载',
+  generated_rewrite: '改写',
+  unconfirmed: '待核',
+};
+
+const OPP_CAT_LABELS = {
+  contest: '竞赛',
+  hackathon: '黑客松',
+  cfp: 'CFP 征稿',
+  event: '会议与活动',
+  compute: '算力与资助',
+};
+
+// ---------------------------------------------------------------------------
+// Demo model directory (clearly labelled 示意数据 · guanlan model_body fields)
+// ---------------------------------------------------------------------------
 const DEMO_MODELS = [
-  { id: 'o3-pro', name: 'OpenAI o3-pro', org: 'OpenAI', ctx: '200K · 文/图', score: '86.4', price: '输入 ¥145 / 输出 ¥580', change: '批处理缓存延至 24h', alert: true, open: false, tab: 'composite', followed: true },
-  { id: 'seed-2-2', name: 'Seed 2.2 Turbo', org: '字节跳动', ctx: '256K · 文/图', score: '84.2', price: '输入 ¥6.0 / 输出 ¥18.0', change: '较上周 +2.1', alert: false, open: false, tab: 'composite', followed: true },
-  { id: 'mistral-5', name: 'Mistral 5 Flash', org: 'Mistral AI', ctx: '1M · 文/图', score: '81.7', price: '输入 ¥3.5 / 输出 ¥10.5', change: '接入首批云平台', alert: false, open: false, tab: 'eval', followed: false },
-  { id: 'deepseek-v4', name: 'DeepSeek-V4', org: 'DeepSeek', ctx: '128K · 文/代码', score: '80.9', price: '开源权重 · ¥2.0 起', change: '补充复现误差表', alert: false, open: true, tab: 'eval', followed: true },
-  { id: 'claude-4', name: 'Claude 4 Sonnet', org: 'Anthropic', ctx: '200K · 文/图', score: '80.3', price: '输入 ¥21.5 / 输出 ¥108', change: '无近期变动', alert: false, open: false, tab: 'composite', followed: false },
-  { id: 'jev-1-16', name: 'Jev 1.16', org: '开源社区', ctx: '64K · 文本', score: '—', price: '开源权重', change: '12-16 刚发布 · 待测', alert: false, open: true, tab: 'recent', followed: false },
+  {
+    id: 'deepseek-v4', name: 'DeepSeek-V4', org: 'DeepSeek', ctx: '128K · 文/代码', score: '80.9',
+    price: '¥2.0 起 / M', change: '补充复现误差表', alert: false, open: true, tab: 'eval', followed: true,
+    releaseDate: '2026-11-28', independentUrl: '/models/deepseek-v4/',
+    description: '开源权重通用与代码主力模型（复用 model_body.html 全部原生字段 · 示意数据）',
+    currency: '¥', inputPrice: 2.00, outputPrice: 8.00,
+    baseUrl: 'https://api.deepseek.com/v1', modelId: 'deepseek-chat',
+    providers: [
+      { name: 'DeepSeek 官方 API', inputPrice: 2.00, outputPrice: 8.00, currency: '¥' },
+      { name: '第三方托管 B', note: '标注非官方', inputPrice: 2.40, outputPrice: 9.60, currency: '¥' },
+      { name: '某云企业版', note: '缺缓存报价', inputPrice: null, outputPrice: null, currency: '¥' },
+    ],
+    benchmarks: [
+      { name: 'SWE-bench Verified (2026)', category: '代码', score: '71.4%', n: 14, percentile: 84, source: '官方评测', date: '12-02' },
+      { name: 'AIME 2026 (pass@1)', category: '数学', score: '88.0%', n: 12, percentile: 79, source: '第三方复现', date: '12-06' },
+      { name: 'FrontierCode 2.0', category: '代码', score: '39.2%', n: 3, percentile: null, source: '社区评测', date: '12-12' },
+      { name: 'LongBench v2', category: '长文本', score: '62.5%', n: 8, percentile: 72, source: '第三方复现', date: '12-10' },
+      { name: 'GPQA Diamond', category: '推理', score: '68.9%', n: 9, percentile: 71, source: '第三方复现', date: '12-09' },
+    ],
+    community: {
+      n: 12, positive: 7, mixed: 3, negative: 2, tags: ['代码', '长文本', '工具调用'],
+      reviews: [
+        { author: 'X · @dev_lin', platform: 'X', date: '12-14', tag: '代码', tagText: '代码 · 工具调用', sentiment: '正面', text: '在多文件重构下函数签名一致性稳定，但超长上下文偶发重复检查，建议配合显式测试门禁。', url: 'https://x.com/' },
+        { author: 'X · @eval_notes', platform: 'X', date: '12-13', tag: '长文本', tagText: '长文本', sentiment: '混合', text: '128K 上下文内检索尚可，极长输入成本仍需按实际调用频次测算。', url: 'https://x.com/' },
+        { author: '社区评测汇总', platform: '社区', date: '12-12', tag: '工具调用', tagText: '工具调用', sentiment: '负面', text: '复杂工具链下偶发格式漂移，需要额外重试与校验层。', url: 'https://example.com/' },
+      ],
+    },
+  },
+  {
+    id: 'o3-pro', name: 'OpenAI o3-pro', org: 'OpenAI', ctx: '200K · 文/图', score: '86.4',
+    price: '输入 ¥145 / 输出 ¥580', change: '批处理缓存延至 24h', alert: true, open: false, tab: 'composite', followed: true,
+    releaseDate: '2026-11-18', independentUrl: '/models/openai-o3-pro/',
+    description: '高推理预算通用模型，面向复杂科学与代码任务（示意数据）',
+    currency: '¥', inputPrice: 145, outputPrice: 580,
+    baseUrl: 'https://api.openai.com/v1', modelId: 'o3-pro',
+    providers: [
+      { name: 'OpenAI 官方 API', inputPrice: 145, outputPrice: 580, currency: '¥' },
+      { name: '第三方托管 A', note: '标注非官方', inputPrice: 158, outputPrice: 632, currency: '¥' },
+    ],
+    benchmarks: [
+      { name: 'GPQA Diamond', category: '推理', score: '85.2%', n: 9, percentile: 88, source: '官方评测', date: '11-20' },
+      { name: 'SWE-bench Verified (2026)', category: '代码', score: '74.1%', n: 7, percentile: 86, source: '第三方复现', date: '11-24' },
+      { name: 'AIME 2026 (pass@1)', category: '数学', score: '91.4%', n: 3, percentile: null, source: '社区评测', date: '12-01' },
+    ],
+    community: {
+      n: 8, positive: 4, mixed: 2, negative: 2, tags: ['推理', '代码'],
+      reviews: [
+        { author: 'X · @sci_bench', platform: 'X', date: '12-11', tag: '推理', tagText: '推理', sentiment: '正面', text: '多步科学推理链条完整，适合高价值离线任务。', url: 'https://x.com/' },
+        { author: '社区评测汇总', platform: '社区', date: '12-09', tag: '代码', tagText: '代码', sentiment: '负面', text: '单价偏高，日常代码补全性价比一般。', url: 'https://example.com/' },
+      ],
+    },
+  },
+  {
+    id: 'seed-2-2', name: 'Seed 2.2 Turbo', org: '字节跳动', ctx: '256K · 文/图', score: '84.2',
+    price: '输入 ¥6.0 / 输出 ¥18.0', change: '较上周 +2.1', alert: false, open: false, tab: 'composite', followed: true,
+    releaseDate: '2026-11-25', independentUrl: '/models/seed-2-2-turbo/',
+    description: '长上下文中英双语模型，性价比均衡（示意数据）',
+    currency: '¥', inputPrice: 6.0, outputPrice: 18.0,
+    baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', modelId: 'seed-2.2-turbo',
+    providers: [
+      { name: '火山方舟官方', inputPrice: 6.0, outputPrice: 18.0, currency: '¥' },
+      { name: '第三方托管 B', note: '标注非官方', inputPrice: 7.2, outputPrice: 21.6, currency: '¥' },
+    ],
+    benchmarks: [
+      { name: 'C-Eval 2.0', category: '推理', score: '82.6%', n: 11, percentile: 80, source: '官方评测', date: '11-28' },
+      { name: 'LongBench v2', category: '长文本', score: '66.2%', n: 6, percentile: 77, source: '第三方复现', date: '12-03' },
+      { name: 'SWE-bench Verified (2026)', category: '代码', score: '61.8%', n: 4, percentile: null, source: '社区评测', date: '12-07' },
+    ],
+    community: {
+      n: 10, positive: 5, mixed: 3, negative: 2, tags: ['长文本', '中文'],
+      reviews: [
+        { author: 'X · @cn_llm', platform: 'X', date: '12-12', tag: '长文本', tagText: '长文本', sentiment: '正面', text: '中文长文档摘要稳定，价格友好。', url: 'https://x.com/' },
+        { author: '社区评测汇总', platform: '社区', date: '12-10', tag: '长文本', tagText: '长文本', sentiment: '混合', text: '长上下文后段召回略有衰减。', url: 'https://example.com/' },
+      ],
+    },
+  },
+  {
+    id: 'mistral-5', name: 'Mistral 5 Flash', org: 'Mistral AI', ctx: '1M · 文/图', score: '81.7',
+    price: '输入 ¥3.5 / 输出 ¥10.5', change: '接入首批云平台', alert: false, open: false, tab: 'eval', followed: false,
+    releaseDate: '2026-11-21', independentUrl: '/models/mistral-5-flash/',
+    description: '超长上下文轻量推理模型，适合批量文档流水线（示意数据）',
+    currency: '¥', inputPrice: 3.5, outputPrice: 10.5,
+    baseUrl: 'https://api.mistral.ai/v1', modelId: 'mistral-5-flash',
+    providers: [
+      { name: 'Mistral 官方 API', inputPrice: 3.5, outputPrice: 10.5, currency: '¥' },
+      { name: '第三方托管 C', note: '标注非官方', inputPrice: 4.2, outputPrice: 12.6, currency: '¥' },
+    ],
+    benchmarks: [
+      { name: 'MMLU-Pro', category: '推理', score: '78.4%', n: 13, percentile: 74, source: '第三方复现', date: '12-04' },
+      { name: 'LongBench v2', category: '长文本', score: '70.1%', n: 5, percentile: 83, source: '第三方复现', date: '12-08' },
+      { name: 'HumanEval+', category: '代码', score: '81.0%', n: 3, percentile: null, source: '社区评测', date: '12-11' },
+    ],
+    community: {
+      n: 7, positive: 3, mixed: 2, negative: 2, tags: ['长文本', '代码'],
+      reviews: [
+        { author: 'X · @docpipe', platform: 'X', date: '12-13', tag: '长文本', tagText: '长文本', sentiment: '正面', text: '百万上下文流水线吞吐表现稳定。', url: 'https://x.com/' },
+        { author: '社区评测汇总', platform: '社区', date: '12-10', tag: '代码', tagText: '代码', sentiment: '负面', text: '复杂代码修复时容易遗漏边界条件。', url: 'https://example.com/' },
+      ],
+    },
+  },
+  {
+    id: 'claude-4', name: 'Claude 4 Sonnet', org: 'Anthropic', ctx: '200K · 文/图', score: '80.3',
+    price: '输入 ¥21.5 / 输出 ¥108', change: '无近期变动', alert: false, open: false, tab: 'composite', followed: false,
+    releaseDate: '2026-10-30', independentUrl: '/models/claude-4-sonnet/',
+    description: '长文写作与代码审查模型，工具调用稳健（示意数据）',
+    currency: '¥', inputPrice: 21.5, outputPrice: 108,
+    baseUrl: 'https://api.anthropic.com/v1', modelId: 'claude-4-sonnet',
+    providers: [
+      { name: 'Anthropic 官方 API', inputPrice: 21.5, outputPrice: 108, currency: '¥' },
+      { name: '第三方托管 A', note: '标注非官方', inputPrice: 23.5, outputPrice: 118, currency: '¥' },
+    ],
+    benchmarks: [
+      { name: 'SWE-bench Verified (2026)', category: '代码', score: '73.2%', n: 10, percentile: 82, source: '官方评测', date: '11-15' },
+      { name: 'GPQA Diamond', category: '推理', score: '74.6%', n: 8, percentile: 76, source: '第三方复现', date: '11-29' },
+      { name: 'AIME 2026 (pass@1)', category: '数学', score: '64.0%', n: 2, percentile: null, source: '社区评测', date: '12-04' },
+    ],
+    community: {
+      n: 11, positive: 6, mixed: 3, negative: 2, tags: ['代码', '长文本'],
+      reviews: [
+        { author: 'X · @review_bot', platform: 'X', date: '12-12', tag: '代码', tagText: '代码', sentiment: '正面', text: '代码评审意见具体，能指出隐藏回归风险。', url: 'https://x.com/' },
+        { author: '社区评测汇总', platform: '社区', date: '12-08', tag: '长文本', tagText: '长文本', sentiment: '混合', text: '长文改写风格自然，但输出价格偏高。', url: 'https://example.com/' },
+      ],
+    },
+  },
+  {
+    id: 'jev-1-16', name: 'Jev 1.16', org: '开源社区', ctx: '64K · 文本', score: '—',
+    price: '开源权重 · 价格待核', change: '12-16 刚发布 · 待测', alert: false, open: true, tab: 'recent', followed: false,
+    releaseDate: '2026-12-16', independentUrl: '/models/jev-1-16/',
+    description: '刚发布的开源权重模型，评测样本尚不足（示意数据）',
+    currency: '¥', inputPrice: null, outputPrice: null,
+    baseUrl: 'https://huggingface.co/', modelId: 'jev-1.16',
+    providers: [
+      { name: '社区权重自托管', note: '缺托管报价', inputPrice: null, outputPrice: null, currency: '¥' },
+    ],
+    benchmarks: [
+      { name: 'MMLU-Pro (社区初测)', category: '推理', score: '—', n: 2, percentile: null, source: '社区评测', date: '12-16' },
+      { name: 'HumanEval+ (社区初测)', category: '代码', score: '—', n: 1, percentile: null, source: '社区评测', date: '12-16' },
+    ],
+    community: {
+      n: 2, positive: 1, mixed: 1, negative: 0, tags: ['推理'],
+      reviews: [
+        { author: 'X · @oss_watch', platform: 'X', date: '12-16', tag: '推理', tagText: '推理', sentiment: '混合', text: '权重已放出，复现脚本仍在补齐。', url: 'https://x.com/' },
+      ],
+    },
+  },
 ];
 
-const DEMO_APPS = [
-  { id: 'claude-code', name: 'Claude Code', org: 'Anthropic', cat: '编程', date: '12-18', desc: '终端原生代码代理，支持跨文件重构与测试闭环。', url: 'https://www.anthropic.com' },
-  { id: 'cursor', name: 'Cursor', org: 'Anysphere', cat: '编程', date: '12-16', desc: '基于代码库索引的桌面 AI 编辑器与多文件补全。', url: 'https://www.cursor.com' },
-  { id: 'perplexity', name: 'Perplexity', org: 'Perplexity AI', cat: '检索', date: '12-15', desc: '实时联网问答引擎，每条结论附来源域名与引证。', url: 'https://www.perplexity.ai' },
-  { id: 'notebooklm', name: 'NotebookLM', org: 'Google', cat: '研究', date: '12-14', desc: '锁定上传文档来源的笔记助手，支持原文回跳核对。', url: 'https://notebooklm.google' },
-  { id: 'readwise', name: 'Readwise Reader', org: 'Readwise', cat: '阅读', date: '12-12', desc: '稍后阅读与 RSS 工作台，支持高亮同步与批注导出。', url: 'https://readwise.io/read' },
-  { id: 'folo', name: 'Folo', org: 'RSS3 / DIYgod', cat: '订阅', date: '12-11', desc: '开源跨平台信息阅读器，聚合 RSS 与多形态信源。', url: 'https://follow.is' },
-];
-
+// 8 official API providers (slimmed into the 30px expandable Status Ribbon)
 const DEMO_SERVICES = [
   { id: 'openai', name: 'OpenAI API', status: '正常', verified: '14:00', note: '近期无未恢复事故', comps: [['Chat & Responses API', '正常'], ['Batch API', '正常']], url: 'https://status.openai.com', followed: true },
   { id: 'anthropic', name: 'Anthropic API', status: '正常', verified: '14:00', note: '09:15 延迟已恢复', comps: [['Messages API', '正常'], ['Claude Console', '正常']], url: 'https://status.anthropic.com', followed: true },
@@ -38,14 +223,186 @@ const DEMO_SERVICES = [
   { id: 'groq', name: 'Groq Cloud', status: '正常', verified: '13:56', note: '近期无未恢复事故', comps: [['Inference API', '正常'], ['Batch Queue', '正常']], url: 'https://groqstatus.com', followed: false },
 ];
 
-const ROLE_LABELS = {
-  primary: '一手',
-  reported_evidence: '一线',
-  commentary: '观点',
-  syndicated: '转载',
-  generated_rewrite: '改写',
-  unconfirmed: '待核',
-};
+// 12 clearly-labelled demo opportunities (4 竞赛 / 3 黑客松 / 2 CFP 征稿 / 2 会议与活动 / 1 算力与资助)
+const DEMO_OPPORTUNITIES = [
+  {
+    id: 'openjiuwen-hackathon-2026', cat: 'hackathon', title: 'openJiuwen 智能体创新大赛（初赛）',
+    organizer: '华为云 & openJiuwen 社区', mode: 'online', format: '线上 · 个人/团队',
+    deadline: '2026-12-27T16:00:00Z', deadlineLabel: '2026-12-27 24:00（北京时间）',
+    statusVerb: '可报名', reward: '奖池 ¥50 万 + 云券',
+    tags: ['Agent', '工作流', '记忆与工具调用', 'Apache-2.0'],
+    requirement: '提交可复现部署的开源 DEMO 与技术文档，面向高校与社会开发者开放。',
+    tier: 1, tierLabel: '官方来源 · 核验于 12-20',
+    url: 'https://github.com/openJiuwen-ai',
+  },
+  {
+    id: 'acl-2027-cfp', cat: 'cfp', title: 'ACL 2027 · NLP 与多智能体评测 Track',
+    organizer: 'Association for Computational Linguistics', mode: 'hybrid', format: '学术会议 · 混合',
+    deadline: '2027-01-14T07:59:00Z', deadlineLabel: '2027-01-14 15:59（北京时间）',
+    statusVerb: '可投稿', reward: '顶会主会录用',
+    tags: ['LLM 评测', 'Citation Grounding', 'Agent 安全'],
+    requirement: '双盲审稿格式（8 页正文），附可复现实验代码或评测集链接。',
+    tier: 1, tierLabel: 'Tier 1 官方 CFP · 核验于 12-20',
+    url: 'https://2027.aclweb.org/',
+  },
+  {
+    id: 'anthropic-claude-conjectures', cat: 'compute', title: 'Anthropic Claude Conjectures 生物学验证资助',
+    organizer: 'Anthropic', mode: 'online', format: '开放申请',
+    rolling: true, deadline: null, deadlineLabel: '滚动评审 · 首批窗口至 2027-03', rollingLabel: '长期开放',
+    statusVerb: '开放申请', reward: '$120K 资助 + $100K 额度',
+    tags: ['AI for Science', '基因组学', '湿实验验证'],
+    requirement: '合格学术机构与非营利研究者，需承诺推进实验验证与公开数据共享。',
+    tier: 1, tierLabel: 'Tier 1 官方公告 · 核验于 12-20',
+    url: 'https://www.anthropic.com/',
+  },
+  {
+    id: 'tianchi-modelscope-agent', cat: 'contest', title: '天池 / 魔搭 开源智能体基准挑战赛（示意）',
+    organizer: '阿里云天池 / ModelScope', mode: 'online', format: '线上 · 全球',
+    deadline: '2027-01-08T10:00:00Z', deadlineLabel: '2027-01-08 18:00（北京时间）',
+    statusVerb: '可报名', reward: '奖金池 + 算力券',
+    tags: ['RAG 溯源', '工具调用', '中文长文本'],
+    requirement: '仅存结构化字段与官方入口链接，规则与赛程以主办方页面为准。',
+    tier: 2, tierLabel: 'Tier 2 公开平台 · 核验于 12-20',
+    url: 'https://tianchi.aliyun.com/competition/',
+  },
+  {
+    id: 'datafountain-llm-apps', cat: 'contest', title: 'DataFountain 大模型应用创新赛（示意）',
+    organizer: 'DataFountain', mode: 'online', format: '线上 · 团队',
+    deadline: '2027-01-20T15:59:00Z', deadlineLabel: '2027-01-20 23:59（北京时间）',
+    statusVerb: '可报名', reward: '奖金池 + 算力支持',
+    tags: ['行业应用', '多模态', '可复现'],
+    requirement: '需提交方案说明、可运行原型与合规数据说明；规则以主办方为准。',
+    tier: 2, tierLabel: 'Tier 2 公开平台 · 核验于 12-20',
+    url: 'http://www.datafountain.cn/competitions',
+  },
+  {
+    id: 'ai-safety-redteam-cup', cat: 'contest', title: '全国 AI 安全红队攻防赛（示意）',
+    organizer: '社区安全工作组', mode: 'hybrid', format: '线下 · 混合',
+    deadline: '2026-12-30T15:59:00Z', deadlineLabel: '2026-12-30 23:59（北京时间）',
+    statusVerb: '可报名', reward: '证书 + 专项奖金',
+    tags: ['安全对齐', '越狱评测', 'Agent 防护'],
+    requirement: '提交可复现的评测方法与脱敏报告，禁止针对真实线上服务攻击。',
+    tier: 3, tierLabel: 'Tier 3 社区提交 · 已核验',
+    url: 'https://example.com/ai-safety-cup',
+  },
+  {
+    id: 'multimodal-agent-cup', cat: 'contest', title: '多模态 Agent 工具调用挑战赛（示意）',
+    organizer: 'ModelScope 社区', mode: 'online', format: '线上 · 全球',
+    deadline: '2027-02-01T15:59:00Z', deadlineLabel: '2027-02-01 23:59（北京时间）',
+    statusVerb: '可报名', reward: '算力券 + 展示位',
+    tags: ['多模态', '工具调用', '评测集'],
+    requirement: '提交基准脚本与可复现实验结果，评测集遵循开源协议。',
+    tier: 2, tierLabel: 'Tier 2 公开平台 · 核验于 12-20',
+    url: 'https://modelscope.cn/',
+  },
+  {
+    id: 'emnlp-2027-demo-cfp', cat: 'cfp', title: 'EMNLP 2027 System Demonstrations CFP',
+    organizer: 'EMNLP 2027 Organizing Committee', mode: 'hybrid', format: '学术会议 · 混合',
+    deadline: '2027-02-10T07:59:00Z', deadlineLabel: '2027-02-10 15:59（北京时间）',
+    statusVerb: '可投稿', reward: '系统演示录用',
+    tags: ['系统演示', 'NLP', '可复现'],
+    requirement: '提交系统演示论文与视频链接，说明与现有系统的差异。',
+    tier: 1, tierLabel: 'Tier 1 官方 CFP · 核验于 12-20',
+    url: 'https://example.com/emnlp-2027-demos',
+  },
+  {
+    id: 'lablab-agent-hackathon', cat: 'hackathon', title: 'Lablab AI Agent Hackathon（示意）',
+    organizer: 'Lablab.ai', mode: 'online', format: '线上 · 全球',
+    deadline: '2027-01-05T15:59:00Z', deadlineLabel: '2027-01-05 23:59（北京时间）',
+    statusVerb: '可报名', reward: '云资源券 + 奖项',
+    tags: ['Agent', '快速原型', '演示视频'],
+    requirement: '48 小时内提交可演示原型与项目说明，遵守平台规则。',
+    tier: 2, tierLabel: 'Tier 2 公开平台 · 核验于 12-20',
+    url: 'https://lablab.ai/event',
+  },
+  {
+    id: 'huggingface-open-agent-jam', cat: 'hackathon', title: 'Hugging Face 开源 Agent 创作营（示意）',
+    organizer: 'Hugging Face Community', mode: 'online', format: '线上 · 开源社区',
+    deadline: '2027-01-12T15:59:00Z', deadlineLabel: '2027-01-12 23:59（北京时间）',
+    statusVerb: '可报名', reward: '社区展示 + 算力额度',
+    tags: ['开源权重', 'Space 演示', 'Agent'],
+    requirement: '项目须开源并附可运行 Space 或代码仓库链接。',
+    tier: 2, tierLabel: 'Tier 2 公开平台 · 核验于 12-20',
+    url: 'https://huggingface.co/',
+  },
+  {
+    id: 'icml-2027-conference', cat: 'event', title: 'ICML 2027 国际机器学习大会（示意）',
+    organizer: 'ICML Organizing Committee', mode: 'offline', format: '线下 · 国际会议',
+    deadline: '2027-05-02T23:59:00Z', deadlineLabel: '2027-05-02 23:59（UTC）',
+    statusVerb: '可参会', reward: '主会与 Workshop',
+    tags: ['机器学习', 'Workshop', '论文交流'],
+    requirement: '以主办方官网日程与注册政策为准；本页仅作日历提醒。',
+    tier: 1, tierLabel: 'Tier 1 官方会议 · 核验于 12-20',
+    url: 'https://icml.cc/',
+  },
+  {
+    id: 'waic-2027', cat: 'event', title: 'WAIC 2027 世界人工智能大会（示意）',
+    organizer: 'WAIC Organizing Committee', mode: 'offline', format: '线下 · 上海',
+    deadline: '2027-07-04T15:59:00Z', deadlineLabel: '2027-07-04 23:59（北京时间）',
+    statusVerb: '可预约', reward: '论坛与展区',
+    tags: ['产业', '论坛', '展区'],
+    requirement: '参会与展位信息以主办方公告为准。',
+    tier: 1, tierLabel: 'Tier 1 官方公告 · 核验于 12-20',
+    url: 'https://www.worldaic.com.cn/',
+  },
+];
+
+function emptyLocal() { return { schema: READING_KEY, read: {}, saved: {} }; }
+
+function loadLocalReading() {
+  try {
+    const raw = localStorage.getItem(READING_KEY);
+    if (!raw) return emptyLocal();
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.schema === READING_KEY && parsed.read && parsed.saved) return parsed;
+  } catch { /* ignore corrupt */ }
+  return emptyLocal();
+}
+
+function saveLocalReading(next) {
+  state.localReading = next;
+  try { localStorage.setItem(READING_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+}
+
+function loadBriefingProgress() {
+  const empty = { schema: BRIEFING_PROGRESS_KEY, issues: {} };
+  try {
+    const raw = localStorage.getItem(BRIEFING_PROGRESS_KEY);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.schema === BRIEFING_PROGRESS_KEY && parsed.issues && typeof parsed.issues === 'object') return parsed;
+  } catch { /* ignore corrupt */ }
+  return empty;
+}
+
+function saveBriefingProgress(next) {
+  state.briefingProgress = next;
+  try { localStorage.setItem(BRIEFING_PROGRESS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+}
+
+function loadOppSubmissions() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(OPP_SUBMISSIONS_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch { return []; }
+}
+
+function saveOppSubmissions(next) {
+  state.oppsSubmissions = next;
+  try { localStorage.setItem(OPP_SUBMISSIONS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+}
+
+function loadOppSaved() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(OPP_SAVED_KEY) || '[]');
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch { return new Set(); }
+}
+
+function saveOppSaved(next) {
+  state.oppsSaved = next;
+  try { localStorage.setItem(OPP_SAVED_KEY, JSON.stringify(Array.from(next))); } catch { /* ignore */ }
+}
 
 const state = {
   user: null, // null = Guest; string = Authenticated account ID
@@ -54,11 +411,26 @@ const state = {
   feedQuery: '',
   feedUnreadOnly: false,
   briefingUnreadOnly: false,
+  briefingCadence: 'daily',
+  briefingDensity: 'compact',
+  briefingProgress: loadBriefingProgress(),
   modelsTab: 'composite',
   modelsFollowOnly: false,
-  appsTab: 'dir',
-  appsFollowOnly: false,
-  appsCompareIds: new Set(),
+  modelDrawerId: null,
+  modelDrawerTab: 'overview',
+  modelCompareIds: new Set(),
+  modelCompareOpen: false,
+  modelEvalDim: 'all',
+  modelReviewSentiment: 'all',
+  modelReviewTag: 'all',
+  costCalc: { inputTokens: 2000, outputTokens: 500, dailyCalls: 50 },
+  statusRibbonOpen: false,
+  oppsCategory: 'all',
+  oppsMode: 'all',
+  oppsDeadline: 'all',
+  oppsSubmitOpen: false,
+  oppsSubmissions: loadOppSubmissions(),
+  oppsSaved: loadOppSaved(),
   auditTab: 'channels',
   takeawayMode: 'all', // 'all' | 'new' (NEVER mutates read state)
   roleFilter: 'all',
@@ -78,6 +450,8 @@ const state = {
   byokSession: { baseUrl: '', model: '', apiKey: '' }, // strictly in-memory, NEVER persisted
   evalSummary: null,
   drawerEventId: null,
+  citeCtx: null,
+  citeSheetScrollY: 0,
   tourBusy: false,
   localReading: loadLocalReading(),
 };
@@ -97,23 +471,6 @@ const domainOf = (u) => {
   const m = String(u || '').match(/^https?:\/\/(?:www\.)?([^/:?#]+)/i);
   return m ? m[1].toLowerCase() : '';
 };
-
-function emptyLocal() { return { schema: READING_KEY, read: {}, saved: {} }; }
-
-function loadLocalReading() {
-  try {
-    const raw = localStorage.getItem(READING_KEY);
-    if (!raw) return emptyLocal();
-    const parsed = JSON.parse(raw);
-    if (parsed && parsed.schema === READING_KEY && parsed.read && parsed.saved) return parsed;
-  } catch { /* ignore corrupt */ }
-  return emptyLocal();
-}
-
-function saveLocalReading(next) {
-  state.localReading = next;
-  try { localStorage.setItem(READING_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-}
 
 function toast(msg, isErr = false) {
   const el = $('toast');
@@ -207,12 +564,10 @@ function updateAuthChrome() {
   const btnUnread = $('btn-feed-unread');
   const briefUnread = $('btn-briefing-unread-only');
   const modelsFol = $('btn-models-follow-filter');
-  const appsFol = $('btn-apps-follow-filter');
   if (tabUpdated) tabUpdated.hidden = !isAuth;
   if (btnUnread) btnUnread.hidden = !isAuth;
   if (briefUnread) briefUnread.hidden = !isAuth;
   if (modelsFol) modelsFol.hidden = !isAuth;
-  if (appsFol) appsFol.hidden = !isAuth;
   if ($('audit-guest-wrap')) $('audit-guest-wrap').hidden = isAuth;
   if ($('audit-auth-wrap')) $('audit-auth-wrap').hidden = !isAuth;
   if ($('auth-user-lead') && isAuth) $('auth-user-lead').textContent = `当前账号：${state.user}（阅读、同步与提醒全部免费）`;
@@ -303,6 +658,9 @@ function logout() {
   if ($('qa-audit-trace')) $('qa-audit-trace').textContent = '';
   if ($('auth-opml-result')) $('auth-opml-result').innerHTML = '';
   if ($('login-account-input')) $('login-account-input').value = '';
+  closeCitationPopover();
+  closeCiteSheet({ restoreScroll: false });
+  closeModelDrawer();
   resetChannelUiToDefault();
   updateAuthChrome();
   renderAllCurrent();
@@ -330,6 +688,7 @@ async function refreshActiveAccountData() {
 const VIEWS = ['feed', 'briefing', 'reader', 'qa', 'panorama', 'models', 'apps', 'audit'];
 
 function switchView(view, { push = true } = {}) {
+  if (view === 'opportunities') view = 'apps'; // backward compatibility alias
   if (!VIEWS.includes(view)) view = 'feed';
   state.activeView = view;
   for (const name of VIEWS) {
@@ -511,23 +870,84 @@ function renderFeed() {
 }
 
 // ---------------------------------------------------------------------------
-// G2 / A2: Shared Event Dossier Renderer (P0-1, P0-2, P1-1, P2-2)
+// G2 / A2: Shared Event Dossier Renderer (P0-1, P0-2, P1-1, P2-2, v9 Scheme A)
 // ---------------------------------------------------------------------------
 function fmtInlineText(raw) {
   const escaped = esc(raw || '');
   return escaped.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
 }
 
-function renderCites(cites, singleSource) {
-  if (singleSource || !Array.isArray(cites) || !cites.length) return '';
-  return cites.map((ref) => {
-    const num = ref && ref.num != null ? ref.num : '';
-    const rid = ref && ref.report_id ? String(ref.report_id) : '';
-    if (!num) return '';
-    return rid
-      ? `<a class="sup-ref" href="#report-${esc(rid)}">[${esc(num)}]</a>`
-      : `<span class="sup-ref">[${esc(num)}]</span>`;
-  }).join('');
+function resolveEvidenceReportId(detail, claim) {
+  const reports = Array.isArray(detail?.reports) ? detail.reports : [];
+  const eid = String(claim?.evidence_id || '');
+  if (eid) {
+    const direct = reports.find((r) => String(r.id) === eid);
+    if (direct) return String(direct.id);
+    const peer = reports.find((r) => (
+      (Array.isArray(r.item_ids) && r.item_ids.includes(eid))
+      || (Array.isArray(r.links) && r.links.some((lk) => lk && String(lk.item_id) === eid))
+    ));
+    if (peer) return String(peer.id);
+  }
+  if (claim?.source_name) {
+    const byName = reports.find((r) => r.source_name === claim.source_name);
+    if (byName) return String(byName.id);
+  }
+  return '';
+}
+
+function fallbackSourceIds(detail, max = 2) {
+  const reports = Array.isArray(detail?.reports) ? detail.reports : [];
+  const ordered = [...reports].sort((a, b) => (
+    (a.cite_num ?? 9999) - (b.cite_num ?? 9999)
+    || String(a.published || '').localeCompare(String(b.published || ''))
+  ));
+  const ids = [];
+  for (const rep of ordered) {
+    if (rep.source_role === 'primary' && !ids.includes(String(rep.id))) ids.push(String(rep.id));
+  }
+  for (const rep of ordered) {
+    if (!ids.includes(String(rep.id))) ids.push(String(rep.id));
+  }
+  return ids.slice(0, Math.max(1, max));
+}
+
+function renderCitePill(detail, reportIds, { singleSource = false, fallback = false } = {}) {
+  const reports = Array.isArray(detail?.reports) ? detail.reports : [];
+  const byId = new Map(reports.map((r) => [String(r.id), r]));
+  const entries = [];
+  const seen = new Set();
+  for (const id of reportIds || []) {
+    const rep = byId.get(String(id));
+    if (rep && !seen.has(String(rep.id))) {
+      seen.add(String(rep.id));
+      entries.push(rep);
+    }
+  }
+  if (!entries.length) return '';
+  const label = buildCitePillLabel(entries, { singleSource });
+  const firstShort = shortPublisher(entries[0].source_name);
+  const ico = esc(Array.from(firstShort.replace(/^X·/, ''))[0] || 'S');
+  const ids = entries.map((e) => String(e.id)).join(',');
+  const cls = `cite-inline${singleSource ? ' cite-inline-single' : ''}${fallback ? ' cite-fallback' : ''}`;
+  const display = fallback && !singleSource ? `来源：${buildCitePillLabel(entries)}` : label;
+  const title = fallback
+    ? (singleSource ? '单源提示' : '未映射到具体句子的来源组（段末降级）')
+    : `查看 ${entries.length} 条证据摘录`;
+  return `<button type="button" class="${cls}" data-cite-pill data-cite-event="${esc(detail.id)}" data-cite-reports="${esc(ids)}" aria-haspopup="dialog" title="${esc(title)}">${singleSource ? '' : `<span class="cite-ico" aria-hidden="true">${ico}</span>`}<span>${esc(display)}</span></button>`;
+}
+
+function renderCitesBlock(detail, cites, { evidenceIds = [], singleSource = false } = {}) {
+  const reports = Array.isArray(detail?.reports) ? detail.reports : [];
+  const entries = resolveCiteEntries(cites, reports, evidenceIds);
+  if (!entries.length) return '';
+  return renderCitePill(detail, entries.map((e) => e.id), { singleSource });
+}
+
+function renderFallbackPill(detail, singleSource = false, max = 2) {
+  const ids = fallbackSourceIds(detail, singleSource ? 1 : max);
+  if (!ids.length) return '';
+  return renderCitePill(detail, ids, { singleSource, fallback: true });
 }
 
 function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDrawer = false } = {}) {
@@ -567,6 +987,7 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
   const oldFacts = oldFactsAll.slice(0, 4);
   const caveats = (diff?.caveats || []).slice(0, 3);
   const undoOk = Boolean(state.undoAvailable[detail.id]);
+  const fallbackPill = renderFallbackPill(detail, singleSource, 2);
 
   // Companion top bar (Auth + existing baseline)
   let companionBar = '';
@@ -583,15 +1004,17 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
     </div>`;
   }
 
-  // Block 2: Takeaways (native detail.article_takeaways first; Auth overlays delta without hiding original rows)
+  // Block 2: Takeaways (native detail.article_takeaways first; Scheme A pills replace superscript citations)
   const nativeTakeaways = Array.isArray(detail.article_takeaways) ? detail.article_takeaways : [];
   const takeawayItems = [];
+  const twPill = (tw) => renderCitesBlock(detail, tw.cites, { evidenceIds: tw.evidence_ids, singleSource })
+    || renderFallbackPill(detail, singleSource, 1);
   if (isAuth && hasDiffUpdates) {
     newFacts.forEach((f, idx) => takeawayItems.push(`<li><span class="tag-new">${idx < 2 ? '● 新增' : '新增'}</span><ins class="companion-ann companion-ann-new_fact">${fmtInlineText(factText(f))}</ins></li>`));
     if (state.takeawayMode === 'all') {
       if (nativeTakeaways.length) {
         nativeTakeaways.forEach((tw) => {
-          takeawayItems.push(`<li>${tw.lead ? `<strong class="tw-lead">${esc(tw.lead)}</strong> ` : ''}${fmtInlineText(tw.text)}${renderCites(tw.cites, singleSource)}</li>`);
+          takeawayItems.push(`<li>${tw.lead ? `<strong class="tw-lead">${esc(tw.lead)}</strong> ` : ''}${fmtInlineText(tw.text)}${twPill(tw)}</li>`);
         });
       } else {
         oldFacts.slice(0, 2).forEach((f) => takeawayItems.push(`<li><span class="tag-read">已读</span><small class="companion-ann companion-ann-already_read">${fmtInlineText(factText(f))}</small></li>`));
@@ -599,13 +1022,17 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
     }
   } else if (nativeTakeaways.length) {
     nativeTakeaways.forEach((tw) => {
-      takeawayItems.push(`<li>${tw.lead ? `<strong class="tw-lead">${esc(tw.lead)}</strong> ` : ''}${fmtInlineText(tw.text)}${renderCites(tw.cites, singleSource)}</li>`);
+      takeawayItems.push(`<li>${tw.lead ? `<strong class="tw-lead">${esc(tw.lead)}</strong> ` : ''}${fmtInlineText(tw.text)}${twPill(tw)}</li>`);
     });
   } else {
-    claims.slice(0, 3).forEach((c, i) => takeawayItems.push(`<li>${fmtInlineText(c.text)}${singleSource ? '' : `<span class="sup-ref">[${i + 1}]</span>`}</li>`));
+    claims.slice(0, 3).forEach((c) => {
+      const rid = resolveEvidenceReportId(detail, c);
+      const pill = rid ? renderCitePill(detail, [rid], { singleSource }) : renderFallbackPill(detail, singleSource, 1);
+      takeawayItems.push(`<li>${fmtInlineText(c.text)}${pill}</li>`);
+    });
   }
   if (!takeawayItems.length && detail.summary) {
-    takeawayItems.push(`<li>${fmtInlineText(detail.summary)}</li>`);
+    takeawayItems.push(`<li>${fmtInlineText(detail.summary)}${fallbackPill}</li>`);
   }
 
   // Block 3: KPI strip (native structured.key_figures when present, fallback to corpus stats)
@@ -616,7 +1043,7 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
         const diffNote = Array.isArray(f.reported_values) && f.reported_values.length > 1
           ? `不同口径：${f.reported_values.slice(0, 2).map((rv) => `${rv.source_name || ''} ${rv.value || ''}`).join('；')}`
           : '';
-        return `<div class="kpi"><span class="kpi-label">${esc(f.label || '关键指标')}</span><strong class="kpi-val">${esc(f.value || '—')}${renderCites(f.cites, singleSource)}</strong>${diffNote ? `<span class="kpi-sub">${esc(diffNote)}</span>` : ''}</div>`;
+        return `<div class="kpi"><span class="kpi-label">${esc(f.label || '关键指标')}</span><strong class="kpi-val">${esc(f.value || '—')}${renderCitesBlock(detail, f.cites, { evidenceIds: f.evidence_ids, singleSource })}</strong>${diffNote ? `<span class="kpi-sub">${esc(diffNote)}</span>` : ''}</div>`;
       }).join('')}</section>`
     : `<section class="kpi-strip" aria-label="关键数据">
     <div class="kpi"><span class="kpi-label">收录报道</span><strong class="kpi-val">${esc(reports.length)} 篇</strong><span class="kpi-sub">跨时间完整保留</span></div>
@@ -632,16 +1059,27 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
         const heading = sec.heading && nativeSections.length > 1 ? `<h4 class="ev-article-h">${esc(sec.heading)}</h4>` : '';
         if (sec.kind === 'bullets') {
           const items = Array.isArray(sec.items) ? sec.items : [];
-          return `${heading}<ul class="ev-article-bullets">${items.map((it) => `<li>${it.lead ? `<strong>${esc(it.lead)}</strong> ` : ''}${fmtInlineText(it.text)}${renderCites(it.cites, singleSource)}</li>`).join('')}</ul>`;
+          return `${heading}<ul class="ev-article-bullets">${items.map((it) => {
+            const mapped = renderCitesBlock(detail, it.cites, { evidenceIds: it.evidence_ids, singleSource });
+            return `<li>${it.lead ? `<strong>${esc(it.lead)}</strong> ` : ''}${fmtInlineText(it.text)}${mapped || fallbackPill}</li>`;
+          }).join('')}</ul>`;
         }
         if (sec.kind === 'quote') {
-          return `${heading}<blockquote class="ev-article-quote"><p>${fmtInlineText(sec.text)}${renderCites(sec.cites, singleSource)}</p>${sec.attribution ? `<footer>—— ${esc(sec.attribution)}</footer>` : ''}</blockquote>`;
+          const mapped = renderCitesBlock(detail, sec.cites, { evidenceIds: sec.evidence_ids, singleSource });
+          return `${heading}<blockquote class="ev-article-quote"><p>${fmtInlineText(sec.text)}${mapped || fallbackPill}</p>${sec.attribution ? `<footer>—— ${esc(sec.attribution)}</footer>` : ''}</blockquote>`;
         }
         const sents = Array.isArray(sec.sentences) ? sec.sentences : [];
-        const body = sents.length
-          ? sents.map((sn) => `${fmtInlineText(sn.text)}${renderCites(sn.cites, singleSource)}`).join('')
-          : fmtInlineText(sec.text || '');
-        return `${heading}<p class="ev-article-p">${body}</p>`;
+        if (sents.length) {
+          let anyMapped = false;
+          const body = sents.map((sn) => {
+            const mapped = renderCitesBlock(detail, sn.cites, { evidenceIds: sn.evidence_ids, singleSource });
+            if (mapped) anyMapped = true;
+            return `${fmtInlineText(sn.text)}${mapped}`;
+          }).join('');
+          return `${heading}<p class="ev-article-p">${body}${anyMapped ? '' : fallbackPill}</p>`;
+        }
+        const secMapped = renderCitesBlock(detail, sec.cites, { evidenceIds: sec.evidence_ids, singleSource });
+        return `${heading}<p class="ev-article-p">${fmtInlineText(sec.text || '')}${secMapped || fallbackPill}</p>`;
       }).join('')}</section>`
     : '';
 
@@ -655,7 +1093,8 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
         const rows = Array.isArray(tbl.rows) ? tbl.rows : [];
         return `<figure class="ev-table-fig"><figcaption>${esc(tbl.caption || '数据对照')}${tbl.unit ? ` <span>${esc(tbl.unit)}</span>` : ''}</figcaption><div class="ev-table-scroll"><table class="ev-data-table"><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}${singleSource ? '' : '<th>出处</th>'}</tr></thead><tbody>${rows.map((row) => {
           const cells = Array.isArray(row.cells) ? row.cells : (Array.isArray(row) ? row : []);
-          return `<tr>${cells.map((cell) => `<td>${esc(cell)}</td>`).join('')}${singleSource ? '' : `<td>${renderCites(row.cites, false)}</td>`}</tr>`;
+          const citeHtml = renderCitesBlock(detail, row.cites, { evidenceIds: row.evidence_ids, singleSource }) || fallbackPill;
+          return `<tr>${cells.map((cell) => `<td>${esc(cell)}</td>`).join('')}${singleSource ? '' : `<td>${citeHtml}</td>`}</tr>`;
         }).join('')}</tbody></table></div></figure>`;
       }).join('')}</div>`
     : '';
@@ -675,7 +1114,7 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
     return `<g transform="translate(0,${idx * 28})"><text x="0" y="15" font-size="12" fill="var(--secondary)">${esc(ROLE_LABELS[role] || role)}</text><rect x="110" y="3" width="${w}" height="14" fill="${fill}" rx="1"/><text x="${118 + w}" y="15" font-size="12" font-weight="600" fill="var(--ink)">${count}</text></g>`;
   }).join('');
 
-  // Block 6: Disagreement / caveats / corrections block (native detail.disagreements & detail.corrections + diff)
+  // Block 6: Disagreement / caveats / corrections block
   const nativeDisagreements = Array.isArray(detail.disagreements) && detail.disagreements.length
     ? detail.disagreements
     : (Array.isArray(detail.structured?.disagreements) ? detail.structured.disagreements : []);
@@ -693,9 +1132,9 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
   ].slice(0, 4);
   const disItemsHtml = nativeDisagreements.map((d) => {
     const dClaims = Array.isArray(d.claims) ? d.claims : [];
-    return `<div class="dis-box"><div class="dis-issue">${esc(d.issue || '表述分歧')}</div>${dClaims.map((cl) => `<p class="corr-line">${fmtInlineText(cl.text || '')}${renderCites(cl.cites, singleSource)}${cl.excerpt ? `<span class="dis-excerpt">「${esc(cl.excerpt)}」</span>` : ''}</p>`).join('')}</div>`;
+    return `<div class="dis-box"><div class="dis-issue">${esc(d.issue || '表述分歧')}</div>${dClaims.map((cl) => `<p class="corr-line">${fmtInlineText(cl.text || '')}${renderCitesBlock(detail, cl.cites, { evidenceIds: cl.evidence_ids, singleSource }) || fallbackPill}${cl.excerpt ? `<span class="dis-excerpt">「${esc(cl.excerpt)}」</span>` : ''}</p>`).join('')}</div>`;
   }).join('');
-  const corrItemsHtml = nativeCorrections.map((co) => `<p class="corr-line">更正：${fmtInlineText(co.text || factText(co))}${renderCites(co.cites, singleSource)}</p>`).join('');
+  const corrItemsHtml = nativeCorrections.map((co) => `<p class="corr-line">更正：${fmtInlineText(co.text || factText(co))}${renderCitesBlock(detail, co.cites, { evidenceIds: co.evidence_ids, singleSource })}</p>`).join('');
   const disHtml = (nativeDisagreements.length || nativeCorrections.length || mergedIssues.length)
     ? `<section class="ev-block"><div class="block-head"><h3>分歧、口径提示与更正</h3><span>${singleSource ? '单源提示' : '多源核验'}</span></div>${disItemsHtml}${(nativeCorrections.length || mergedIssues.length) ? `<div class="dis-box">${nativeDisagreements.length ? '' : '<div class="dis-issue">需注意的自报、更正或适用范围前提</div>'}${corrItemsHtml}${mergedIssues.map((cv) => `<p class="corr-line">${esc(factText(cv) || cv.caveat || '')}</p>`).join('')}</div>` : ''}</section>`
     : '';
@@ -718,40 +1157,42 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
     <p class="qa-note">阅读与预置公共缓存问答免费。<br>仅实时追问调用模型：网站默认模型按量计费，自有渠道 BYOK 平台 0 功能费（供应商可能另收费）。</p>
   </section>`;
 
-  // Bibliography (P1-1 native <details>, single-source suppression, P0-2 explicit button ONLY)
+  // v9: 信息来源 Sources (filter chips + Scheme A source rows; single-source degradation)
+  const counts = sourceCategoryCounts(reports);
+  const activeFilter = singleSource ? 'all' : state.roleFilter;
   const filteredReports = reports.filter((r) => {
-    if (singleSource || state.roleFilter === 'all') return true;
-    if (state.roleFilter === 'primary') return r.source_role === 'primary';
-    if (state.roleFilter === 'reported') return r.source_role === 'reported_evidence';
-    if (state.roleFilter === 'analysis') return r.source_role === 'commentary';
-    return true;
+    if (singleSource || activeFilter === 'all') return true;
+    return sourceCategory(r) === activeFilter;
   });
-
+  const singleNote = singleSource
+    ? `<div class="single-source-note">来源：${esc(shortPublisher(reports[0]?.source_name || '来源'))} · 仅 1 个来源，暂无独立佐证</div>`
+    : '';
+  const filterHtml = !singleSource
+    ? `<div class="source-chips" role="group" aria-label="来源类型筛选">
+      ${SOURCE_FILTER_DEFS.map((def) => `<button type="button" class="${activeFilter === def.id ? 'on' : ''}" data-role-filter="${def.id}" aria-pressed="${activeFilter === def.id}">${def.label} ${counts[def.id]}</button>`).join('')}
+    </div>`
+    : '';
   const refsHtml = `<section class="ev-block" id="ev-sources">
-    <div class="block-head"><h3>${singleSource ? '原文来源' : '参考文献'}</h3><span>${singleSource ? '单源收录' : `${reports.length} 篇${isAuth ? ' · 仅点「设为读到这篇」移动游标' : ''}`}</span></div>
-    ${!singleSource ? `<div class="role-tabs" role="group" aria-label="来源角色筛选">
-      <button type="button" class="${state.roleFilter === 'all' ? 'on' : ''}" data-role-filter="all" aria-pressed="${state.roleFilter === 'all'}">全部 ${reports.length}</button>
-      <button type="button" class="${state.roleFilter === 'primary' ? 'on' : ''}" data-role-filter="primary" aria-pressed="${state.roleFilter === 'primary'}">一手官方</button>
-      <button type="button" class="${state.roleFilter === 'reported' ? 'on' : ''}" data-role-filter="reported" aria-pressed="${state.roleFilter === 'reported'}">一线报道</button>
-      <button type="button" class="${state.roleFilter === 'analysis' ? 'on' : ''}" data-role-filter="analysis" aria-pressed="${state.roleFilter === 'analysis'}">解读与评测</button>
-    </div>` : ''}
+    <div class="block-head"><h3>信息来源 Sources</h3><span>${singleSource ? '单源收录' : `${reports.length} 篇${isAuth ? ' · 仅点「设为读到这篇」移动游标' : ''}`}</span></div>
+    <p class="date-meta" style="margin-bottom:10px;">本条内容依据的原始出处，按来源类型标注 · 行内胶囊可查看独立摘录</p>
+    ${singleNote}
+    ${filterHtml}
     <ol class="ref-list">
-      ${filteredReports.map((r, i) => {
+      ${filteredReports.map((r) => {
         const isCursor = isAuth && cursor && (cursor.up_to_report_id === r.id || (!cursor.up_to_report_id && cursorSourceName === r.source_name));
         const excerptList = Array.isArray(r.cited_excerpts) && r.cited_excerpts.length
-          ? r.cited_excerpts.map((ex) => (typeof ex === 'string' ? ex : String(ex.text || ''))).filter(Boolean)
-          : ((r.excerpt || r.snippet) ? [String(r.excerpt || r.snippet)] : []);
-        const roleTxt = ROLE_LABELS[r.source_role] || '报道';
-        const refNum = r.cite_num || (i + 1);
-        return `<li class="ref-row${isCursor ? ' cursor' : ''}" id="report-${esc(r.id)}">
-          ${singleSource ? '<span></span>' : `<span class="ref-num">[${esc(refNum)}]</span>`}
+          ? r.cited_excerpts.map((ex) => (typeof ex === 'string' ? ex : String(ex?.text || ''))).filter(Boolean)
+          : ((r.excerpt || r.summary) ? [String(r.excerpt || r.summary)] : []);
+        const badge = sourceRoleBadge(r);
+        const cat = sourceCategory(r);
+        return `<li class="ref-row${isCursor ? ' cursor' : ''}" id="report-${esc(r.id)}" data-source-row="${esc(r.id)}">
           <div>
             <div class="ref-meta">
-              <div class="ref-meta-l"><span>${esc(r.source_name || '未知来源')}</span><span>${esc(fmtShortDate(r.published_at || r.published))}</span><span class="role-tag${r.source_role === 'primary' ? ' p' : ''}">${esc(roleTxt)}</span></div>
+              <div class="ref-meta-l"><span>${esc(r.source_name || '未知来源')}</span><span class="role-badge ${cat}">${esc(badge)}</span><span>${esc(fmtShortDate(r.published_at || r.published))}</span></div>
               ${isAuth && !singleSource ? `<button type="button" class="ref-cur-btn${isCursor ? ' on' : ''}" data-set-cursor-report="${esc(r.id)}" data-set-cursor-source="${esc(r.source_name || '')}">${isCursor ? '● 当前阅读游标' : '设为读到这篇'}</button>` : ''}
             </div>
             <div class="ref-title"><a href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener noreferrer">${esc(r.title || r.url)} ↗</a></div>
-            ${excerptList.length ? `<details class="ref-excerpt"><summary>${singleSource ? '原文摘录' : `引用摘录（${excerptList.length}）`}</summary>${excerptList.map((txt) => `<p style="margin-top:4px;">${esc(txt)}</p>`).join('')}</details>` : ''}
+            ${excerptList.length ? `<details class="ref-excerpt"><summary>独立摘录（${excerptList.length}）</summary>${excerptList.map((txt) => `<p style="margin-top:4px;">${esc(txt)}</p>`).join('')}</details>` : ''}
           </div>
         </li>`;
       }).join('')}
@@ -761,7 +1202,7 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
 
   // Right aside (hidden inside narrow drawer to stay clean)
   const asideHtml = isDrawer ? '' : `<aside class="ev-aside" aria-label="进展与关联">
-    ${isAuth ? `<section><h3>阅读游标</h3><div class="cursor-card"><strong>${cursor ? `你读到：${esc(cursorSourceName || '已标记版本')} · ${esc(fmtShortDate(cursor.read_at))}` : '尚未设定报道游标'}</strong>${cursor ? '打开详情或抽屉不会覆盖此基线；仅在参考文献中选择「设为读到这篇」才显式更新。' : '在左侧参考文献中选择「设为读到这篇」即可开启版本差分。'}</div></section>` : ''}
+    ${isAuth ? `<section><h3>阅读游标</h3><div class="cursor-card"><strong>${cursor ? `你读到：${esc(cursorSourceName || '已标记版本')} · ${esc(fmtShortDate(cursor.read_at))}` : '尚未设定报道游标'}</strong>${cursor ? '打开详情或抽屉不会覆盖此基线；仅在信息来源中选择「设为读到这篇」才显式更新。' : '在左侧信息来源中选择「设为读到这篇」即可开启版本差分。'}</div></section>` : ''}
     <section><h3>进展脉络</h3>
       <ol class="stage-list">
         ${versions.slice(-5).reverse().map((v, idx) => `<li class="${idx === 0 ? 'now' : ''}"><div class="stage-date">${esc(fmtShortDate(v.timestamp || v.as_of || v.latest_report_at))}</div><h4>${esc(v.up_to_source_name || `版本 ${v.rev_index || v.version_index || idx + 1}`)}</h4><p>累计 ${esc((v.report_ids || []).length)} 篇报道</p></li>`).join('') || '<li><div class="stage-date">当前快照</div><h4>完整事件档案</h4></li>'}
@@ -803,7 +1244,7 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
       ${kpiHtml}
       <section class="ev-block ev-prose">
         <div class="block-head"><h3>新闻正文与摘要</h3><span>${nativeSections.length ? `原生 ${nativeSections.length} 节 · ` : ''}不存原文正文 · 仅结构化合成</span></div>
-        ${nativeProseHtml || `<p>${fmtInlineText(detail.summary || detail.title)}</p>`}
+        ${nativeProseHtml || `<p>${fmtInlineText(detail.summary || detail.title)}${fallbackPill}</p>`}
         ${annotatedBlock}
       </section>
       <section class="ev-block">
@@ -821,6 +1262,271 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
     </article>
     ${asideHtml}
   </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// v9: Citation popover (desktop) + bottom sheet (mobile <= 640px)
+// Invariant P0-2: these helpers NEVER call /api/companion/read or move the cursor.
+// ---------------------------------------------------------------------------
+function renderCitePopoverHtml() {
+  const ctx = state.citeCtx;
+  if (!ctx || !ctx.entries.length) return '';
+  const { entries, detail } = ctx;
+  const idx = ((ctx.index % entries.length) + entries.length) % entries.length;
+  const report = entries[idx];
+  const single = ctx.singleSource || entries.length <= 1;
+  const badge = sourceRoleBadge(report);
+  const cat = sourceCategory(report);
+  const excerpt = reportExcerpt(report);
+  const pager = entries.length > 1
+    ? `<div class="cite-pager"><button type="button" data-cite-nav="prev" ${idx === 0 ? 'disabled' : ''} aria-label="上一条证据">‹</button><span>${idx + 1}/${entries.length}</span><button type="button" data-cite-nav="next" ${idx === entries.length - 1 ? 'disabled' : ''} aria-label="下一条证据">›</button></div>`
+    : '';
+  const excerptHtml = excerpt
+    ? `<div class="cite-pop-excerpt">${esc(excerpt)}<div class="cite-pop-excerpt-note">独立摘录字段 · 非原文正文</div></div>`
+    : `<div class="cite-pop-excerpt">暂无独立摘录，仅提供来源标题与原文链接（不伪造原文正文）</div>`;
+  return `<div class="cite-pop-head">
+      <span class="cite-pop-src">${esc(report.source_name || '未知来源')} <span class="role-badge ${cat}">${esc(badge)}</span></span>
+      <span class="cite-pop-date">${esc(fmtShortDate(report.published_at || report.published))}</span>
+    </div>
+    <div class="cite-pop-title">${esc(report.title || '来源标题待核')}</div>
+    ${excerptHtml}
+    <div class="cite-pop-foot">
+      ${pager}
+      <div class="cite-pop-acts">
+        <button type="button" data-cite-locate="${esc(report.id)}">定位来源 ↓</button>
+        <a href="${esc(safeUrl(report.url))}" target="_blank" rel="noopener noreferrer" data-cite-open>打开原文 ↗</a>
+        <button type="button" class="cite-close-btn" data-cite-close>关闭</button>
+      </div>
+    </div>`;
+}
+
+function renderCiteSheetHtml() {
+  const ctx = state.citeCtx;
+  if (!ctx || !ctx.entries.length) return '';
+  const { entries, detail } = ctx;
+  const allReports = Array.isArray(detail.reports) ? detail.reports : [];
+  const idx = ((ctx.index % entries.length) + entries.length) % entries.length;
+  const current = entries[idx];
+  const single = ctx.singleSource || entries.length <= 1;
+  const tab = ctx.sheetTab === 'all' ? 'all' : 'sentence';
+  const tabs = `<div class="cite-sheet-tabs" role="tablist">
+    <button type="button" role="tab" data-sheet-tab="sentence" aria-pressed="${tab === 'sentence'}">本句依据 (${entries.length})</button>
+    <button type="button" role="tab" data-sheet-tab="all" aria-pressed="${tab === 'all'}">全部来源 (${allReports.length})</button>
+  </div>`;
+  let body = '';
+  if (tab === 'all') {
+    body = `<ul class="cite-sheet-all-list">${allReports.map((rep) => {
+      const badge = sourceRoleBadge(rep);
+      const cat = sourceCategory(rep);
+      const excerpt = reportExcerpt(rep);
+      return `<li>
+        <div class="cite-sheet-all-head"><span>${esc(rep.source_name || '未知来源')} <span class="role-badge ${cat}">${esc(badge)}</span></span><span class="date-meta">${esc(fmtShortDate(rep.published_at || rep.published))}</span></div>
+        <div class="cite-sheet-card-title">${esc(rep.title || '来源标题待核')}</div>
+        ${excerpt ? `<div class="cite-sheet-excerpt">${esc(excerpt)}<div class="cite-pop-excerpt-note">独立摘录字段 · 非原文正文</div></div>` : '<div class="cite-sheet-excerpt">暂无独立摘录</div>'}
+        <a href="${esc(safeUrl(rep.url))}" target="_blank" rel="noopener noreferrer">打开原文 ↗</a>
+      </li>`;
+    }).join('')}</ul>
+    <button type="button" class="cite-sheet-secondary" data-sheet-tab="sentence">返回本句依据 (${entries.length})</button>`;
+  } else {
+    const badge = sourceRoleBadge(current);
+    const cat = sourceCategory(current);
+    const excerpt = reportExcerpt(current);
+    const pager = entries.length > 1
+      ? `<div class="cite-sheet-pager">
+          <button type="button" data-cite-nav="prev" ${idx === 0 ? 'disabled' : ''} aria-label="上一条证据">‹</button>
+          <span>第 ${idx + 1}/${entries.length} 条 · 左右切换</span>
+          <button type="button" data-cite-nav="next" ${idx === entries.length - 1 ? 'disabled' : ''} aria-label="下一条证据">›</button>
+        </div>`
+      : '';
+    const excerptHtml = excerpt
+      ? `<div class="cite-sheet-excerpt">摘录：${esc(excerpt)}<div class="cite-pop-excerpt-note">独立摘录字段 · 非原文正文</div></div>`
+      : `<div class="cite-sheet-excerpt">暂无独立摘录，仅提供来源标题与原文链接（不伪造原文正文）</div>`;
+    body = `<div class="cite-sheet-card">
+        <div class="cite-sheet-card-head">
+          <span>${esc(current.source_name || '未知来源')} <span class="role-badge ${cat}">${esc(badge)}</span></span>
+          <span class="date-meta">${esc(fmtShortDate(current.published_at || current.published))}</span>
+        </div>
+        <div class="cite-sheet-card-title">${esc(current.title || '来源标题待核')}</div>
+        ${excerptHtml}
+      </div>
+      ${pager}
+      <a class="cite-sheet-primary" href="${esc(safeUrl(current.url))}" target="_blank" rel="noopener noreferrer">打开原文 ↗</a>
+      <button type="button" class="cite-sheet-secondary" data-cite-locate="${esc(current.id)}">定位来源 ↓（不改动阅读游标）</button>
+      <button type="button" class="cite-sheet-secondary" data-sheet-tab="all">查看全部 ${allReports.length} 个信息来源（触控区 ≥44px）</button>`;
+  }
+  return `<div class="cite-sheet-grip" aria-hidden="true"></div>
+    <div class="cite-sheet-head"><b>信息来源（${entries.length} 条依据）</b><button type="button" data-cite-close>关闭</button></div>
+    ${tabs}
+    ${body}`;
+}
+
+function positionCitePopover() {
+  const pop = $('cite-popover');
+  const ctx = state.citeCtx;
+  if (!pop || pop.hidden || !ctx) return;
+  let rect = null;
+  if (ctx.anchorEl && ctx.anchorEl.isConnected) rect = ctx.anchorEl.getBoundingClientRect();
+  else if (ctx.anchorRect) rect = ctx.anchorRect;
+  if (!rect) return;
+  const pw = pop.offsetWidth || 360;
+  const ph = pop.offsetHeight || 220;
+  const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - pw - 8));
+  let top = rect.bottom + 8;
+  if (top + ph > window.innerHeight - 8) top = Math.max(8, rect.top - ph - 8);
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+}
+
+function openCitationPopover() {
+  const pop = $('cite-popover');
+  if (!pop || !state.citeCtx) return;
+  state.citeCtx.mode = 'popover';
+  pop.hidden = false;
+  pop.innerHTML = renderCitePopoverHtml();
+  bindCitationControls(pop);
+  positionCitePopover();
+}
+
+function closeCitationPopover() {
+  const pop = $('cite-popover');
+  if (!pop) return;
+  const wasSheet = state.citeCtx?.mode === 'sheet';
+  pop.hidden = true;
+  pop.innerHTML = '';
+  if (!wasSheet && state.citeCtx) state.citeCtx = null;
+}
+
+function openCiteSheet() {
+  const sheet = $('cite-sheet');
+  const backdrop = $('cite-sheet-backdrop');
+  if (!sheet || !backdrop || !state.citeCtx) return;
+  state.citeCtx.mode = 'sheet';
+  state.citeSheetScrollY = window.scrollY;
+  document.body.style.overflow = 'hidden';
+  backdrop.hidden = false;
+  sheet.hidden = false;
+  sheet.innerHTML = renderCiteSheetHtml();
+  bindCitationControls(sheet);
+}
+
+function closeCiteSheet({ restoreScroll = true } = {}) {
+  const sheet = $('cite-sheet');
+  const backdrop = $('cite-sheet-backdrop');
+  const wasSheet = state.citeCtx?.mode === 'sheet';
+  if (sheet) { sheet.hidden = true; sheet.innerHTML = ''; }
+  if (backdrop) backdrop.hidden = true;
+  if (wasSheet || document.body.style.overflow === 'hidden') document.body.style.overflow = '';
+  const y = state.citeSheetScrollY;
+  if (wasSheet) state.citeCtx = null;
+  if (restoreScroll && wasSheet && Number.isFinite(y)) {
+    window.scrollTo({ top: y, behavior: 'auto' });
+  }
+}
+
+function rerenderCitationSurface() {
+  const ctx = state.citeCtx;
+  if (!ctx) return;
+  if (ctx.mode === 'sheet') {
+    const sheet = $('cite-sheet');
+    if (!sheet || sheet.hidden) return;
+    sheet.innerHTML = renderCiteSheetHtml();
+    bindCitationControls(sheet);
+  } else {
+    const pop = $('cite-popover');
+    if (!pop || pop.hidden) return;
+    pop.innerHTML = renderCitePopoverHtml();
+    bindCitationControls(pop);
+    positionCitePopover();
+  }
+}
+
+function locateSourceRow(detail, reportId, { root = null, isDrawer = false } = {}) {
+  if (!detail || !reportId) return;
+  const scope = root && root.isConnected ? root : document;
+  const sel = `#report-${reportId}`;
+  const apply = () => {
+    const el = scope.querySelector(sel);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.remove('source-locate');
+    void el.offsetWidth;
+    el.classList.add('source-locate');
+    setTimeout(() => el.classList.remove('source-locate'), 1500);
+  };
+  if (!scope.querySelector(sel)) {
+    state.roleFilter = 'all';
+    if (root) rerenderDossierContainer(root, detail, isDrawer);
+    requestAnimationFrame(() => requestAnimationFrame(apply));
+  } else {
+    apply();
+  }
+}
+
+function bindCitationControls(container) {
+  if (!container) return;
+  container.querySelectorAll('[data-cite-nav]').forEach((btn) => btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const ctx = state.citeCtx;
+    if (!ctx || !ctx.entries.length) return;
+    const dir = btn.dataset.citeNav === 'prev' ? -1 : 1;
+    ctx.index = (ctx.index + dir + ctx.entries.length) % ctx.entries.length;
+    rerenderCitationSurface();
+  }));
+  container.querySelectorAll('[data-sheet-tab]').forEach((btn) => btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const ctx = state.citeCtx;
+    if (!ctx) return;
+    ctx.sheetTab = btn.dataset.sheetTab === 'all' ? 'all' : 'sentence';
+    rerenderCitationSurface();
+  }));
+  container.querySelectorAll('[data-cite-locate]').forEach((btn) => btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const ctx = state.citeCtx;
+    if (!ctx) return;
+    const { detail, root, isDrawer, mode } = ctx;
+    const reportId = btn.dataset.citeLocate;
+    if (mode === 'sheet') closeCiteSheet({ restoreScroll: false });
+    else closeCitationPopover();
+    locateSourceRow(detail, reportId, { root, isDrawer });
+  }));
+  container.querySelectorAll('[data-cite-close]').forEach((btn) => btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (container.id === 'cite-sheet') closeCiteSheet();
+    else closeCitationPopover();
+  }));
+}
+
+function openCitationEvidence(detail, reportIds, { anchorEl = null, root = null, isDrawer = false } = {}) {
+  const reports = Array.isArray(detail?.reports) ? detail.reports : [];
+  const byId = new Map(reports.map((r) => [String(r.id), r]));
+  const entries = [];
+  const seen = new Set();
+  for (const id of reportIds || []) {
+    const rep = byId.get(String(id));
+    if (rep && !seen.has(String(rep.id))) {
+      seen.add(String(rep.id));
+      entries.push(rep);
+    }
+  }
+  if (!entries.length) return;
+  const singleSource = reports.length <= 1;
+  const isMobile = window.matchMedia('(max-width: 640px)').matches;
+  closeCitationPopover();
+  closeCiteSheet({ restoreScroll: false });
+  state.citeCtx = {
+    detail,
+    entries,
+    index: 0,
+    singleSource,
+    mode: isMobile ? 'sheet' : 'popover',
+    sheetTab: 'sentence',
+    anchorEl,
+    anchorRect: anchorEl?.getBoundingClientRect?.() || null,
+    root,
+    isDrawer,
+  };
+  if (isMobile) openCiteSheet();
+  else openCitationPopover();
 }
 
 function bindDossierEvents(root, detail, { isDrawer = false } = {}) {
@@ -849,7 +1555,14 @@ function bindDossierEvents(root, detail, { isDrawer = false } = {}) {
   }));
   root.querySelectorAll('[data-role-filter]').forEach((btn) => btn.addEventListener('click', () => {
     state.roleFilter = btn.dataset.roleFilter;
+    closeCitationPopover();
     rerenderDossierContainer(root, detail, isDrawer);
+  }));
+  root.querySelectorAll('[data-cite-pill]').forEach((btn) => btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const ids = String(btn.dataset.citeReports || '').split(',').filter(Boolean);
+    openCitationEvidence(detail, ids, { anchorEl: btn, root, isDrawer });
   }));
   root.querySelectorAll('[data-qa-chip]').forEach((btn) => btn.addEventListener('click', () => {
     state.cachedQaSelectedIdx = Number(btn.dataset.qaChip) || 0;
@@ -943,6 +1656,8 @@ function bindDossierEvents(root, detail, { isDrawer = false } = {}) {
 }
 
 function rerenderDossierContainer(root, detail, isDrawer) {
+  if (!root) return;
+  closeCitationPopover();
   root.innerHTML = renderEventDossierHtml(detail, {
     annotate: state.user && detail.id === state.selectedEventId ? state.annotate : null,
     cachedQa: state.cachedQa,
@@ -1029,56 +1744,284 @@ function closeDrawer() {
 }
 
 // ---------------------------------------------------------------------------
-// G3 / A3: Daily Briefing
+// G3 / A3: Daily Briefing (important-only, hard cap 40, independent issue progress)
 // ---------------------------------------------------------------------------
+function briefingHeadingFor(cadence) {
+  if (cadence === 'flash') return `快报 · 第 ${BRIEFING_ISSUE_NO} 期`;
+  if (cadence === 'weekly') return `每周简报 · 第 ${BRIEFING_ISSUE_NO} 期`;
+  if (cadence === 'monthly') return `每月简报 · 第 ${BRIEFING_ISSUE_NO} 期`;
+  return `每日简报 · 第 ${BRIEFING_ISSUE_NO} 期`;
+}
+
+function currentBriefingIssueKey() {
+  return briefingIssueKey(state.briefingCadence, BRIEFING_ISSUE_NO);
+}
+
+function briefingIssueRecord(key = currentBriefingIssueKey()) {
+  const issue = state.briefingProgress?.issues?.[key];
+  return {
+    read: Array.isArray(issue?.read) ? issue.read.map(String) : [],
+    feedback: issue?.feedback || '',
+  };
+}
+
+function updateBriefingIssue(patch) {
+  const next = structuredClone(state.briefingProgress || { schema: BRIEFING_PROGRESS_KEY, issues: {} });
+  if (!next.issues || typeof next.issues !== 'object') next.issues = {};
+  const key = currentBriefingIssueKey();
+  const cur = next.issues[key] || { read: [], feedback: '' };
+  next.issues[key] = { ...cur, ...patch };
+  saveBriefingProgress(next);
+}
+
+function truncateChars(text, max) {
+  const chars = Array.from(String(text || ''));
+  return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
+}
+
+function renderBriefingSourcePills(event, eventId) {
+  const preview = briefingSourcePreview(event || {});
+  const previews = preview.previews;
+  if (!previews.length) return '';
+  if (preview.singleSource) {
+    return `<button type="button" class="cite-inline cite-inline-single" data-brief-pill="${esc(eventId)}">来源：${esc(shortPublisher(previews[0].source_name))}</button>`;
+  }
+  return previews.slice(0, 2).map((p, idx) => {
+    const extra = idx === 0 ? Math.max(0, previews.length - 1) : 0;
+    const label = `${shortPublisher(p.source_name)}${extra > 0 ? ` +${extra}` : ''}`;
+    const ico = esc(Array.from(shortPublisher(p.source_name).replace(/^X·/, ''))[0] || 'S');
+    return `<button type="button" class="cite-inline" data-brief-pill="${esc(eventId)}" aria-label="打开事件以查看来源信息"><span class="cite-ico" aria-hidden="true">${ico}</span><span>${esc(label)}</span></button>`;
+  }).join('');
+}
+
+function briefingWhyText(item, event, entry) {
+  const fromEntry = factText(entry?.top_new_facts?.[0]) || entry?.summary || '';
+  const fromItem = item.summary || '';
+  const fromEvent = event?.summary || '';
+  const why = fromEntry || fromItem || fromEvent;
+  if (why) return why;
+  const primary = (entry?.primary_sources || [])[0]?.source_name
+    || event?.source_previews?.[0]?.source_name || '';
+  if (primary) return `该事件由 ${event?.publisher_count || event?.report_count || 1} 个发布方跟进，一手来源：${primary}。`;
+  return '该事件已通过多源核验收录。';
+}
+
 function renderBriefing() {
   const isAuth = Boolean(state.user);
-  const allEvents = state.events || [];
-  const entries = isAuth ? (state.briefing?.entries || []) : [];
-  const readCount = entries.filter((e) => e.status === 'unchanged_since_read').length;
-  const unreadOrNew = entries.filter((e) => e.status === 'new_event' || e.status === 'updated_since_read' || e.status === 'corrected_since_read');
-  const reviewCount = allEvents.filter((e) => e.review_state).length;
+  const eventMap = new Map((state.events || []).map((e) => [e.id, e]));
+  const entryMap = briefingEntryMap();
+  let sourceItems;
+  if (isAuth && (state.briefing?.entries || []).length) {
+    sourceItems = state.briefing.entries.map((en) => {
+      const ev = eventMap.get(en.event_id) || {};
+      return {
+        event_id: en.event_id,
+        title: en.title,
+        summary: en.summary || ev.summary || '',
+        category: en.category || ev.category || '综合',
+        status: en.status,
+        report_count: ev.report_count || (en.primary_sources || []).length || 1,
+        publisher_count: ev.publisher_count || (en.primary_sources || []).length || 1,
+        editorial_importance: ev.editorial_importance ?? 0,
+        source_previews: ev.source_previews || [],
+        review_state: ev.review_state || null,
+        _entry: en,
+        _event: ev,
+      };
+    });
+    if (state.briefingUnreadOnly) {
+      sourceItems = sourceItems.filter((it) => it.status === 'new_event' || it.status === 'updated_since_read' || it.status === 'corrected_since_read');
+    }
+  } else {
+    sourceItems = (state.events || []).map((ev) => ({
+      event_id: ev.id,
+      title: ev.title,
+      summary: ev.summary || '',
+      category: ev.category || '综合',
+      status: 'public',
+      report_count: ev.report_count || 1,
+      publisher_count: ev.publisher_count || 1,
+      editorial_importance: ev.editorial_importance ?? 0,
+      source_previews: ev.source_previews || [],
+      review_state: ev.review_state || null,
+      _entry: entryMap.get(ev.id) || null,
+      _event: ev,
+    }));
+  }
 
-  $('briefing-heading').textContent = isAuth ? '你的今日简报' : '每日简报';
-  $('briefing-sub').textContent = isAuth
-    ? `共 ${allEvents.length} 条（已读归档 ${readCount} · 未读/新增 ${unreadOrNew.length} · 待复核 ${reviewCount} · 基于真实游标）`
-    : `共 ${allEvents.length} 条事件（公共免费阅读 · 含快报/周报/月报/深度阅读/画报说明）`;
+  // Hard cap 40 important-only selection
+  const sel = selectBriefingImportant(sourceItems, { max: BRIEFING_MAX_CAP });
+  const shown = sel.items;
+  const issueKey = currentBriefingIssueKey();
+  const issueRec = briefingIssueRecord(issueKey);
+  const shownIds = new Set(shown.map((it) => it.event_id));
+  const readIds = issueRec.read.filter((id) => shownIds.has(id));
+  const prog = briefingProgress(readIds, shown.length);
+  const readSet = new Set(readIds);
+  const dateLabel = fmtShortDate(
+    state.health?.data_as_of || state.events[0]?.latest_report_at || state.events[0]?.news_time || '',
+  );
+  const estMinutes = Math.max(1, Math.round(shown.length * 0.45));
+  const remainingMinutes = Math.max(0, Math.round(estMinutes * (1 - prog.pct / 100)));
+
+  const headingEl = $('briefing-heading');
+  if (headingEl) headingEl.textContent = briefingHeadingFor(state.briefingCadence);
+  const subEl = $('briefing-sub');
+  if (subEl) {
+    subEl.textContent = `${dateLabel} · 仅收重要事件 · 本期 ${shown.length} / 上限 ${sel.cap} 条 · 约 ${estMinutes} 分钟（低重要度常规动态已剥离）`;
+  }
+  syncTabActive('briefing-cadence-tabs', 'data-briefing-cadence', state.briefingCadence);
+  syncTabActive('briefing-density-tabs', 'data-briefing-density', state.briefingDensity);
+  if ($('briefing-issue-meta')) {
+    $('briefing-issue-meta').textContent = `仅收重要事件 · 本期 ${shown.length} / 上限 ${sel.cap} 条${sel.overflowCount ? ` · 超上限 ${sel.overflowCount} 条` : ''}`;
+  }
+  if ($('briefing-progress-label')) $('briefing-progress-label').textContent = `已读 ${prog.readCount}/${prog.total}`;
+  if ($('briefing-progress-fill')) $('briefing-progress-fill').style.width = `${prog.pct}%`;
+  if ($('briefing-progress-track')) $('briefing-progress-track').setAttribute('aria-valuenow', String(prog.pct));
+  if ($('briefing-progress-meta')) {
+    $('briefing-progress-meta').textContent = `期号独立进度（不改动报告游标） · 剩余约 ${remainingMinutes} 分钟 · 宁缺毋滥，上限 ${sel.cap} 条`;
+  }
 
   const corr = $('briefing-corr-strip');
-  const corrected = entries.filter((e) => e.status === 'corrected_since_read');
-  corr.hidden = !corrected.length;
-  if (corrected.length) corr.innerHTML = `<strong>本期更正</strong>${esc(corrected[0].title)} 已补充更正说明。`;
+  if (corr) {
+    const corrected = isAuth
+      ? (state.briefing?.entries || []).filter((e) => e.status === 'corrected_since_read' && shownIds.has(e.event_id))
+      : [];
+    corr.hidden = !corrected.length;
+    if (corrected.length) corr.innerHTML = `<strong>本期更正</strong>${esc(corrected[0].title)} 已补充更正说明。`;
+  }
 
   const listEl = $('briefing-list');
-  const showItems = isAuth
-    ? (state.briefingUnreadOnly ? unreadOrNew : entries)
-    : allEvents.map((e) => ({ event_id: e.id, title: e.title, summary: e.summary, status: 'public', report_count: e.report_count, primary_sources: [] }));
+  if (!listEl) return;
+  if (!shown.length) {
+    listEl.innerHTML = `<div class="brief-stripped-note"><span>今日无必读（重要事件 0 条）${sel.routineCount ? `；另有 ${sel.routineCount} 条常规/低重要度动态未纳入简报，防止信息过载。` : '。'}</span><button type="button" data-brief-full-feed>查看全量情报流 →</button></div>`;
+    bindBriefingEvents(listEl, new Set());
+    return;
+  }
 
-  let oxUsed = 0;
-  listEl.innerHTML = showItems.slice(0, 8).map((item, idx) => {
-    const isUpd = item.status === 'updated_since_read' || item.status === 'corrected_since_read';
-    const dot = isUpd && oxUsed < 1 ? (oxUsed++, '<i class="ox-dot" aria-hidden="true"></i>') : '';
-    const tagTxt = isUpd ? '读后新增' : item.status === 'new_event' ? '未读' : item.status === 'unchanged_since_read' ? '已读' : '公共核验';
-    const desc = (item.top_new_facts && factText(item.top_new_facts[0])) || (item.review_state ? '该条目正在复核或已退出收录。' : (item.summary || item.title));
-    return `<article class="brief-item">
-      <div class="brief-num">${String(idx + 1).padStart(2, '0')}</div>
-      <div>
-        <div class="brief-head">
-          <h3 class="brief-title"><button type="button" data-page-ev="${esc(item.event_id)}">${esc(item.title)}</button></h3>
-          <span class="brief-tag${isUpd ? ' new' : ''}">${dot}${tagTxt}</span>
+  const top = shown.slice(0, 4);
+  const remaining = shown.slice(4);
+  const compact = state.briefingDensity !== 'expanded';
+  const minutesFor = (it) => (Number(it.report_count || 0) >= 12 || Number(it.publisher_count || 0) >= 6 ? 2 : 1);
+  const sourcesText = (it) => `${it.publisher_count || it.report_count || 1} 个信息来源`;
+
+  const hero = top[0];
+  const heroWhy = compact ? truncateChars(briefingWhyText(hero, hero._event, hero._entry), 88) : briefingWhyText(hero, hero._event, hero._entry);
+  const heroRead = readSet.has(hero.event_id);
+  const heroSaved = Boolean(state.localReading.saved?.[hero.event_id]);
+  const heroHtml = `<article class="brief-hero">
+    <div>
+      <div class="brief-hero-num">01</div>
+      <div class="brief-hero-label">● 今日头条</div>
+    </div>
+    <div>
+      <h3 class="brief-hero-title"><button type="button" data-page-ev="${esc(hero.event_id)}">${esc(hero.title)}</button></h3>
+      <div class="brief-why"><b>为什么重要：</b>${esc(heroWhy)}</div>
+      <div class="brief-meta-row">
+        <div class="brief-meta-left">${renderBriefingSourcePills(hero._event, hero.event_id)}<span>${minutesFor(hero)} 分钟</span><span>${esc(sourcesText(hero))}</span></div>
+        <div class="brief-meta-acts">
+          <button type="button" data-page-ev="${esc(hero.event_id)}">阅读全文 →</button>
+          <button type="button" data-brief-save="${esc(hero.event_id)}">${heroSaved ? '★ 已收藏' : '收藏'}</button>
+          <button type="button" data-brief-mark="${esc(hero.event_id)}" class="${heroRead ? 'is-read' : ''}">${heroRead ? '✓ 已读' : '标已读'}</button>
         </div>
-        <p class="entry-desc">${esc(desc)}</p>
-        <div class="entry-foot"><span>${esc(item.report_count || 0)} 篇报道</span><div class="entry-acts"><button type="button" data-page-ev="${esc(item.event_id)}">${isUpd ? '增量核读 →' : '阅读档案 →'}</button></div></div>
       </div>
-    </article>`;
-  }).join('') || `<p style="padding:24px 0;color:var(--muted);">当前筛选下暂无未读增量，点击上方按钮可切回全部。</p>`;
+    </div>
+  </article>`;
 
+  let focusHtml = '';
+  if (top.length > 1) {
+    const focusItems = top.slice(1).map((it, idx) => {
+      const why = compact ? truncateChars(briefingWhyText(it, it._event, it._entry), 66) : briefingWhyText(it, it._event, it._entry);
+      const isRead = readSet.has(it.event_id);
+      const saved = Boolean(state.localReading.saved?.[it.event_id]);
+      return `<article class="brief-focus-item">
+        <div class="brief-focus-num">${String(idx + 2).padStart(2, '0')}</div>
+        <div>
+          <h3 class="brief-focus-title"><button type="button" data-page-ev="${esc(it.event_id)}">${esc(it.title)}</button></h3>
+          <div class="brief-why"><b>为什么重要：</b>${esc(why)}</div>
+          <div class="brief-meta-left" style="margin-top:6px;">${renderBriefingSourcePills(it._event, it.event_id)}<span class="date-meta">${minutesFor(it)} 分钟 · ${esc(sourcesText(it))}</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;">
+          <button type="button" class="brief-mark-btn${isRead ? ' is-read' : ''}" data-brief-mark="${esc(it.event_id)}">${isRead ? '✓ 已读' : '标已读'}</button>
+          <button type="button" class="btn-plain" data-brief-save="${esc(it.event_id)}" style="font-size:11.5px;">${saved ? '★ 已收藏' : '收藏'}</button>
+        </div>
+      </article>`;
+    }).join('');
+    focusHtml = `<div class="brief-section-head"><h3>焦点必读（02–${String(top.length).padStart(2, '0')}）</h3><span>编辑置顶 · 每条附「为什么重要」</span></div>${focusItems}`;
+  }
+
+  let groupsHtml = '';
+  if (remaining.length) {
+    const groups = new Map();
+    for (const it of remaining) {
+      const cat = it.category || '综合';
+      if (!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat).push(it);
+    }
+    const groupHtml = Array.from(groups.entries()).map(([cat, items]) => `<section class="brief-group">
+      <h4>${esc(cat)}（${items.length} 条）</h4>
+      ${items.map((it) => `<div class="brief-group-item">
+        <div>
+          <button type="button" data-page-ev="${esc(it.event_id)}">${esc(it.title)}</button>
+          ${!compact ? `<div class="date-meta" style="margin-top:2px;">${esc(truncateChars(briefingWhyText(it, it._event, it._entry), 72))}</div>` : ''}
+        </div>
+        <span>${esc(it.publisher_count || it.report_count || 1)} 源</span>
+      </div>`).join('')}
+    </section>`).join('');
+    groupsHtml = `<div class="brief-section-head"><h3>其余重要事件（按主题分组 · 05–${String(shown.length).padStart(2, '0')} / 上限 ${sel.cap} 条）</h3><span>仅收过关重要事件 · 常规更新不入简报</span></div><div class="brief-group-grid">${groupHtml}</div>`;
+  }
+
+  const strippedNote = `<div class="brief-stripped-note">
+    <span>本期共收录 ${shown.length} 条重要事件（硬上限 ${sel.cap} 条）；另有 ${sel.routineCount} 条常规/低重要度动态未纳入简报${sel.overflowCount ? `，以及 ${sel.overflowCount} 条超上限重要事件` : ''}，防止信息过载。</span>
+    <button type="button" data-brief-full-feed>查看全量情报流 →</button>
+  </div>`;
+
+  const fb = issueRec.feedback;
+  const feedbackHtml = `<div class="brief-feedback">
+    <div class="brief-feedback-left"><strong>这期简报值得读吗？</strong><span>你的反馈仅用于优化选稿阈值（仅存本机）</span></div>
+    <div class="brief-feedback-acts">
+      <button type="button" data-brief-feedback="useful" class="${fb === 'useful' ? 'on' : ''}" aria-pressed="${fb === 'useful'}">有用</button>
+      <button type="button" data-brief-feedback="ok" class="${fb === 'ok' ? 'on' : ''}" aria-pressed="${fb === 'ok'}">一般</button>
+      <button type="button" data-brief-feedback="shallow" class="${fb === 'shallow' ? 'on' : ''}" aria-pressed="${fb === 'shallow'}">太浅</button>
+    </div>
+  </div>`;
+
+  listEl.innerHTML = `${heroHtml}${focusHtml}${groupsHtml}${strippedNote}${feedbackHtml}`;
+  bindBriefingEvents(listEl, shownIds);
+}
+
+function bindBriefingEvents(listEl, shownIds) {
   listEl.querySelectorAll('[data-page-ev]').forEach((b) => b.addEventListener('click', () => openEventPage(b.dataset.pageEv)));
-  $('briefing-index-summary').textContent = isAuth
-    ? `▸ 完整索引（共 ${allEvents.length} 条：已读归档 ${readCount} · 未读/新增 ${unreadOrNew.length} · 待复核 ${reviewCount}） · 画报 SVG 与文字稿`
-    : `▸ 本期完整索引（${allEvents.length} 条 · 公共免费阅读） · 画报 SVG 与文字稿`;
-  $('briefing-index-body').innerHTML = allEvents.map((e) => `<div style="padding:6px 0;border-bottom:1px solid var(--rule);font-size:13px;"><button type="button" class="btn-plain" data-page-ev="${esc(e.id)}">${esc(e.title)}</button></div>`).join('');
-  $('briefing-index-body').querySelectorAll('[data-page-ev]').forEach((b) => b.addEventListener('click', () => openEventPage(b.dataset.pageEv)));
+  listEl.querySelectorAll('[data-brief-pill]').forEach((b) => b.addEventListener('click', () => openEventPage(b.dataset.briefPill)));
+  listEl.querySelectorAll('[data-brief-mark]').forEach((b) => b.addEventListener('click', () => {
+    // Per-issue progress ONLY (separate localStorage key); NEVER touches /api/companion/read
+    // and NEVER mutates {READING_KEY} event read cursor state.
+    const id = b.dataset.briefMark;
+    const cur = briefingIssueRecord();
+    const nextRead = new Set(cur.read.filter((x) => shownIds.has(x)));
+    if (nextRead.has(id)) nextRead.delete(id);
+    else nextRead.add(id);
+    updateBriefingIssue({ read: Array.from(nextRead) });
+    renderBriefing();
+    toast(nextRead.has(id) ? '本期简报进度已更新（不改动事件阅读游标）' : '已取消本期已读（不改动事件阅读游标）');
+  }));
+  listEl.querySelectorAll('[data-brief-save]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.briefSave;
+    const event = (state.events || []).find((e) => e.id === id);
+    const next = structuredClone(state.localReading);
+    if (next.saved[id]) delete next.saved[id];
+    else next.saved[id] = { title: event?.title || id, at: Date.now() };
+    saveLocalReading(next);
+    updateAuthChrome();
+    renderBriefing();
+    toast(next.saved[id] ? '已收藏（本机/同步收藏）' : '已取消收藏');
+  }));
+  listEl.querySelectorAll('[data-brief-feedback]').forEach((b) => b.addEventListener('click', () => {
+    updateBriefingIssue({ feedback: b.dataset.briefFeedback });
+    renderBriefing();
+    toast('已记录本期简报反馈（仅存本机）');
+  }));
+  listEl.querySelectorAll('[data-brief-full-feed]').forEach((b) => b.addEventListener('click', () => switchView('feed')));
 }
 
 // ---------------------------------------------------------------------------
@@ -1106,10 +2049,48 @@ function renderPanorama() {
 }
 
 // ---------------------------------------------------------------------------
-// G4 / A4: Models Table (unified public fields + follow filter state)
+// v9: 30px Official Status Ribbon (Models + Opportunities views)
 // ---------------------------------------------------------------------------
+function renderStatusRibbon(hostId) {
+  const host = $(hostId);
+  if (!host) return;
+  const total = DEMO_SERVICES.length;
+  const okCount = DEMO_SERVICES.filter((s) => s.status === '正常').length;
+  const allOk = okCount === total;
+  const verified = DEMO_SERVICES[0]?.verified || '14:00';
+  const expanded = Boolean(state.statusRibbonOpen);
+  host.innerHTML = `<div class="status-ribbon">
+    <button type="button" class="status-ribbon-bar" data-toggle-ribbon aria-expanded="${expanded}">
+      <span class="status-ribbon-main"><i class="status-ribbon-dot" aria-hidden="true"></i><b>官方 API 状态</b> · ${allOk ? `全部正常 ${okCount}/${total}` : `${okCount}/${total} 正常`} · 核验于 ${esc(verified)} <span class="status-ribbon-sub">（含 OpenAI / Anthropic / DeepSeek / Google / Mistral / xAI / Cohere / Groq）</span></span>
+      <span class="status-ribbon-action">${expanded ? '收起 8 家明细 ⌃' : '展开 8 家明细 ⌄'}</span>
+    </button>
+    <div class="status-ribbon-body" ${expanded ? '' : 'hidden'}>
+      <div class="status-ribbon-grid">${DEMO_SERVICES.map((s) => `<div class="status-ribbon-row">
+        <span><b>${esc(s.name)}</b></span>
+        <span class="st-ok">${esc(s.status)}</span>
+        <span class="ribbon-comps">${esc((s.comps || []).map(([n]) => n).join(' / '))}</span>
+        <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener noreferrer">官方页 ↗</a>
+      </div>`).join('')}</div>
+      <div class="status-ribbon-meta">核验于 ${esc(verified)}（演示数据） · ${esc(DEMO_SERVICES[1]?.note || '近期无未恢复事故')} · 共 ${total} 家官方 API 状态</div>
+    </div>
+  </div>`;
+  host.querySelector('[data-toggle-ribbon]')?.addEventListener('click', () => {
+    state.statusRibbonOpen = !state.statusRibbonOpen;
+    renderStatusRibbon('models-status-ribbon');
+    renderStatusRibbon('apps-status-ribbon');
+  });
+}
+
+// ---------------------------------------------------------------------------
+// G4 / A4: Models Table + 720px Interactive Model Detail Drawer
+// ---------------------------------------------------------------------------
+function modelById(id) {
+  return DEMO_MODELS.find((m) => m.id === id) || null;
+}
+
 function renderModels() {
   const isAuth = Boolean(state.user);
+  renderStatusRibbon('models-status-ribbon');
   const folCount = DEMO_MODELS.filter((m) => m.followed).length;
   const fBtn = $('btn-models-follow-filter');
   if (fBtn) {
@@ -1121,86 +2102,535 @@ function renderModels() {
     if (isAuth && state.modelsFollowOnly && !m.followed) return false;
     return true;
   });
-  $('models-table-wrap').innerHTML = `<table class="mono-table">
+  const wrap = $('models-table-wrap');
+  if (!wrap) return;
+  wrap.innerHTML = `<table class="mono-table">
     <thead><tr>
       <th>模型与厂商</th><th>上下文与模态</th><th class="num">综合分</th>
-      <th>厂商参考价（示意 / 百万）</th><th>近期变动</th>${isAuth ? '<th>关注</th>' : ''}
+      <th>厂商参考价（示意 / 百万）</th><th>近期变动</th>${isAuth ? '<th>关注</th>' : ''}<th>详情</th>
     </tr></thead>
-    <tbody>${rows.map((m) => `<tr>
+    <tbody>${rows.map((m) => `<tr class="model-row${state.modelDrawerId === m.id ? ' selected' : ''}" data-open-model="${esc(m.id)}" tabindex="0">
       <td class="m-name">${esc(m.name)}<span>${esc(m.org)}</span></td>
       <td>${esc(m.ctx)}</td>
       <td class="num">${esc(m.score)}</td>
       <td>${esc(m.price)}</td>
       <td class="${m.alert && isAuth ? 'alert' : ''}">${m.alert && isAuth ? '<i class="ox-dot" aria-hidden="true"></i> ' : ''}${esc(m.change)}</td>
       ${isAuth ? `<td><button type="button" class="fol-btn${m.followed ? ' on' : ''}" data-fol-model="${esc(m.id)}">${m.followed ? '已关注' : '关注'}</button></td>` : ''}
+      <td><span class="date-meta">打开抽屉 →</span></td>
     </tr>`).join('')}</tbody>
   </table>`;
-  $('models-table-wrap').querySelectorAll('[data-fol-model]').forEach((b) => b.addEventListener('click', () => {
+  wrap.querySelectorAll('[data-fol-model]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
     const target = DEMO_MODELS.find((x) => x.id === b.dataset.folModel);
     if (target) { target.followed = !target.followed; renderModels(); }
+  }));
+  wrap.querySelectorAll('[data-open-model]').forEach((row) => {
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('[data-fol-model]')) return;
+      openModelDrawer(row.dataset.openModel);
+    });
+    row.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openModelDrawer(row.dataset.openModel);
+      }
+    });
+  });
+}
+
+function ensureCompareIncludes(id) {
+  if (!(state.modelCompareIds instanceof Set)) state.modelCompareIds = new Set();
+  const set = state.modelCompareIds;
+  if (!set.size) {
+    const preferred = id === 'claude-4' ? 'deepseek-v4' : 'claude-4';
+    const second = DEMO_MODELS.some((m) => m.id === preferred) ? preferred : (DEMO_MODELS.find((m) => m.id !== id)?.id || '');
+    set.add(id);
+    if (second) set.add(second);
+  } else if (!set.has(id)) {
+    while (set.size >= 3) set.delete(set.values().next().value);
+    set.add(id);
+  }
+  while (set.size > 3) {
+    const first = set.values().next().value;
+    if (first === id) {
+      const other = Array.from(set).find((x) => x !== id);
+      if (other) set.delete(other);
+    } else {
+      set.delete(first);
+    }
+  }
+}
+
+function openModelDrawer(id) {
+  const model = modelById(id);
+  if (!model) return;
+  state.modelDrawerId = id;
+  state.modelDrawerTab = 'eval';
+  state.modelEvalDim = 'all';
+  state.modelReviewSentiment = 'all';
+  state.modelReviewTag = 'all';
+  state.modelCompareOpen = false;
+  ensureCompareIncludes(id);
+  const backdrop = $('model-drawer-backdrop');
+  const drawer = $('model-drawer');
+  if (backdrop) backdrop.hidden = false;
+  if (drawer) drawer.hidden = false;
+  renderModelDrawer();
+  if (state.activeView === 'models') renderModels();
+}
+
+function closeModelDrawer() {
+  const backdrop = $('model-drawer-backdrop');
+  const drawer = $('model-drawer');
+  if (backdrop) backdrop.hidden = true;
+  if (drawer) drawer.hidden = true;
+  const had = state.modelDrawerId;
+  state.modelDrawerId = null;
+  if (had && state.activeView === 'models') renderModels();
+}
+
+function renderCompareViewHtml(compareModels) {
+  if (!state.modelCompareOpen || compareModels.length < 2) return '';
+  const rows = [
+    ['厂商', (m) => esc(m.org)],
+    ['上下文与模态', (m) => esc(m.ctx)],
+    ['综合分', (m) => esc(m.score)],
+    ['参考价 / M', (m) => esc(m.price)],
+    ['输入 / 输出标价（原币种）', (m) => (m.inputPrice == null ? '— 未公布' : `${esc(m.currency)}${Number(m.inputPrice).toFixed(2)} / ${esc(m.currency)}${Number(m.outputPrice).toFixed(2)}`)],
+    ['开源权重', (m) => (m.open ? '开源权重' : '闭源 API')],
+    ['发布', (m) => esc(m.releaseDate || '— 未公布')],
+  ];
+  return `<div class="compare-view" aria-label="模型并排对比"><table>
+    <thead><tr><th>维度</th>${compareModels.map((m) => `<th>${esc(m.name)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(([label, fn]) => `<tr><th>${label}</th>${compareModels.map((m) => `<td>${fn(m)}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function renderCostTableHtml(model) {
+  const rows = compareProviderCosts(model.providers || [], state.costCalc);
+  const priceCell = (r, key) => (r[key] == null || !Number.isFinite(Number(r[key]))
+    ? '价格待核'
+    : esc(`${r.currency}${Number(r[key]).toFixed(2)}`));
+  return `<div class="calc-table-wrap"><table class="calc-table">
+    <thead><tr><th>服务商 / 部署</th><th>输入 / 1M</th><th>输出 / 1M</th><th>预计月成本（30天）</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr>
+      <td>${esc(r.name)}${r.note ? ` <span class="date-meta">（${esc(r.note)}）</span>` : ''}</td>
+      <td>${priceCell(r, 'inputPrice')}</td>
+      <td>${priceCell(r, 'outputPrice')}</td>
+      <td class="${r.ok ? 'calc-month' : 'calc-pending'}">${r.ok ? esc(r.monthlyLabel) : '价格待核 <span class="date-meta">不参与排序</span>'}</td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function renderModelDrawer() {
+  const model = modelById(state.modelDrawerId);
+  const body = $('model-drawer-body');
+  if (!model || !body) return;
+  const compareModels = Array.from(state.modelCompareIds || []).map(modelById).filter(Boolean);
+  const availableToAdd = DEMO_MODELS.filter((m) => !(state.modelCompareIds || new Set()).has(m.id));
+  const addLabel = compareModels.length === 2 ? '+ 添加第 3 个' : (compareModels.length === 1 ? '+ 添加第 2 个' : '已达 3 个上限');
+  const compareBar = `<div class="compare-bar">
+    <div class="compare-bar-main">
+      <b>并排对比 (${compareModels.length}/3):</b>
+      ${compareModels.map((m) => `<span class="compare-chip">${esc(m.name)}<button type="button" data-compare-remove="${esc(m.id)}" aria-label="移除 ${esc(m.name)}">×</button></span>`).join('')}
+      ${availableToAdd.length && compareModels.length < 3 ? `<select class="compare-select" id="model-compare-add" aria-label="添加对比模型"><option value="">${addLabel}</option>${availableToAdd.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select>` : '<span class="date-meta">已达 3 个上限</span>'}
+    </div>
+    <button type="button" class="compare-bar-link" id="btn-compare-view">${state.modelCompareOpen ? '收起对比视图 ↑' : '打开对比视图 ↗'}</button>
+  </div>`;
+  const compareView = renderCompareViewHtml(compareModels);
+  const tabs = `<div class="model-tabs" role="tablist" aria-label="模型详情标签">
+    <button type="button" role="tab" class="model-tab${state.modelDrawerTab === 'overview' ? ' active' : ''}" data-model-tab="overview" aria-pressed="${state.modelDrawerTab === 'overview'}">概览</button>
+    <button type="button" role="tab" class="model-tab${state.modelDrawerTab === 'eval' ? ' active' : ''}" data-model-tab="eval" aria-pressed="${state.modelDrawerTab === 'eval'}">评测与实测</button>
+    <button type="button" role="tab" class="model-tab${state.modelDrawerTab === 'pricing' ? ' active' : ''}" data-model-tab="pricing" aria-pressed="${state.modelDrawerTab === 'pricing'}">价格与接入</button>
+  </div>`;
+
+  let panelHtml = '';
+  if (state.modelDrawerTab === 'overview') {
+    panelHtml = `<div class="model-panel">
+      <div class="model-overview-grid">
+        <div class="model-fact"><span>厂商 / 机构</span><strong>${esc(model.org)}</strong></div>
+        <div class="model-fact"><span>上下文与模态</span><strong>${esc(model.ctx)}</strong></div>
+        <div class="model-fact"><span>参考价（原币种）</span><strong>${esc(model.price)}</strong></div>
+        <div class="model-fact"><span>发布 / 官方状态</span><strong>${esc(model.releaseDate)} · 正常</strong></div>
+        <div class="model-fact"><span>开源权重</span><strong>${model.open ? '开源权重' : '闭源 API'}</strong></div>
+        <div class="model-fact"><span>独立页</span><strong>${esc(model.independentUrl)}</strong></div>
+      </div>
+      <p class="model-desc">${esc(model.description)} 综合分 ${esc(model.score)}，近期变动：${esc(model.change)}。社区实测样本 n=${esc(model.community?.n || 0)}（社区观点，未经核实）。</p>
+      <div class="copy-row"><button type="button" data-goto-model-tab="eval">查看评测与实测 →</button><button type="button" data-goto-model-tab="pricing">查看价格与接入 →</button></div>
+    </div>`;
+  } else if (state.modelDrawerTab === 'eval') {
+    const dims = ['all', ...Array.from(new Set((model.benchmarks || []).map((b) => b.category)))];
+    const activeDim = dims.includes(state.modelEvalDim) ? state.modelEvalDim : 'all';
+    const benchRows = (model.benchmarks || []).filter((b) => activeDim === 'all' || b.category === activeDim);
+    const benchHtml = benchRows.map((b) => {
+      const badge = benchmarkBadge(b);
+      return `<tr>
+        <td>${esc(b.name)}</td>
+        <td class="bench-score">${esc(b.score)}</td>
+        <td><span class="pct-badge${badge.showPercentile ? '' : ' muted'}">${esc(badge.text)}</span></td>
+        <td>${esc(b.source)} · ${esc(b.date)}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="4" class="date-meta">当前维度暂无评测记录。</td></tr>';
+    const community = model.community || { n: 0, positive: 0, mixed: 0, negative: 0, tags: [], reviews: [] };
+    const sentiments = [
+      { id: 'all', label: '全部', count: community.n },
+      { id: '正面', label: '正面', count: community.positive },
+      { id: '混合', label: '混合', count: community.mixed },
+      { id: '负面', label: '负面', count: community.negative },
+    ];
+    const tags = ['all', ...(community.tags || [])];
+    const activeSent = state.modelReviewSentiment || 'all';
+    const activeTag = tags.includes(state.modelReviewTag) ? state.modelReviewTag : 'all';
+    const reviews = (community.reviews || []).filter((r) => {
+      if (activeSent !== 'all' && r.sentiment !== activeSent) return false;
+      if (activeTag !== 'all' && r.tag !== activeTag && !String(r.tagText || '').includes(activeTag)) return false;
+      return true;
+    });
+    const reviewsHtml = reviews.map((r) => `<article class="review-card">
+      <div class="review-card-head">
+        <span><b>${esc(r.author)}</b> · ${esc(r.tagText || r.tag || '综合')} <span class="review-sentiment ${r.sentiment === '正面' ? 'positive' : (r.sentiment === '负面' ? 'negative' : 'mixed')}">${esc(r.sentiment)}</span></span>
+        <span>${esc(r.date)}</span>
+      </div>
+      <p>“${esc(r.text)}” <a href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener noreferrer">— 查看原帖 ↗</a></p>
+    </article>`).join('') || '<p class="date-meta">当前筛选下暂无社区实测记录。</p>';
+    panelHtml = `<div class="model-panel">
+      <section class="model-section">
+        <div class="model-section-head"><h3>评测成绩明细（同基准 cohort 百分位）</h3><span>n &lt; 5 不显示百分位</span></div>
+        <div class="dim-filter-row" role="group" aria-label="评测维度筛选">
+          ${dims.map((d) => `<button type="button" class="dim-chip${activeDim === d ? ' on' : ''}" data-eval-dim="${esc(d)}" aria-pressed="${activeDim === d}">${d === 'all' ? '全部维度' : esc(d)}</button>`).join('')}
+        </div>
+        <div style="overflow-x:auto;"><table class="bench-table">
+          <thead><tr><th>基准与版本</th><th>原始分</th><th>同基准百分位</th><th>来源 / 日期</th></tr></thead>
+          <tbody>${benchHtml}</tbody>
+        </table></div>
+      </section>
+      <section class="model-section">
+        <div class="model-section-head"><h3>社区实测反馈</h3><span>社区观点，未经核实 · 样本 n=${esc(community.n)}</span></div>
+        <div class="review-filter-row">
+          ${sentiments.map((s) => `<button type="button" class="dim-chip${activeSent === s.id ? ' on' : ''}" data-review-sentiment="${esc(s.id)}" aria-pressed="${activeSent === s.id}">${esc(s.label)} ${esc(s.count)}</button>`).join('')}
+        </div>
+        <div class="review-filter-row">
+          <span class="rf-label">标签</span>
+          ${tags.map((t) => `<button type="button" class="dim-chip${activeTag === t ? ' on' : ''}" data-review-tag="${esc(t)}" aria-pressed="${activeTag === t}">${t === 'all' ? '全部' : esc(t)}</button>`).join('')}
+          <span class="date-meta">显示 ${reviews.length} 条</span>
+        </div>
+        ${reviewsHtml}
+      </section>
+    </div>`;
+  } else {
+    const envTpl = buildEnvTemplate({ baseUrl: model.baseUrl, modelId: model.modelId });
+    panelHtml = `<div class="model-panel">
+      <section class="model-section">
+        <div class="calc-box">
+          <div class="model-section-head"><h3>实时 Token / 月成本计算器（示意 · 原币种不换算）</h3><span>纯前端计算 · 0 LLM</span></div>
+          <div class="calc-grid">
+            <div class="calc-field"><label for="calc-input-tokens">输入 tokens / 次</label><input id="calc-input-tokens" type="number" min="0" step="100" value="${esc(state.costCalc.inputTokens)}" data-calc-field="inputTokens"></div>
+            <div class="calc-field"><label for="calc-output-tokens">输出 tokens / 次</label><input id="calc-output-tokens" type="number" min="0" step="100" value="${esc(state.costCalc.outputTokens)}" data-calc-field="outputTokens"></div>
+            <div class="calc-field"><label for="calc-daily-calls">日调用次数</label><input id="calc-daily-calls" type="number" min="0" step="1" value="${esc(state.costCalc.dailyCalls)}" data-calc-field="dailyCalls"></div>
+          </div>
+          <div id="model-cost-table">${renderCostTableHtml(model)}</div>
+          <p class="calc-note">按官方标价估算，不含缓存命中、阶梯折扣与税费；原币种（${esc(model.currency || '¥')}）直接计算，不做任何汇率换算。</p>
+        </div>
+      </section>
+      <section class="model-section">
+        <div class="model-section-head"><h3>一键复制接入配置（BYOK · 绝不接收/回传密钥）</h3><span>仅含占位符</span></div>
+        <pre class="byok-code" id="model-byok-env">${esc(envTpl)}</pre>
+        <div class="copy-row">
+          <button type="button" data-copy-byok="base">复制 Base URL</button>
+          <button type="button" data-copy-byok="model">复制模型 ID</button>
+          <button type="button" data-copy-byok="env">复制 .env 模板</button>
+        </div>
+        <p class="calc-note">占位符 &lt;YOUR_API_KEY&gt; 需由你在本地 .env 中替换为自有密钥；本站不接收、不传输、不保存任何真实密钥。</p>
+      </section>
+    </div>`;
+  }
+
+  body.innerHTML = `<div class="model-head">
+      <div>
+        <div class="model-status-line"><i class="status-ribbon-dot" aria-hidden="true"></i> 官方接口正常 · 发布 ${esc(model.releaseDate)} · 独立页 ${esc(model.independentUrl)}</div>
+        <h2>${esc(model.name)}</h2>
+        <p class="model-sub">${esc(model.description)}</p>
+      </div>
+      <div class="model-head-right">
+        <div class="model-score-box"><span>综合分</span><strong>${esc(model.score)}</strong></div>
+        <button type="button" class="btn btn-sm" data-model-follow="${esc(model.id)}">${model.followed ? '已关注' : '关注变化'}</button>
+        <button type="button" class="model-btn-close" id="btn-model-close-inline">× 关闭</button>
+      </div>
+    </div>
+    ${compareBar}
+    ${compareView}
+    ${tabs}
+    ${panelHtml}`;
+  bindModelDrawerEvents(model);
+}
+
+function copyPlainText(text) {
+  const value = String(text || '');
+  if (navigator.clipboard?.writeText) {
+    return navigator.clipboard.writeText(value).then(() => true).catch(() => false);
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return Promise.resolve(ok);
+  } catch { return Promise.resolve(false); }
+}
+
+function bindModelDrawerEvents(model) {
+  const body = $('model-drawer-body');
+  if (!body || !model) return;
+  $('btn-model-close-inline')?.addEventListener('click', closeModelDrawer);
+  body.querySelectorAll('[data-model-tab]').forEach((btn) => btn.addEventListener('click', () => {
+    state.modelDrawerTab = btn.dataset.modelTab;
+    renderModelDrawer();
+  }));
+  body.querySelectorAll('[data-goto-model-tab]').forEach((btn) => btn.addEventListener('click', () => {
+    state.modelDrawerTab = btn.dataset.gotoModelTab;
+    renderModelDrawer();
+  }));
+  body.querySelectorAll('[data-model-follow]').forEach((btn) => btn.addEventListener('click', () => {
+    model.followed = !model.followed;
+    renderModels();
+    renderModelDrawer();
+  }));
+  body.querySelectorAll('[data-compare-remove]').forEach((btn) => btn.addEventListener('click', () => {
+    if (state.modelCompareIds.size <= 1) { toast('至少保留 1 个对比模型'); return; }
+    state.modelCompareIds.delete(btn.dataset.compareRemove);
+    renderModelDrawer();
+  }));
+  $('model-compare-add')?.addEventListener('change', (e) => {
+    const id = e.target.value;
+    if (!id) return;
+    if (state.modelCompareIds.size >= 3) { toast('最多同时对比 3 个模型', true); return; }
+    state.modelCompareIds.add(id);
+    renderModelDrawer();
+  });
+  $('btn-compare-view')?.addEventListener('click', () => {
+    state.modelCompareOpen = !state.modelCompareOpen;
+    renderModelDrawer();
+  });
+  body.querySelectorAll('[data-eval-dim]').forEach((btn) => btn.addEventListener('click', () => {
+    state.modelEvalDim = btn.dataset.evalDim;
+    renderModelDrawer();
+  }));
+  body.querySelectorAll('[data-review-sentiment]').forEach((btn) => btn.addEventListener('click', () => {
+    state.modelReviewSentiment = btn.dataset.reviewSentiment;
+    renderModelDrawer();
+  }));
+  body.querySelectorAll('[data-review-tag]').forEach((btn) => btn.addEventListener('click', () => {
+    state.modelReviewTag = btn.dataset.reviewTag;
+    renderModelDrawer();
+  }));
+  body.querySelectorAll('[data-calc-field]').forEach((inp) => inp.addEventListener('input', () => {
+    const next = { ...state.costCalc };
+    body.querySelectorAll('[data-calc-field]').forEach((el) => {
+      const raw = Number(el.value);
+      next[el.dataset.calcField] = Number.isFinite(raw) && raw >= 0 ? raw : 0;
+    });
+    state.costCalc = next;
+    const table = $('model-cost-table');
+    if (table) table.innerHTML = renderCostTableHtml(model);
+  }));
+  body.querySelectorAll('[data-copy-byok]').forEach((btn) => btn.addEventListener('click', async () => {
+    const kind = btn.dataset.copyByok;
+    let text = '';
+    if (kind === 'base') text = model.baseUrl;
+    else if (kind === 'model') text = model.modelId;
+    else text = buildEnvTemplate({ baseUrl: model.baseUrl, modelId: model.modelId });
+    const ok = await copyPlainText(text);
+    toast(ok ? (kind === 'env' ? '已复制 .env 模板（仅含占位符）' : '已复制配置片段') : '复制失败，请手动选择文本');
   }));
 }
 
 // ---------------------------------------------------------------------------
-// G5 / A5: Apps & 8/8 Official Status
+// v9: AI Opportunities & CFP Hub (replaces the heavy /apps 8-card status page)
 // ---------------------------------------------------------------------------
-function renderApps() {
-  const isAuth = Boolean(state.user);
-  const folCount = DEMO_SERVICES.filter((s) => s.followed).length;
-  const fBtn = $('btn-apps-follow-filter');
-  if (fBtn) fBtn.textContent = `仅看已关注 (${folCount}) · ${state.appsFollowOnly ? '已开启' : '未开启'}`;
-  $('btn-apps-compare').textContent = `比较已选（${state.appsCompareIds.size}/4）→`;
+function downloadTextFile(filename, content, mime = 'text/calendar;charset=utf-8') {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 
-  const wrap = $('apps-content');
-  if (state.appsTab === 'dir') {
-    wrap.innerHTML = `<div class="status-strip">
-      <div>${DEMO_SERVICES.slice(0, 4).map((s) => `<span style="margin-right:16px;">${esc(s.name.replace(' API', '').replace(' Studio', ''))}<b>${esc(s.status)}</b></span>`).join('')}</div>
-      <button type="button" class="btn-plain" style="color:var(--cobalt);" id="btn-jump-all-8">查看全部 8 项 →</button>
-    </div>
-    <div class="dir-grid">${DEMO_APPS.map((a) => {
-      const picked = state.appsCompareIds.has(a.id);
-      return `<article class="dir-item">
-        <div class="dir-head"><button type="button" class="dir-name" data-app-detail="${esc(a.id)}">${esc(a.name)}</button><span class="dir-cat">${esc(a.cat)} · ${esc(a.date)}</span></div>
-        <p class="dir-desc">${esc(a.desc)}</p>
-        <div class="dir-foot"><span>${esc(a.org)}</span><div class="entry-acts">
-          <button type="button" data-cmp-app="${esc(a.id)}">${picked ? '已加入对比' : '加入对比'}</button>
-          <a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer">官网 ↗</a>
-        </div></div>
-      </article>`;
-    }).join('')}</div>`;
-    $('btn-jump-all-8')?.addEventListener('click', () => {
-      state.appsTab = 'status';
-      syncTabActive('apps-tabs', 'data-apps-tab', 'status');
-      renderApps();
-    });
-    wrap.querySelectorAll('[data-cmp-app]').forEach((b) => b.addEventListener('click', () => {
-      const id = b.dataset.cmpApp;
-      if (state.appsCompareIds.has(id)) state.appsCompareIds.delete(id);
-      else if (state.appsCompareIds.size >= 4) toast('最多同时比较 4 项应用', true);
-      else state.appsCompareIds.add(id);
-      renderApps();
-    }));
-    wrap.querySelectorAll('[data-app-detail]').forEach((b) => b.addEventListener('click', () => {
-      const a = DEMO_APPS.find((x) => x.id === b.dataset.appDetail);
-      if (a) toast(`${a.name}（${a.org}）：${a.desc}`);
-    }));
-  } else {
-    const services = DEMO_SERVICES.filter((s) => !(isAuth && state.appsFollowOnly && !s.followed));
-    wrap.innerHTML = `<div class="st-grid">${services.map((s) => `<article class="st-panel">
-      <div class="st-head"><span class="st-name">${esc(s.name)}</span><span class="st-ok">${esc(s.status)}</span></div>
-      <div class="st-time">核验于 ${esc(s.verified)}（演示数据） · ${esc(s.note)}</div>
-      <div class="st-comps">${s.comps.map(([n, st]) => `<div class="st-comp"><span>${esc(n)}</span><span>${esc(st)}</span></div>`).join('')}</div>
-      <div class="st-foot">
-        <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--secondary);">官方状态页 ↗</a>
-        ${isAuth ? `<button type="button" class="fol-btn${s.followed ? ' on' : ''}" data-fol-svc="${esc(s.id)}">${s.followed ? '已关注事故' : '关注事故'}</button>` : '<span class="date-meta">登录后可免费关注</span>'}
+function downloadOpportunitiesIcs(events, filename) {
+  if (!events || !events.length) { toast('当前筛选下暂无可导出的机会', true); return; }
+  const enriched = events.map((o) => ({ ...o, catLabel: o.catLabel || OPP_CAT_LABELS[o.cat] || '机会' }));
+  downloadTextFile(filename, buildIcs(enriched), 'text/calendar;charset=utf-8');
+  toast(`已导出 ${events.length} 条到 ${filename}（RFC 5545 .ics）`);
+}
+
+function currentFilteredOpportunities(nowMs = Date.now()) {
+  return filterOpportunities(DEMO_OPPORTUNITIES, {
+    cat: state.oppsCategory,
+    mode: state.oppsMode,
+    deadline: state.oppsDeadline,
+  }, nowMs);
+}
+
+function oppCardHtml(o, nowMs) {
+  const cd = countdownInfo(o, nowMs);
+  const catLabel = o.catLabel || OPP_CAT_LABELS[o.cat] || '机会';
+  const saved = state.oppsSaved.has(o.id);
+  const deadlineText = o.rolling || !o.deadline ? (o.deadlineLabel || '长期开放') : `截止 ${o.deadlineLabel}`;
+  return `<article class="opp-card is-${cd.state}" data-opp-id="${esc(o.id)}">
+    <div class="opp-top">
+      <div class="opp-tags">
+        <span class="opp-cat-badge${o.cat === 'cfp' ? ' cfp' : ''}">${esc(catLabel)}</span>
+        <span class="opp-mode-tag">${esc(o.format || (o.mode === 'online' ? '线上' : '线下'))}</span>
       </div>
-    </article>`).join('')}</div>
-    <p style="margin-top:14px;font-size:12.5px;color:var(--muted);">显示 ${services.length}/8 家官方服务（支持核验过期与未知状态标注 · 演示数据）。</p>`;
-    wrap.querySelectorAll('[data-fol-svc]').forEach((b) => b.addEventListener('click', () => {
-      const s = DEMO_SERVICES.find((x) => x.id === b.dataset.folSvc);
-      if (s) { s.followed = !s.followed; renderApps(); }
+      <span class="opp-countdown ${cd.state === 'urgent' ? 'urgent' : (cd.state === 'closed' ? 'closed' : '')}">${cd.state === 'urgent' ? '● ' : ''}${esc(cd.text)}</span>
+    </div>
+    <h3 class="opp-title">${esc(o.title)}</h3>
+    <p class="opp-org">主办方：${esc(o.organizer)}</p>
+    <div class="opp-deadline-row">
+      <span class="opp-deadline">${esc(deadlineText)}</span>
+      <strong class="opp-reward">${esc(o.reward)}</strong>
+    </div>
+    <div class="opp-tags-row">${(o.tags || []).map((t) => `<span class="opp-tag">${esc(t)}</span>`).join('')}</div>
+    <p class="opp-req">要求：${esc(o.requirement)}</p>
+    <div class="opp-foot">
+      <span class="opp-provenance">${esc(o.tierLabel || `Tier ${o.tier || 2} 公开来源 · 核验于 12-20`)}</span>
+      <div class="opp-acts">
+        <button type="button" class="${saved ? 'saved' : ''}" data-opp-save="${esc(o.id)}" aria-pressed="${saved}">${saved ? '★ 已收藏' : '收藏'}</button>
+        <button type="button" data-opp-ics="${esc(o.id)}">.ics</button>
+        <a class="opp-go" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">直达入口 ↗</a>
+      </div>
+    </div>
+  </article>`;
+}
+
+function renderOppSubmitPanel() {
+  const panel = $('opp-submit-panel');
+  if (!panel) return;
+  panel.hidden = !state.oppsSubmitOpen;
+  if (!state.oppsSubmitOpen) { panel.innerHTML = ''; return; }
+  panel.innerHTML = `<h3>提交机会（编辑 48h 核验）</h3>
+    <p class="honest-note">演示环境：提交仅写入本机浏览器演示队列，不会联网发布；编辑 48h 人工核验官方链接与截止时间后才会考虑上线，未核验不发布。</p>
+    <form id="opp-submit-form">
+      <div class="opp-submit-grid">
+        <label class="opp-submit-field">标题<input name="title" type="text" required maxlength="120" placeholder="例如：某 AI 黑客松（示意）"></label>
+        <label class="opp-submit-field">主办方<input name="organizer" type="text" required maxlength="120" placeholder="主办机构名称"></label>
+        <label class="opp-submit-field">类别<select name="cat">${OPP_CATEGORIES.filter((c) => c.id !== 'all').map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('')}</select></label>
+        <label class="opp-submit-field">截止日期（北京时间，可留空表示长期）<input name="deadline" type="date"></label>
+        <label class="opp-submit-field full">官方入口 URL<input name="url" type="url" required maxlength="300" placeholder="https://"></label>
+        <label class="opp-submit-field full">要求摘要<textarea name="requirement" rows="2" maxlength="300" placeholder="资格、形式、提交材料等"></textarea></label>
+      </div>
+      <div class="opp-submit-acts">
+        <button type="submit" class="btn btn-cobalt btn-sm">加入本地核验队列</button>
+        <button type="button" class="btn btn-sm" id="btn-opp-submit-cancel">取消</button>
+        <span class="date-meta">诚实验证：本机演示队列不代表已上线</span>
+      </div>
+    </form>`;
+  $('btn-opp-submit-cancel')?.addEventListener('click', () => {
+    state.oppsSubmitOpen = false;
+    renderOppSubmitPanel();
+  });
+  $('opp-submit-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const title = String(fd.get('title') || '').trim();
+    const organizer = String(fd.get('organizer') || '').trim();
+    const url = String(fd.get('url') || '').trim();
+    if (!title || !organizer || !/^https?:\/\//i.test(url)) {
+      toast('请填写标题、主办方与合法官方入口 URL', true);
+      return;
+    }
+    const cat = String(fd.get('cat') || 'contest');
+    const dateVal = String(fd.get('deadline') || '');
+    const hasDeadline = /^\d{4}-\d{2}-\d{2}$/.test(dateVal);
+    const entry = {
+      id: `local-${Date.now().toString(36)}`,
+      cat,
+      catLabel: OPP_CAT_LABELS[cat] || '机会',
+      title,
+      organizer,
+      mode: 'online',
+      format: '待核验',
+      deadline: hasDeadline ? `${dateVal}T23:59:00+08:00` : null,
+      deadlineLabel: hasDeadline ? `${dateVal} 23:59（北京时间）` : '待核验',
+      rolling: !hasDeadline,
+      rollingLabel: '待核验',
+      statusVerb: '待核验',
+      reward: '待核验',
+      tags: [],
+      requirement: String(fd.get('requirement') || '').trim() || '待编辑核验补充',
+      tier: 3,
+      tierLabel: 'Tier 3 社区提交 · 待 48h 人工核验（未上线）',
+      url,
+      submittedAt: new Date().toISOString(),
+      status: 'pending_verification',
+    };
+    saveOppSubmissions([entry, ...state.oppsSubmissions]);
+    state.oppsSubmitOpen = false;
+    renderApps();
+    toast('已加入本地演示队列（待编辑 48h 人工核验，未上线）');
+  });
+}
+
+function renderOppQueue() {
+  const host = $('opp-submission-queue');
+  if (!host) return;
+  const list = state.oppsSubmissions || [];
+  host.hidden = !list.length;
+  if (!list.length) { host.innerHTML = ''; return; }
+  host.innerHTML = `<h3>待核验提交（本机演示队列 · 未上线）</h3>
+    <p>编辑 48h 人工核验后才会考虑上线；以下条目仅保存在当前浏览器，不代表已发布。</p>
+    ${list.map((it) => `<div class="opp-submission-card">
+      <span><b>${esc(it.title)}</b> · ${esc(it.organizer)} · ${esc(it.catLabel || '机会')} · ${esc(it.deadlineLabel || '长期')}</span>
+      <span><span class="role-badge">待 48h 人工核验 · 未上线</span> <button type="button" class="btn-plain" data-opp-sub-remove="${esc(it.id)}">移除</button></span>
+    </div>`).join('')}`;
+  host.querySelectorAll('[data-opp-sub-remove]').forEach((btn) => btn.addEventListener('click', () => {
+    saveOppSubmissions((state.oppsSubmissions || []).filter((x) => x.id !== btn.dataset.oppSubRemove));
+    renderOppQueue();
+    toast('已从本机演示队列移除');
+  }));
+}
+
+function renderApps() {
+  renderStatusRibbon('apps-status-ribbon');
+  const tabsEl = $('opp-category-tabs');
+  if (tabsEl) {
+    const counts = opportunityCategoryCounts(DEMO_OPPORTUNITIES);
+    tabsEl.innerHTML = OPP_CATEGORIES.map((c) => `<button type="button" class="sub-tab${state.oppsCategory === c.id ? ' active' : ''}" data-opp-cat="${esc(c.id)}" aria-pressed="${state.oppsCategory === c.id}">${esc(c.label)} ${esc(counts[c.id] ?? 0)}</button>`).join('');
+    tabsEl.querySelectorAll('[data-opp-cat]').forEach((b) => b.addEventListener('click', () => {
+      state.oppsCategory = b.dataset.oppCat;
+      renderApps();
     }));
   }
+  if ($('opp-mode-filter')) $('opp-mode-filter').value = state.oppsMode;
+  if ($('opp-deadline-filter')) $('opp-deadline-filter').value = state.oppsDeadline;
+  const nowMs = Date.now();
+  const rows = currentFilteredOpportunities(nowMs);
+  const listEl = $('opp-list');
+  if (listEl) {
+    listEl.innerHTML = rows.length
+      ? rows.map((o) => oppCardHtml(o, nowMs)).join('')
+      : `<p class="opp-empty">当前筛选下暂无机会。可放宽截止时间窗口或切换「全部」类别。</p>`;
+    listEl.querySelectorAll('[data-opp-save]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.oppSave;
+      const next = new Set(state.oppsSaved);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      saveOppSaved(next);
+      renderApps();
+      toast(next.has(id) ? '已收藏机会（仅存本机）' : '已取消收藏机会');
+    }));
+    listEl.querySelectorAll('[data-opp-ics]').forEach((b) => b.addEventListener('click', () => {
+      const o = DEMO_OPPORTUNITIES.find((x) => x.id === b.dataset.oppIcs);
+      if (o) downloadOpportunitiesIcs([o], `auratracer-opportunity-${o.id}.ics`);
+    }));
+  }
+  renderOppSubmitPanel();
+  renderOppQueue();
 }
 
 // ---------------------------------------------------------------------------
@@ -1388,7 +2818,7 @@ function bindEvents() {
   });
   $('btn-toggle-tour')?.addEventListener('click', () => { $('tour-bar').hidden = !$('tour-bar').hidden; });
   $('btn-close-tour')?.addEventListener('click', () => { $('tour-bar').hidden = true; });
-  $('btn-footer-about')?.addEventListener('click', () => toast('智迹闻 AuraTracer v8「群青纪要」· 仅实时模型调用按量或 BYOK，其余全部免费'));
+  $('btn-footer-about')?.addEventListener('click', () => toast('智迹闻 AuraTracer v9「群青纪要」· 仅实时模型调用按量或 BYOK，其余全部免费'));
   $('btn-footer-mcp')?.addEventListener('click', () => toast('开放只读 JSON / MCP 接口：/api/companion/events、/health'));
   $('btn-footer-opml')?.addEventListener('click', () => { switchView('audit'); });
   $('btn-lang-note')?.addEventListener('click', () => toast('英文视图由主站 guanlan /en/ 提供'));
@@ -1407,7 +2837,15 @@ function bindEvents() {
     renderFeed();
   });
 
-  // Briefing
+  // Briefing (v9 segmented cadence + density toggles; all local, zero LLM)
+  document.querySelectorAll('[data-briefing-cadence]').forEach((b) => b.addEventListener('click', () => {
+    state.briefingCadence = b.dataset.briefingCadence;
+    renderBriefing();
+  }));
+  document.querySelectorAll('[data-briefing-density]').forEach((b) => b.addEventListener('click', () => {
+    state.briefingDensity = b.dataset.briefingDensity;
+    renderBriefing();
+  }));
   $('btn-briefing-unread-only')?.addEventListener('click', () => {
     state.briefingUnreadOnly = !state.briefingUnreadOnly;
     $('btn-briefing-unread-only').setAttribute('aria-pressed', String(state.briefingUnreadOnly));
@@ -1417,7 +2855,7 @@ function bindEvents() {
   // Reader select
   $('event-select')?.addEventListener('change', (e) => openEventPage(e.target.value, { switchToView: false }));
 
-  // Models & Apps
+  // Models (v9: rows open 720px interactive detail drawer)
   document.querySelectorAll('[data-models-tab]').forEach((b) => b.addEventListener('click', () => {
     state.modelsTab = b.dataset.modelsTab;
     syncTabActive('models-tabs', 'data-models-tab', state.modelsTab);
@@ -1425,16 +2863,23 @@ function bindEvents() {
   }));
   $('btn-models-follow-filter')?.addEventListener('click', () => { state.modelsFollowOnly = !state.modelsFollowOnly; renderModels(); });
 
-  document.querySelectorAll('[data-apps-tab]').forEach((b) => b.addEventListener('click', () => {
-    state.appsTab = b.dataset.appsTab;
-    syncTabActive('apps-tabs', 'data-apps-tab', state.appsTab);
+  // Opportunities & CFP hub (v9 replaces the heavy /apps status page)
+  $('btn-opp-submit-toggle')?.addEventListener('click', () => {
+    state.oppsSubmitOpen = !state.oppsSubmitOpen;
+    renderOppSubmitPanel();
+    if (state.oppsSubmitOpen) $('opp-submit-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  $('opp-mode-filter')?.addEventListener('change', (e) => {
+    state.oppsMode = e.target.value;
     renderApps();
-  }));
-  $('btn-apps-follow-filter')?.addEventListener('click', () => { state.appsFollowOnly = !state.appsFollowOnly; renderApps(); });
-  $('btn-apps-compare')?.addEventListener('click', () => {
-    if (!state.appsCompareIds.size) { toast('请先点击任意应用的「加入对比」'); return; }
-    const names = Array.from(state.appsCompareIds).map((id) => DEMO_APPS.find((a) => a.id === id)?.name || id);
-    toast(`已选对比（${names.length}/4）：${names.join(' / ')}`);
+  });
+  $('opp-deadline-filter')?.addEventListener('change', (e) => {
+    state.oppsDeadline = e.target.value;
+    renderApps();
+  });
+  $('btn-opp-batch-ics')?.addEventListener('click', () => {
+    const rows = currentFilteredOpportunities();
+    downloadOpportunitiesIcs(rows, `auratracer-opportunities-${new Date().toISOString().slice(0, 10)}.ics`);
   });
 
   // QA view
@@ -1493,7 +2938,7 @@ function bindEvents() {
     toast('已清除全部本机数据');
   });
 
-  // Auth desk tabs & BYOK
+  // Auth desk tabs & BYOK (logout/login wipe BYOK session inside resetChannelUiToDefault)
   document.querySelectorAll('[data-audit-tab]').forEach((b) => b.addEventListener('click', () => {
     state.auditTab = b.dataset.auditTab;
     syncAuditTabs();
@@ -1561,7 +3006,7 @@ function bindEvents() {
     toast('已清除全部云端同步数据');
   });
 
-  // Drawer
+  // Quick drawer
   $('btn-drawer-close')?.addEventListener('click', closeDrawer);
   $('drawer-backdrop')?.addEventListener('click', closeDrawer);
   $('btn-drawer-standalone')?.addEventListener('click', () => {
@@ -1573,7 +3018,29 @@ function bindEvents() {
     const url = `${location.origin}${location.pathname}#reader`;
     navigator.clipboard?.writeText(url).then(() => toast('已复制链接')).catch(() => toast(url));
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('quick-drawer').hidden) closeDrawer(); });
+
+  // v9 model drawer + citation sheet backdrop / outside click / keyboard
+  $('model-drawer-backdrop')?.addEventListener('click', closeModelDrawer);
+  $('btn-model-drawer-close')?.addEventListener('click', closeModelDrawer);
+  $('cite-sheet-backdrop')?.addEventListener('click', () => closeCiteSheet());
+  $('cite-popover')?.addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('click', (e) => {
+    const pop = $('cite-popover');
+    if (pop && !pop.hidden) {
+      if (e.composedPath?.().includes(pop) || pop.contains(e.target) || (e.target instanceof Element && e.target.closest('[data-cite-pill]'))) return;
+      closeCitationPopover();
+    }
+  });
+  window.addEventListener('resize', () => {
+    if ($('cite-popover') && !$('cite-popover').hidden) closeCitationPopover();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if ($('cite-popover') && !$('cite-popover').hidden) { closeCitationPopover(); return; }
+    if ($('cite-sheet') && !$('cite-sheet').hidden) { closeCiteSheet(); return; }
+    if ($('model-drawer') && !$('model-drawer').hidden) { closeModelDrawer(); return; }
+    if ($('quick-drawer') && !$('quick-drawer').hidden) closeDrawer();
+  });
 
   // Judge Quick-Tour buttons
   $('apply-user')?.addEventListener('click', () => loginAs($('user-input').value));
@@ -1625,7 +3092,7 @@ async function init() {
   updateAuthChrome();
   await Promise.all([loadHealth().catch(() => null), loadEvents().catch(() => null)]);
   const hash = location.hash.replace('#', '');
-  switchView(VIEWS.includes(hash) ? hash : 'feed', { push: false });
+  switchView(VIEWS.includes(hash) ? hash : (hash === 'opportunities' ? 'apps' : 'feed'), { push: false });
   renderFeed();
 
   if ('serviceWorker' in navigator) {
@@ -1634,3 +3101,4 @@ async function init() {
 }
 
 init();
+

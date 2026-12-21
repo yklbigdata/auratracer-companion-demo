@@ -205,8 +205,8 @@ def test_v8_web_tokens_dual_state_and_redlines():
     assert "仅看已关注" in html and "仅看已关注" in js
     assert "Cohere API" in js and "Groq Cloud" in js
     assert "reading_cursor_id" not in html and "reading_cursor_id" not in js
-    assert "companion-shell-v8-3" in (WEB_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "?v=v8-3" in html
+    assert "companion-shell-v9-1" in (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+    assert "?v=v9-1" in html
     # Native 11-block hooks & safe bold escaping
     for needle in (
         "function fmtInlineText(",

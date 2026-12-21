@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1E3A8A">
-  <meta name="description" content="智迹闻 AuraTracer v8「群青纪要」— 支持未登录/已登录双态、完整事件档案、个人已读版本差分核读与免费公共缓存问答。">
-  <title>智迹闻 · AuraTracer — 群青纪要双态版</title>
+  <meta name="description" content="智迹闻 AuraTracer v9「群青纪要」— 双态阅读、Scheme A 行内来源胶囊、每日期刊简报（上限 40 条）、720px 交互式模型详情抽屉与 AI 机会 / CFP 征稿中心。">
+  <title>智迹闻 · AuraTracer — 群青纪要 v9</title>
   <script>
     (function(){try{var t=localStorage.getItem('tl-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
   </script>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
-  <link rel="stylesheet" href="/static/app.css?v=v8-3">
-  <script type="module" src="/static/app.js?v=v8-3"></script>
+  <link rel="stylesheet" href="/static/app.css?v=v9-1">
+  <script type="module" src="/static/app.js?v=v9-1"></script>
 </head>
 <body>
 <div class="page-shell">
@@ -29,7 +29,7 @@
         <button type="button" class="nav-link" id="nav-briefing" data-nav="briefing">简报</button>
         <button type="button" class="nav-link" id="nav-panorama" data-nav="panorama">全景</button>
         <button type="button" class="nav-link" id="nav-models" data-nav="models">模型</button>
-        <button type="button" class="nav-link" id="nav-apps" data-nav="apps">应用</button>
+        <button type="button" class="nav-link" id="nav-apps" data-nav="apps">机会</button>
       </nav>
 
       <div class="mast-right">
@@ -46,7 +46,7 @@
     </div>
   </header>
 
-  <!-- Collapsible Judge Quick-Tour (?tour=1 or Footer trigger; hidden by default for pure v8) -->
+  <!-- Collapsible Judge Quick-Tour (?tour=1 or Footer trigger; hidden by default) -->
   <section class="tour-bar" id="tour-bar" aria-label="评委快速体验" hidden>
     <div class="tour-inner">
       <div class="tour-head">
@@ -125,23 +125,36 @@
     <!-- ==================== G3 / A3: 今日简报 ==================== -->
     <section id="view-briefing" class="view" hidden>
       <div class="container-narrow">
-        <div class="header-block">
+        <div class="brief-masthead">
           <div>
-            <h2 class="page-h1" id="briefing-heading">每日简报</h2>
-            <p class="lead" id="briefing-sub">基于当前真实事件语料生成的结构化简报（示意期次标注 · 公共免费阅读）</p>
+            <h2 class="page-h1" id="briefing-heading">每日简报 · 第 042 期</h2>
+            <p class="lead" id="briefing-sub">仅收重要事件 · 本期 0 / 上限 40 条 · 低重要度常规动态已剥离</p>
           </div>
-          <div class="header-right">
-            <button type="button" class="toggle-dot" id="btn-briefing-unread-only" aria-pressed="false" hidden><i aria-hidden="true"></i>仅看未读增量（可切回全部）</button>
-            <span class="date-meta">快报 · 周报 · 月报 · 深度阅读 · RSS</span>
+          <div class="brief-switches">
+            <div class="seg-control" id="briefing-cadence-tabs" role="group" aria-label="简报周期">
+              <button type="button" class="seg-btn" data-briefing-cadence="flash" aria-pressed="false">快报</button>
+              <button type="button" class="seg-btn active" data-briefing-cadence="daily" aria-pressed="true">日报</button>
+              <button type="button" class="seg-btn" data-briefing-cadence="weekly" aria-pressed="false">周报</button>
+              <button type="button" class="seg-btn" data-briefing-cadence="monthly" aria-pressed="false">月报</button>
+            </div>
+            <div class="seg-control" id="briefing-density-tabs" role="group" aria-label="阅读密度">
+              <button type="button" class="seg-btn active" data-briefing-density="compact" aria-pressed="true">精简</button>
+              <button type="button" class="seg-btn" data-briefing-density="expanded" aria-pressed="false">展开</button>
+            </div>
           </div>
+        </div>
+        <div class="brief-progress-row">
+          <span class="brief-progress-label" id="briefing-progress-label">已读 0/0</span>
+          <div class="brief-progress-track" id="briefing-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="brief-progress-fill" id="briefing-progress-fill"></div></div>
+          <span class="date-meta" id="briefing-progress-meta">期号独立进度 · 不改动报告游标</span>
+        </div>
+        <div class="brief-toolbar-row">
+          <span class="date-meta" id="briefing-issue-meta">仅收重要事件 · 本期 0 / 上限 40 条</span>
+          <button type="button" class="toggle-dot" id="btn-briefing-unread-only" aria-pressed="false" hidden><i aria-hidden="true"></i>仅看未读增量（可切回全部）</button>
         </div>
 
         <div class="corr-strip" id="briefing-corr-strip" hidden></div>
         <div id="briefing-list"></div>
-        <details class="disc-fold" id="briefing-index-fold">
-          <summary id="briefing-index-summary">▸ 本期完整索引</summary>
-          <div id="briefing-index-body" style="margin-top:10px;"></div>
-        </details>
       </div>
     </section>
 
@@ -207,13 +220,14 @@
       </div>
     </section>
 
-    <!-- ==================== G4 / A4: 模型榜 ==================== -->
+    <!-- ==================== G4 / A4: 模型榜 + 30px 状态条 + 720px 详情抽屉 ==================== -->
     <section id="view-models" class="view" hidden>
+      <div class="status-ribbon-host" id="models-status-ribbon"></div>
       <div class="container">
         <div class="header-block">
           <div>
             <h2 class="page-h1">模型榜</h2>
-            <p class="lead" id="models-lead">客观基准综合排名、单测表现与近期新收录（演示目录 · 示意数据）</p>
+            <p class="lead" id="models-lead">复用 guanlan 原生目录与评测明细（点击行打开右侧 720px 详情抽屉 · 示意数据）</p>
           </div>
           <button type="button" class="btn-plain" id="btn-models-follow-filter" style="color:var(--cobalt);font-weight:500;" hidden>仅看已关注 (3) · 未开启</button>
         </div>
@@ -229,24 +243,51 @@
       </div>
     </section>
 
-    <!-- ==================== G5 / A5: 应用与 8/8 官方状态 ==================== -->
+    <!-- ==================== G5 / A5: AI 机会与活动中心（CFP 征稿 / 竞赛 / 黑客松） ==================== -->
     <section id="view-apps" class="view" hidden>
+      <div class="status-ribbon-host" id="apps-status-ribbon"></div>
       <div class="container">
         <div class="header-block">
           <div>
-            <h2 class="page-h1">应用与官方状态</h2>
-            <p class="lead" id="apps-lead">AI 工具目录对比与 8 家官方 API 服务实时状态（演示目录 · 示意数据）</p>
+            <h2 class="page-h1">AI 机会与活动中心</h2>
+            <p class="lead" id="apps-lead">实时聚合 AI 竞赛、黑客松、学术 CFP 征稿、技术会议与开发者资助（已明确采用 CFP 征稿，零广告混排 · 示意数据）</p>
           </div>
-          <button type="button" class="btn-plain" id="btn-apps-follow-filter" style="color:var(--cobalt);font-weight:500;" hidden>仅看已关注 (4) · 未开启</button>
+          <button type="button" class="btn btn-dark" id="btn-opp-submit-toggle">+ 提交机会（编辑 48h 核验）</button>
         </div>
-        <div class="filter-bar">
-          <div class="sub-tabs" id="apps-tabs">
-            <button type="button" class="sub-tab active" data-apps-tab="dir" aria-pressed="true">应用目录 6（演示样本）</button>
-            <button type="button" class="sub-tab" data-apps-tab="status" aria-pressed="false">官方状态 · 8/8 正常</button>
+        <div id="opp-submit-panel" class="opp-submit-panel" hidden></div>
+        <div class="filter-bar opp-filter-bar">
+          <div class="sub-tabs opp-tabs" id="opp-category-tabs" role="tablist" aria-label="机会类别"></div>
+          <div class="opp-filters">
+            <select id="opp-mode-filter" class="opp-select" aria-label="线上 / 线下筛选">
+              <option value="all">线上 / 线下</option>
+              <option value="online">线上</option>
+              <option value="offline">线下</option>
+            </select>
+            <select id="opp-deadline-filter" class="opp-select" aria-label="截止时间窗口筛选">
+              <option value="all">截止不限</option>
+              <option value="7">7 天内截止</option>
+              <option value="30">30 天内截止</option>
+              <option value="long">长期开放</option>
+            </select>
+            <button type="button" class="btn btn-sm" id="btn-opp-batch-ics">批量导出 .ics</button>
           </div>
-          <button type="button" class="btn-plain" id="btn-apps-compare" style="color:var(--cobalt);font-weight:500;">比较已选（0/4）→</button>
         </div>
-        <div id="apps-content"></div>
+        <div id="opp-list" class="opp-grid"></div>
+        <div id="opp-submission-queue" class="opp-submit-queue" hidden></div>
+        <section class="opp-tier-footer" aria-label="数据来源分级">
+          <article>
+            <h3>Tier 1 · 官方直连（最高可信）</h3>
+            <p>实验室 / 云厂商 / 顶会官网、官方 RSS 与公开 ICS，截止 7 天内每日复核。</p>
+          </article>
+          <article>
+            <h3>Tier 2 · 公开聚合平台</h3>
+            <p>Lablab.ai、aideadlines、天池、魔搭、DataFountain、WikiCFP，遵守 robots/ToS，不绕登录。</p>
+          </article>
+          <article>
+            <h3>Tier 3 · 社区提交（已核验）</h3>
+            <p>用户提交官方链接与截止时间，编辑 48h 人工核验后上线，未核验不发布。</p>
+          </article>
+        </section>
       </div>
     </section>
 
@@ -409,6 +450,21 @@
     </div>
     <div class="drawer-body" id="drawer-body"></div>
   </aside>
+
+  <!-- v9: 720px Interactive Model Detail Drawer (mobile full-screen sheet) -->
+  <div class="drawer-backdrop" id="model-drawer-backdrop" hidden></div>
+  <aside class="model-drawer" id="model-drawer" role="dialog" aria-modal="true" aria-label="模型详情" hidden>
+    <div class="model-drawer-bar">
+      <span class="eyebrow">模型详情 · 720px 交互式抽屉</span>
+      <button type="button" class="btn btn-sm" id="btn-model-drawer-close">关闭</button>
+    </div>
+    <div class="model-drawer-body" id="model-drawer-body"></div>
+  </aside>
+
+  <!-- v9: Scheme A desktop evidence popover + mobile bottom sheet -->
+  <div class="cite-popover" id="cite-popover" role="dialog" aria-label="证据摘录" hidden></div>
+  <div class="cite-sheet-backdrop" id="cite-sheet-backdrop" hidden></div>
+  <aside class="cite-sheet" id="cite-sheet" role="dialog" aria-modal="true" aria-label="信息来源依据" hidden></aside>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 

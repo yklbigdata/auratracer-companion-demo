@@ -168,6 +168,13 @@ def _build_versions(
     return versions
 
 
+def _coerce_int(value: Any, default: int = 0) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def normalize_event(raw: dict[str, Any]) -> EventRecord:
     """Normalize one raw public event projection into an :class:`EventRecord`."""
     data = sanitize_public_payload(raw)
@@ -316,6 +323,7 @@ def normalize_event(raw: dict[str, Any]) -> EventRecord:
         language_counts=dict(data.get("language_counts") or {}),
         daily_reports=dict(data.get("daily_reports") or {}),
         ai_relevant=bool(data.get("ai_relevant", True)),
+        editorial_importance=_coerce_int(data.get("editorial_importance")),
         review_state=(
             str(data.get("review_state")).strip() or None
             if data.get("review_state")

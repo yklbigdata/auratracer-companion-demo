@@ -265,8 +265,42 @@ def create_app(
             "publisher_count": ev.publisher_count,
             "entities": ev.entities,
             "source_role_counts": _role_counts(ev),
+            "editorial_importance": int(getattr(ev, "editorial_importance", 0) or 0),
+            "source_previews": _source_previews(ev),
             "review_state": None,
         }
+
+    def _source_previews(ev: Any) -> list[dict[str, Any]]:
+        """Lightweight publisher metadata for v9 Scheme A pills (no body text)."""
+        out: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        ordered = sorted(
+            ev.reports,
+            key=lambda r: (r.cite_num if r.cite_num is not None else 9999, r.id),
+        )
+        for rep in ordered:
+            key = str(rep.source_name or rep.domain or rep.id)
+            if key in seen:
+                continue
+            seen.add(key)
+            excerpts: list[str] = []
+            for ex in rep.cited_excerpts or []:
+                if isinstance(ex, dict) and ex.get("text"):
+                    excerpts.append(str(ex["text"]))
+                elif isinstance(ex, str) and ex.strip():
+                    excerpts.append(ex)
+            out.append({
+                "report_id": rep.id,
+                "source_name": rep.source_name,
+                "source_role": rep.source_role.value,
+                "published": rep.published,
+                "url": rep.url,
+                "excerpt": (excerpts[0] if excerpts else "")[:160],
+                "excerpt_count": len(excerpts),
+            })
+            if len(out) >= 3:
+                break
+        return out
 
     def _domain_of(url: str) -> str:
         m = re.match(r"^https?://(?:www\.)?([^/:?#]+)", str(url or ""), flags=re.IGNORECASE)

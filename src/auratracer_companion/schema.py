@@ -116,6 +116,7 @@ class EventRecord(BaseModel):
     language_counts: dict[str, int] = Field(default_factory=dict)
     daily_reports: dict[str, int] = Field(default_factory=dict)
     ai_relevant: bool = True
+    editorial_importance: int = 0
     review_state: str | None = None
 
     @field_validator("source_roles", mode="before")

@@ -5,12 +5,13 @@
  * - Static app shell uses cache-first with network fallback; navigations use
  *   network-first falling back to the cached shell.
  */
-const CACHE_VERSION = 'companion-shell-v8-3';
+const CACHE_VERSION = 'companion-shell-v9-1';
 const APP_SHELL = [
   '/',
   '/manifest.json',
-  '/static/app.css?v=v8-3',
-  '/static/app.js?v=v8-3',
+  '/static/app.css?v=v9-1',
+  '/static/app.js?v=v9-1',
+  '/static/v9_logic.js?v=v9-1',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
 ];
