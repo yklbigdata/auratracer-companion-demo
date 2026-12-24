@@ -52,3 +52,11 @@ def test_custom_and_closed(monkeypatch):
 @pytest.mark.parametrize("url", ["", " ", "file:///x", "http://", "https://[", "https://a b", "http://a:99999"])
 def test_invalid_url(url):
     assert not gate.valid_url(url)
+
+
+def test_invalid_row_does_not_block_batch():
+    evidence = dict(id="x", url="https://example.org", text="公开", tier="blog")
+    valid = dict(text="公开", evidence_id="x", source_url=evidence["url"])
+    rows = [dict(valid, claimed_tier=[]), dict(valid, evidence_id={}), dict(valid, text=4), valid]
+    results = asyncio.run(gate.evaluate([evidence], rows))
+    assert [r["accepted"] for r in results] == [False, False, False, True]

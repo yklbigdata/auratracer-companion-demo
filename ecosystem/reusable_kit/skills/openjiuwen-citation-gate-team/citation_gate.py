@@ -68,11 +68,14 @@ def old_fact(text, prior):
 
 
 def inspect_source_tier(candidate, evidence, tiers, prior):
-    actual = tiers.get(evidence.get("tier")) if evidence else None
+    tier = evidence.get("tier") if evidence else None
+    actual = tiers.get(tier) if present(tier) else None
     if actual is None:
         return "证据层级未知"
     claim = candidate.get("claimed_tier", evidence["tier"])
-    text = candidate.get("text") or ""
+    text = candidate.get("text")
+    if not present(claim) or not present(text):
+        return "声明层级或正文格式无效"
     if claim not in tiers or tiers[claim] > actual or (TOP.search(text) and actual < max(tiers.values())):
         return "来源层级未知或被夸大"
     if NEW.search(text) and old_fact(text, prior):
@@ -137,10 +140,14 @@ async def evaluate(evidence_items, candidates, source_tiers=None, prior_facts=No
             raise ValueError("已知事实无效")
         index = {}
         for item in evidence_items:
-            key = item.get("id")
+            key = item.get("id") if isinstance(item, dict) else None
             if present(key):
                 index[key] = item if key not in index else None
-        rows = [(c, index.get(c.get("evidence_id"))) for c in candidates]
+        rows = []
+        for candidate in candidates:
+            row = candidate if isinstance(candidate, dict) else {}
+            key = row.get("evidence_id")
+            rows.append((row, index.get(key) if present(key) else None))
         verified, first = await review("citation-verifier", "verify_citation", verify_citation, rows)
         critiques, second = await review("novelty-tier-critic", "inspect_source_tier",
                                           lambda c, e: inspect_source_tier(c, e, tiers, prior), rows)
