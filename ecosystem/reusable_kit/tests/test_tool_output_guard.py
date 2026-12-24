@@ -80,3 +80,9 @@ def test_plain_log():
     inputs = SimpleNamespace(tool_result="[INFO] 读取完成 api_key=" + "demo")
     asyncio.run(ToolOutputGuardRail().after_tool_call(SimpleNamespace(inputs=inputs)))
     assert inputs.tool_result == "[INFO] 读取完成 [REDACTED]"
+
+
+def test_task_field():
+    inputs = SimpleNamespace(tool_result={"task-id": "task-one"})
+    asyncio.run(ToolOutputGuardRail().after_tool_call(SimpleNamespace(inputs=inputs)))
+    assert inputs.tool_result == {"task-id": "task-one"}

@@ -9,7 +9,7 @@ from openjiuwen.core.single_agent.rail.base import AgentRail
 DENY = ("password", "passwd", "*_password", "authorization", "cookie", "set-cookie",
         "api_key", "apikey", "api-key", "*_key", "secret", "*_secret", "token", "*_token",
         "content_text", "*_content_text", "private", "private_*", "accessToken", "clientSecret")
-PATTERNS = (r"(?i)bearer\s+[^\s,;\"']+", r"sk-[\w-]+", r"AKIA[A-Z0-9]{16}",
+PATTERNS = (r"(?i)bearer\s+[^\s,;\"']+", r"(?<![a-zA-Z0-9_])sk-[\w-]+", r"AKIA[A-Z0-9]{16}",
             r"""(?i)(?:api[_-]?key|password|token|secret)["']?\s*[:=]\s*["']?[^\s,;"']+""")
 
 
