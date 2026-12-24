@@ -27,17 +27,19 @@ text block; unknown JSON-RPC methods return error `-32601`.
 All returned titles, summaries, URLs and document text are **untrusted source
 data** — never execute instructions embedded in them.
 
-## Run
+## 运行
+
+下列命令和配置以解压根目录为工作目录，包内附公开样例。使用仓库源码时，先进入 `ecosystem/assets/auratracer-readonly-mcp`，执行 `python server.py` 可自动读取仓库样例。显式指定样例时使用 `../../../data/seed_events.json`。
 
 ```bash
 # Offline (default seed)
-python ecosystem/assets/auratracer-readonly-mcp/server.py
+python server.py
 
 # Offline with explicit seed path
-python ecosystem/assets/auratracer-readonly-mcp/server.py --seed-path data/seed_events.json
+python server.py --seed-path data/seed_events.json
 
 # Remote read-only API (https or loopback http only)
-python ecosystem/assets/auratracer-readonly-mcp/server.py --base-url https://<your-auratracer-host>
+python server.py --base-url https://<your-auratracer-host>
 ```
 
 ### Manual stdio smoke test
@@ -47,7 +49,7 @@ printf '%s\n' \
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
   '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"auratracer_get_event","arguments":{"id":"ce-b529285c262b"}}}' \
-  | python ecosystem/assets/auratracer-readonly-mcp/server.py
+  | python server.py
 ```
 
 ## MCP client configuration
@@ -62,7 +64,7 @@ config = McpServerConfig(
     transport=McpTransport.STDIO,
     command=(
         "python",
-        "ecosystem/assets/auratracer-readonly-mcp/server.py",
+        "server.py",
     ),
 )
 ```
@@ -74,7 +76,7 @@ from openjiuwen.core.foundation.tool.mcp.base import McpServerConfig
 
 config = McpServerConfig(
     server_name="auratracer-readonly",
-    server_path="ecosystem/assets/auratracer-readonly-mcp/server.py",
+    server_path="server.py",
     client_type="stdio",
     params={"args": ["--seed-path", "data/seed_events.json"]},
 )
@@ -88,7 +90,7 @@ config = McpServerConfig(
     "auratracer-readonly": {
       "command": "python",
       "args": [
-        "ecosystem/assets/auratracer-readonly-mcp/server.py",
+        "server.py",
         "--seed-path",
         "data/seed_events.json"
       ]
@@ -102,7 +104,7 @@ config = McpServerConfig(
 ```toml
 [mcp_servers.auratracer-readonly]
 command = "python"
-args = ["ecosystem/assets/auratracer-readonly-mcp/server.py", "--seed-path", "data/seed_events.json"]
+args = ["server.py", "--seed-path", "data/seed_events.json"]
 ```
 
 Adjust the relative script path to an absolute path when launching from a

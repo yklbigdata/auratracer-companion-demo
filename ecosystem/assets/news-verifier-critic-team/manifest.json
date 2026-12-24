@@ -2,6 +2,7 @@
   "schema": "openjiuwen-agentic-hub-asset-v1",
   "asset_id": "news-verifier-critic-team",
   "asset_type": "expert_team",
+  "package_type": "agent_group",
   "subtype": "swarm_skill",
   "name": "news-verifier-critic-team",
   "display_name": "News Verifier + Critic Consensus Team",
@@ -18,6 +19,9 @@
     "deterministic_critic",
     "VerifierCriticTeam"
   ],
+  "runtime": {
+    "dependencies": ["openjiuwen==0.1.20.post1", "httpx>=0.27.0", "pydantic>=2.7.0"]
+  },
   "compatibility": {
     "openjiuwen": ">=0.1.20.post1",
     "python": ">=3.11"

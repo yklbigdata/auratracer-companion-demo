@@ -2,6 +2,7 @@
   "schema": "openjiuwen-agentic-hub-asset-v1",
   "asset_id": "auratracer-readonly-mcp",
   "asset_type": "connector",
+  "package_type": "mcp",
   "subtype": "mcp_server",
   "name": "auratracer-readonly-mcp",
   "display_name": "AuraTracer Read-Only MCP Connector",
@@ -21,7 +22,7 @@
   "cli": {
     "command": [
       "python",
-      "ecosystem/assets/auratracer-readonly-mcp/server.py"
+      "server.py"
     ],
     "options": [
       {

@@ -1,46 +1,40 @@
-# `import openjiuwen.rsi` fails with `ModuleNotFoundError: No module named 'opentelemetry.exporter'` in a clean install
+# 默认安装下 `import openjiuwen.rsi` 报 `ModuleNotFoundError: No module named 'opentelemetry.exporter'`
 
-**Status:** 已提交 https://github.com/openJiuwen-ai/agent-core/issues/4366 / 仓库内附完整复现脚本与验证输出
-**Target upstream:** `github.com/openJiuwen-ai/agent-core` (openJiuwen core)
-**Observed version:** `openjiuwen==0.1.20.post1`, Python 3.12
+双向同步： [GitHub #4366](https://github.com/openJiuwen-ai/agent-core/issues/4366) ↔ [GitCode #2937](https://gitcode.com/openJiuwen/agent-core/issues/2937)
 
-## Summary
+**发现场景：** 智迹闻伴读（AuraTracer Companion，基于 `openjiuwen==0.1.20.post1` 构建）
+**目标仓库：** `openJiuwen-ai/agent-core`
+**复现版本：** `openjiuwen==0.1.20.post1`，Python 3.12
 
-In a clean `pip install openjiuwen==0.1.20.post1` environment, importing the
-top-level `openjiuwen.rsi` package raises:
+> **补充核查（2026-12-24，`develop@0.1.23`）：** `develop` 分支中 `openjiuwen/extensions/observability/otlp_codec.py` 已移除对 `opentelemetry.exporter` 的直接导入，且 `pyproject.toml` 已将 `opentelemetry-sdk>=1.45.1` 移入基础依赖；但 `openjiuwen/extensions/observability/runtime.py`、`telemetry_logs.py`、`exporters/langfuse.py` 仍在模块顶层无条件导入 `opentelemetry.exporter.otlp.proto.*`，导致未安装 `observability` extra 的默认环境在导入 `openjiuwen.rsi`（及部分测试收集）时仍存在缺包风险。
+
+## 问题摘要
+
+在干净的 `pip install openjiuwen==0.1.20.post1` 环境中（未安装 `observability` 可选依赖），直接执行 `import openjiuwen.rsi` 会抛出：
 
 ```text
 ModuleNotFoundError: No module named 'opentelemetry.exporter'
 ```
 
-The `observability` OpenTelemetry exporter packages are declared only under the
-optional `extra == "observability"` in package metadata, but `rsi` imports the
-observability stack unconditionally. Users who install the default package get
-an unimportable `openjiuwen.rsi` module.
+包元数据中 `opentelemetry-exporter-otlp-proto-grpc` 与 `opentelemetry-exporter-otlp-proto-http` 仅声明在可选依赖 `extra == "observability"` 下（且 `opentelemetry-exporter-otlp-proto-common` 未单独声明），而 `openjiuwen.rsi` 在模块导入阶段无条件引入了 observability 链路，导致默认安装用户无法导入 `openjiuwen.rsi`。
 
-## Environment
+## 复现环境
 
 - `openjiuwen==0.1.20.post1`
 - Python 3.12
-- Clean virtual environment installed without the `observability` extra
-- `importlib.metadata.requires("openjiuwen")` lists
-  `opentelemetry-exporter-otlp-proto-grpc` / `opentelemetry-exporter-otlp-proto-http`
-  with marker `extra == 'observability'`; `opentelemetry-exporter-otlp-proto-common`
-  is not installed in the default environment.
+- 未安装 `openjiuwen[observability]` extra 的干净虚拟环境
+- `importlib.metadata.requires("openjiuwen")` 显示 `opentelemetry-exporter-otlp-proto-grpc` / `opentelemetry-exporter-otlp-proto-http` 均仅在 `extra == 'observability'` 下声明；`opentelemetry-exporter-otlp-proto-common` 未安装。
 
-## Steps to reproduce
+## 复现步骤
 
-```bash
-python -c "import openjiuwen.rsi"
-```
-
-Or run the standalone repro in this folder:
+在仓库根目录运行，实测输出见 [VERIFIED_OUTPUT.txt](VERIFIED_OUTPUT.txt)。
 
 ```bash
 python ecosystem/upstream_contributions/01-rsi-missing-opentelemetry-exporter/repro.py
+python -c "import openjiuwen.rsi"
 ```
 
-## Actual result
+## 实际结果
 
 ```text
 Traceback (most recent call last):
@@ -60,28 +54,19 @@ Traceback (most recent call last):
 ModuleNotFoundError: No module named 'opentelemetry.exporter'
 ```
 
-## Expected result
+## 期望结果
 
-Either:
+1. 默认安装（不带 `observability` extra）时，`import openjiuwen.rsi` 可以成功执行（对可选 exporter 做延迟/保护导入）；或
+2. 将必需依赖移入基础依赖，或在导入异常时给出明确提示（如提示安装 `openjiuwen[observability]`）。
 
-1. `import openjiuwen.rsi` succeeds in a default install (lazy/guarded import of
-   the observability exporter), or
-2. package metadata installs the required exporter modules by default
-   (or the import error clearly instructs the user to install the
-   `openjiuwen[observability]` extra).
+## 影响与下游绕过方式
 
-## Impact
+- 默认安装下 `openjiuwen.rsi` 无法直接导入使用。
+- 下游项目（如智迹闻伴读）目前绕开 `openjiuwen.rsi`，直接调用 `openjiuwen.agent_evolving.evaluator.evaluator.MetricEvaluator`、`openjiuwen.agent_evolving.dataset.Case` 和 `openjiuwen.agent_evolving.evaluator.metrics.base.Metric` 完成评测与阈值调优。
 
-- The `openjiuwen.rsi` package is unusable in default installs despite shipping
-  in the wheel.
-- Downstream projects (including AuraTracer Companion) must avoid
-  `openjiuwen.rsi` and call `openjiuwen.agent_evolving` evaluator APIs directly,
-  or install undeclared optional dependencies manually.
+## 建议修复方向
 
-## Workaround used downstream
+- 对 `runtime.py`、`telemetry_logs.py` 等处的 `opentelemetry.exporter` 导入采用延迟/保护导入，仅在真正启用 OTLP 导出路径时检查依赖并抛出含 `openjiuwen[observability]` 安装指引的明确异常；
+- 增加一条干净环境下的回归测试：`importlib.import_module("openjiuwen.rsi")` 不依赖 `observability` extra。
 
-Import and use `openjiuwen.agent_evolving.evaluator.evaluator.MetricEvaluator`,
-`openjiuwen.agent_evolving.dataset.Case`, and
-`openjiuwen.agent_evolving.evaluator.metrics.base.Metric` directly (see
-`src/auratracer_companion/evolving.py`). This is documented honestly in
-`docs/eval_report.md` and `ecosystem/ecosystem_report.md`.
+应用层实现见 `src/auratracer_companion/evolving.py`。

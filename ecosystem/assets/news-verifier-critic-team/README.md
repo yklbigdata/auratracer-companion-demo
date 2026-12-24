@@ -26,7 +26,16 @@ It blocks three high-risk failure modes:
   `verify_citation` (Verifier) and `inspect_source_role` (Critic).
 - `fixtures/consensus_cases.json` — self-contained 10-case fixture.
 
-## Quick run
+## 快速运行
+
+在专家团 ZIP 解压根目录使用 Python 3.12。包内 `src/` 附带核验所需的伴读模块。
+
+```bash
+python -m pip install openjiuwen==0.1.20.post1 'httpx>=0.27.0' 'pydantic>=2.7.0'
+python verifier_critic_pack.py
+```
+
+已安装项目依赖时，也可在仓库根目录运行以下命令。
 
 ```bash
 python ecosystem/assets/news-verifier-critic-team/verifier_critic_pack.py
@@ -39,6 +48,7 @@ The CLI prints pure JSON (`all_passed: true`, 10/10 cases; 8 blocked,
 
 ```python
 import sys
+# 在解压目录中直接导入；从仓库根目录调用时先添加资产目录。
 sys.path.insert(0, "ecosystem/assets/news-verifier-critic-team")
 from verifier_critic_pack import build_verifier_critic_team, load_fixture
 

@@ -1,5 +1,11 @@
 ---
 name: news-verifier-critic-team
+kind: swarm-skill
+roles:
+  - id: news-verifier
+    description: 核验每句的证据编号和来源链接，拒绝缺少引用的结论。
+  - id: news-critic
+    description: 识别旧事实冒充新进展和转载冒充一手来源的表述。
 description: Drop-in openJiuwen Expert Team that verifies news/RAG candidate sentences with a Verifier ReActAgent, a Critic ReActAgent, and CompanionHarnessRail R1-R4 binary consensus. Blocks uncited claims, old facts disguised as new progress, and syndicated/rewrite reports claimed as primary sources.
 version: 1.0.0
 license: Apache-2.0

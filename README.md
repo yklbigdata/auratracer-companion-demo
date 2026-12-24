@@ -7,7 +7,7 @@
 - **核心依赖**：`openjiuwen==0.1.20.post1`（见 `pyproject.toml`）、FastAPI、uvicorn、httpx、Pydantic v2
 - **仓库**：[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）
 - **在线 DEMO**：<http://139.9.140.104>（非 editable wheel + systemd），[Judge Quick-Tour](http://139.9.140.104/?tour=1)
-- **可复现验证**：`.venv\Scripts\python.exe -m pytest -v`（58 个测试全绿）
+- **可复现验证**：`.venv\Scripts\python.exe -m pytest -v`（需 Node.js，详见[复赛行动指南](docs/demo_action_guide.md)）
 
 ---
 
@@ -218,7 +218,7 @@ v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与�
 │       ├── 01-rsi-missing-opentelemetry-exporter/
 │       ├── 02-simple-memory-index-24char-id-silent-drop/
 │       └── 03-agent-rail-after-tool-call-msg-sync/
-└── tests/                        # 58 个测试（含 v8、v9 回归）
+└── tests/                        # 测试（含 v8、v9 回归）
 ```
 
 ---
@@ -250,9 +250,9 @@ v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与�
 .\.venv\Scripts\python.exe -m pytest -v
 ```
 
-- `pytest -v`：**58 passed**。覆盖核心 API、真实 openJiuwen 运行时与离线模型、记忆、评测、生态资产及 v8/v9 界面契约。
+- `pytest -v` 覆盖核心 API、真实 openJiuwen 运行时与离线模型、记忆、评测、生态资产及 v8/v9 界面契约。
 - `python ecosystem/assets/news-verifier-critic-team/verifier_critic_pack.py`：10 条案例，`all_passed=true`。
-- 线上浸泡命令：`python scripts/soak_test.py --base-url http://139.9.140.104 --minutes 30`。结果待本地执行后附上。
+- 线上浸泡命令：`python scripts/soak_test.py --base-url http://139.9.140.104 --minutes 30`。进度见[复赛行动指南](docs/demo_action_guide.md)。
 
 ---
 

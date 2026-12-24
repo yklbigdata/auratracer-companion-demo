@@ -1103,9 +1103,13 @@ def handle_request(corpus: ReadOnlyCorpus, request: Any) -> dict[str, Any] | Non
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="AuraTracer read-only MCP server (stdio)")
+    directory = Path(__file__).resolve().parent
+    seed = directory / "data" / "seed_events.json"
+    if not seed.is_file():
+        seed = directory.parent.parent.parent / "data" / "seed_events.json"
     parser.add_argument(
         "--seed-path",
-        default=str(Path(__file__).resolve().parents[3] / "data" / "seed_events.json"),
+        default=str(seed),
         help="Offline seed_events.json path (default: repo data/seed_events.json)",
     )
     parser.add_argument(

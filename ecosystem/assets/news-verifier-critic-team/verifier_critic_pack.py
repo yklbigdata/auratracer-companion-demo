@@ -29,8 +29,9 @@ from pathlib import Path
 from typing import Any
 
 _HERE = Path(__file__).resolve()
-_REPO_ROOT = _HERE.parents[3]
-_SRC_DIR = _REPO_ROOT / "src"
+_SRC_DIR = _HERE.parent / "src"
+if not (_SRC_DIR / "auratracer_companion").is_dir():
+    _SRC_DIR = _HERE.parent.parent.parent.parent / "src"
 if _SRC_DIR.is_dir() and str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 

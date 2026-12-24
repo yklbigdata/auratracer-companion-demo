@@ -1,5 +1,5 @@
 ---
-name: auratracer-readonly
+name: auratracer-readonly-skill
 description: Query AuraTracer public news-event projections in read-only mode. Use for event search, event detail with evidence citations, and personalized read-cursor delta briefings. Never returns private article bodies and never triggers collection or model calls.
 version: 1.0.0
 license: Apache-2.0
