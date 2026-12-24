@@ -32,7 +32,9 @@
 - [x] [演示站](http://139.9.140.104) 运行 `main@96da73a`，模型 `antdigital/ling-3.2-air`，缓存版本 `companion-shell-v9-2`，`source_bodies_included: false`。机会中心已修正为「复赛 / 总奖金 ¥38.5 万」。复核 `/health` 与首页。
 - [x] 16:41 CST，`POST http://139.9.140.104/api/companion/qa` 返回 HTTP 200（约 25s），`execution_mode=openjiuwen_live_llm`，`workflow_id=companion-qa-workflow`，`workflow_state=COMPLETED`。7 条有证据引用（grounded citations），2 条 Verifier/Critic 弃答（abstentions），0 个 `content_text` 键。测试账号已清理（HTTP 200）。
 - [x] 5 秒冒烟通过。140 请求，120 次 2xx，20 次预期故障注入 400，0 次 5xx，0 连接错误。`p50=64.04ms`，`p95=145.45ms`。复测入口为 `python scripts/soak_test.py --duration-seconds 5`。
-- [ ] 30 分钟连续稳定性压测：本机后台执行中，完成后回填 `soak_report_30m.json` 实测值。核对 [压测脚本](../scripts/soak_test.py) 的请求分布、错误数、延迟和 `passed`。
+- [x] 30 分钟连续稳定性压测已完成（2026-12-24 16:39:41–17:09:50 CST，`concurrency=4`，`1800.0s`，`2,446` 轮，`34,244` 请求）：
+  - **客户端实测（`soak_report_30m.json`）**：`29,349` 次 2xx、`4,892` 次预期故障注入 400（`malformed_opml` `2,446` + `missing_header` `2,446`）、`0` 连接错误、`0` 非预期状态；记录到 `3` 次 `502`（`/sw.js`、`/health`、`/api/companion/memory` 各 1 次，耗时均约 `5.01s`：`5008.87 / 5016.43 / 5007.73 ms`，成功率 `99.991%`），`mean=210.52ms`、`p50=69.93ms`、`p95=1090.73ms`、`max=5016.43ms`；因严格门禁要求客户端 `unhandled_5xx == 0`，报告 `passed=false`。
+  - **服务端取证（`huawei-demo` nginx + systemd）**：压测窗口内 `auratracer-companion.service` 维持同一 `MainPID=418571`、`NRestarts=0`（内存 `622 MiB / 1.7 GiB`，Swap `0 B`）；`/var/log/nginx/access.log`（当日共 `34,825` 请求）与 `error.log` 在压测窗口内记录 **`0` 次 5xx**（全天唯一 1 次 `502` 在 `16:39:15`，即压测启动前 26 秒的发布重启窗口），证明客户端 3 次 `5.01s` `502` 未抵达服务端 nginx，属跨网链路/代理 5 秒超时。
 
 普通 HTTP 站点不注册 Service Worker，HTTPS 或 localhost 可用。BYOK 仅保留在浏览器会话内存，演示后端暂不转发用户 BYOK Key 到 `/api/companion/qa`。
 
