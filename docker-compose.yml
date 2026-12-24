@@ -14,6 +14,7 @@ services:
     #   - path: .env
     #     required: false
     environment:
+      MAAS_API_KEY: ${MAAS_API_KEY:-}
       SUBQ_API_KEY: ${SUBQ_API_KEY:-}
       COMPANION_DATA_DIR: ${COMPANION_DATA_DIR:-/app/data/runtime}
       COMPANION_MEMORY_DB: ${COMPANION_MEMORY_DB:-/app/data/runtime/companion_memory.db}

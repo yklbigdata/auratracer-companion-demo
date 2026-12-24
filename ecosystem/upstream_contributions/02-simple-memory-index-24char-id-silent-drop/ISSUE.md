@@ -1,6 +1,6 @@
 # Upstream Issue: `SimpleMemoryIndex` silently drops memory notes whose IDs exceed 24 bytes
 
-**Status:** 待提交 / 仓库内附完整复现脚本与验证输出
+**Status:** 已提交 https://github.com/openJiuwen-ai/agent-core/issues/4367 / 仓库内附完整复现脚本与验证输出
 **Target upstream:** `github.com/openJiuwen-ai/agent-core` (openJiuwen core)
 **Observed version:** `openjiuwen==0.1.20.post1`, Python 3.12
 

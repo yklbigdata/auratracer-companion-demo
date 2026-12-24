@@ -5,8 +5,9 @@
 
 - **开源协议**：Apache-2.0（见根目录 `LICENSE`，所有生态资产同协议）
 - **核心依赖**：`openjiuwen==0.1.20.post1`（见 `pyproject.toml`）、FastAPI、uvicorn、httpx、Pydantic v2
-- **在线 DEMO**：<http://139.9.140.104>（2 vCPU / 2 GB ECS，使用本仓库 `Dockerfile` + `docker-compose.yml` 部署；若临时不可达可直接本地一键启动，见下文）
-- **可复现验证**：`.venv\Scripts\python.exe -m pytest -v`（43 个测试全绿）
+- **仓库**：[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）
+- **在线 DEMO**：<http://139.9.140.104>（非 editable wheel + systemd），[Judge Quick-Tour](http://139.9.140.104/?tour=1)
+- **可复现验证**：`.venv\Scripts\python.exe -m pytest -v`（58 个测试全绿）
 
 ---
 
@@ -32,7 +33,7 @@
 |---|---|---|---|---|
 | 1 | **已读游标 → 增量简报** | `POST /api/companion/read`、`GET /api/companion/briefing` | 记录读到哪篇报道 / 哪个来源版本；输出 `new_facts`、`corrections`、`caveats`、`excluded_already_read`；**未变化事件仍保留在信息流（R1）** | `src/auratracer_companion/diff_engine.py`（`compute_version_diff`、`fact_is_covered`）、`team.py`（`build_briefing`） |
 | 2 | **原文语义标注** | `GET /api/companion/annotate/{event_id}` | 最多 3 条语义标注：`already_read → <small>`、`new_fact → <ins>`、`caveat → <sup>`；保留全部报道链接 | `diff_engine.py`（`build_annotations`、`render_annotated_html`、`annotate_event`）、`rails.py`（`enforce_annotations`） |
-| 3 | **事件追问（多智能体核验）** | `POST /api/companion/qa` | Reader → Verifier → Critic 工作流；4 个真实 `LocalFunction` 工具；严格双人共识 + Harness Rail；无 `SUBQ_API_KEY` 时返回 503 fail-closed | `team.py`（`CompanionAgentSystem`）、`tools.py`（`build_companion_tools`）、`rails.py`（`CompanionHarnessRail`） |
+| 3 | **事件追问（多智能体核验）** | `POST /api/companion/qa` | Reader → Verifier → Critic 工作流；4 个真实 `LocalFunction` 工具；严格双人共识 + Harness Rail；未配置 `MAAS_API_KEY` 与备用 `SUBQ_API_KEY` 时返回 503 fail-closed | `team.py`（`CompanionAgentSystem`）、`tools.py`（`build_companion_tools`）、`rails.py`（`CompanionHarnessRail`） |
 | 4 | **信源体检（OPML 审计）** | `POST /api/companion/opml-audit` | 30 天窗口内计算每个订阅源相对「最早确认报道」的中位滞后；严格区分 `match_count` 与 `sample_size`；`sample_size < min_sample(3)` 时**只列出、不评价** | `src/auratracer_companion/opml_audit.py`（`parse_opml`、`audit_opml`） |
 
 另外提供：`POST /api/companion/read/sync`（需显式 `consent=true` 的本地已读数据导入）、
@@ -77,9 +78,9 @@
   > 如实记录上游缺陷：`openjiuwen.rsi` 在默认安装下因未声明 `opentelemetry.exporter`
   > 无法导入（见 `ecosystem/upstream_contributions/01-rsi-missing-opentelemetry-exporter/`），
   > 因此评测直接调用 `agent_evolving` 公共 API，不伪造任何 RSI 轨迹。
-- **`openjiuwen.core.foundation.llm.Model`**：`UsageLedgerModel` 绑定 SUBQ
-  `subq/subq-savant-1.4`（`https://api.subq.ai/v1`，`reasoning_effort=low`，
-  `temperature=1`，`max_tokens=16384`），独立用量账本 `data/runtime/demo-usage.jsonl`；
+- **`openjiuwen.core.foundation.llm.Model`**：`UsageLedgerModel` 默认通过 `MAAS_API_KEY` 使用
+  `antdigital/ling-3.2-air`（`https://maas-api.antdigital.com/v1`），未配置时可用
+  `SUBQ_API_KEY` 启用旧渠道。独立用量账本位于 `data/runtime/demo-usage.jsonl`。
   离线测试模型 `ScriptedCompanionModel` 明确标记 `execution_mode="openjiuwen_test_model"`，
   绝不冒充真实 LLM（`src/auratracer_companion/llm_config.py`）。
 
@@ -92,9 +93,9 @@
 ```bash
 cp .env.example .env
 
-# 可选：启用真实 LLM 问答时填写 SUBQ_API_KEY（不填则问答接口 503 fail-closed，
+# 可选：启用真实 LLM 问答时填写 MAAS_API_KEY（两种密钥均未配置则问答接口 503 fail-closed，
 # 其余差分/标注/简报/OPML/记忆功能全部可用）
-# SUBQ_API_KEY=你的密钥
+# MAAS_API_KEY=<YOUR_API_KEY>
 
 docker compose up -d --build
 curl http://127.0.0.1:8000/health
@@ -127,18 +128,17 @@ py -3.12 -m venv .venv
 
 ## 五、评委 3 分钟 Quick-Tour
 
-打开首页后顶部有 **「Judge Quick-Tour · 评委快速体验」** 工具条，按①②③④⑤顺序点击即可走完闭环：
+点击页脚「评委体验」或用 `/?tour=1` 展开顶部工具条。建议先点①，再点④和⑤，最后按需点③清理记忆。
 
-1. **① 体验完整闭环**（按钮「体验完整闭环：GPT-6 Cyber」）：
-   自动完成「未读 → 标已读 IT之家 11-06 → 查看增量简报 → 查看 `<small>/<ins>/<sup>` 标注 →
-   追问出处 → 示例 OPML 体检」。也可直接按下面的手动步骤逐项体验。
+1. **① 体验完整闭环：GPT-6 Cyber**：使用当前账号（访客按输入框账号登录），
+   标记 IT之家 11-06 已读，打开事件页查看增量与语义标注。追问和体检由各自按钮触发。
 2. **② 模拟小林 11-06 读完 IT之家**：对事件 `ce-b529285c262b` 写入已读游标
    （`up_to_source_name=IT之家`，`read_at=2026-11-06T12:00:00+00:00`），
    简报中该事件应变为 `updated_since_read`，已读报道中的事实进入 `excluded_already_read`，
    后续新报道事实出现在 `new_facts`。
 3. **③ 重置已读记忆**：调用 `DELETE /api/companion/memory`（带 `X-Companion-User`）清空当前体验用户数据。
-4. **④ 追问出处**（「事件追问」视图）：调用 `POST /api/companion/qa`。
-   - 已配置 `SUBQ_API_KEY`：真实 `openjiuwen_live_llm` 路径；
+4. **④ 追问出处**（「事件追问」视图）：提交实时问题时调用 `POST /api/companion/qa`。
+   - 已配置 `MAAS_API_KEY` 或备用 `SUBQ_API_KEY`：真实 `openjiuwen_live_llm` 路径；
    - 未配置：接口明确返回 `503 LLM_NOT_CONFIGURED`，不编造答案；
    - 离线测试路径可注入 `ScriptedCompanionModel`（标记 `openjiuwen_test_model`）。
    回答中每条保留句带 `[证据: <report_id> | <url>]`，未通过 Verifier/Critic 共识的句子进入 `abstentions` 并附带原因。
@@ -146,9 +146,11 @@ py -3.12 -m venv .venv
    查看每个源的 `match_count`、`sample_size`、`median_lag_minutes` 与 `rating`
    （样本不足的源只列出、不计算中位数）。
 
-**四个主视图**（导航栏）：`今日简报`、`阅读与标注`、`事件追问`、`信源体检`
-（对应 `index.html` 中 `view-briefing` / `view-reader` / `view-qa` / `view-audit`）。
-PWA 支持添加到主屏幕；Service Worker 对私有 API `/api/companion/*` 采用 network-only，不缓存用户数据。
+v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与「信息来源 Sources」展示出处，每日简报上限 40 条。模型榜包含 30px 官方状态条与 720px 详情抽屉，机会 / CFP 中心支持导出 `.ics`，移动端底部面板保留 44px 触控目标。
+
+可选 BYOK（`<YOUR_API_KEY>`）仅在浏览器会话内存中演示配置，后端不转发用户密钥。实时追问请使用网站默认模型。
+
+浏览器在普通 HTTP 演示站 <http://139.9.140.104> 上不会注册 Service Worker。请在 HTTPS 或 localhost 下验证离线外壳，私有 API 始终走网络。
 
 ---
 
@@ -157,6 +159,7 @@ PWA 支持添加到主屏幕；Service Worker 对私有 API `/api/companion/*` �
 来源：`data/eval_report.json`、`data/eval_dataset.json`、`docs/eval_report.md`，
 复现命令：`.venv\Scripts\python.exe scripts\run_eval_rsi.py`。
 
+- D6 使用 `data/seed_events.json` 中 21 个真实公开事件（零 `content_text` 字段）生成规则标注，直接调用 `openjiuwen.agent_evolving` 绕过 `openjiuwen.rsi` 缺少导出器依赖的问题。
 - 数据集：基于 `data/seed_events.json` 的 **21 个真实多源公开事件**构建 **64 条案例**
   （train 40 / held-out test 24；按 `event_id` 划分 13 / 8 个事件，事件重叠 0，`leakage_verified=true`）。
 - 评测器：真实 `openjiuwen.agent_evolving.evaluator.evaluator.MetricEvaluator.batch_evaluate`；
@@ -204,7 +207,7 @@ PWA 支持添加到主屏幕；Service Worker 对私有 API `/api/companion/*` �
 │   ├── corpus.py / schema.py / diff_engine.py / opml_audit.py
 │   ├── tools.py / rails.py / team.py / memory.py / llm_config.py
 │   ├── evolving.py / server.py
-│   └── web/                      # 四视图 PWA 界面（无外部 CDN 依赖）
+│   └── web/                      # v9 双态 PWA 界面（无外部 CDN 依赖）
 ├── ecosystem/
 │   ├── ecosystem_report.md       # 生态资产与上游贡献总报告
 │   ├── assets/
@@ -215,7 +218,7 @@ PWA 支持添加到主屏幕；Service Worker 对私有 API `/api/companion/*` �
 │       ├── 01-rsi-missing-opentelemetry-exporter/
 │       ├── 02-simple-memory-index-24char-id-silent-drop/
 │       └── 03-agent-rail-after-tool-call-msg-sync/
-└── tests/                        # 36 个 D2–D6 测试 + 7 个 D7 生态资产测试
+└── tests/                        # 58 个测试（含 v8、v9 回归）
 ```
 
 ---
@@ -226,19 +229,18 @@ PWA 支持添加到主屏幕；Service Worker 对私有 API `/api/companion/*` �
 
 | 资产 | 类型 | 位置 | 状态 |
 |---|---|---|---|
-| AuraTracer Read-Only Skill | Agentic Hub Skill | `ecosystem/assets/auratracer-readonly-skill/` | 待发布 / 仓库内附完整源码与验证脚本 |
-| AuraTracer Read-Only MCP Connector | MCP Connector | `ecosystem/assets/auratracer-readonly-mcp/` | 待发布 / 仓库内附完整源码与验证脚本 |
-| News Verifier + Critic Expert Team | Expert Team / SwarmSkill | `ecosystem/assets/news-verifier-critic-team/` | 待发布 / 仓库内附完整源码与验证脚本 |
+| AuraTracer Read-Only Skill | Agentic Hub Skill | `ecosystem/assets/auratracer-readonly-skill/` | `[待上架 / 仓库内附完整源码与验证脚本]` |
+| AuraTracer Read-Only MCP Connector | MCP Connector | `ecosystem/assets/auratracer-readonly-mcp/` | `[待上架 / 仓库内附完整源码与验证脚本]` |
+| News Verifier + Critic Expert Team | Expert Team / SwarmSkill | `ecosystem/assets/news-verifier-critic-team/` | `[待上架 / 仓库内附完整源码与验证脚本]` |
 
 | 上游缺陷复现包（目标 `github.com/openJiuwen-ai/agent-core`） | 复现结果 |
 |---|---|
-| `01-rsi-missing-opentelemetry-exporter` | `REPRODUCED: True`（`ModuleNotFoundError: No module named 'opentelemetry.exporter'`） |
-| `02-simple-memory-index-24char-id-silent-drop` | `REPRODUCED: True`（34 字符 ID 写入成功但 `list_memories` 返回 0 条） |
-| `03-agent-rail-after-tool-call-msg-sync` | `REPRODUCED: True`（只改 `tool_result` 不更新 `tool_msg.content`，模型仍收到原始私有内容） |
+| [#4366](https://github.com/openJiuwen-ai/agent-core/issues/4366) `01-rsi-missing-opentelemetry-exporter` | `REPRODUCED: True`（`ModuleNotFoundError: No module named 'opentelemetry.exporter'`） |
+| [#4367](https://github.com/openJiuwen-ai/agent-core/issues/4367) `02-simple-memory-index-24char-id-silent-drop` | `REPRODUCED: True`（34 字符 ID 写入成功但 `list_memories` 返回 0 条） |
+| [#4368](https://github.com/openJiuwen-ai/agent-core/issues/4368) `03-agent-rail-after-tool-call-msg-sync` | `REPRODUCED: True`（只改 `tool_result` 不更新 `tool_msg.content`，模型仍收到原始私有内容） |
 
 每个复现包均包含 `ISSUE.md`、`repro.py`、`PROPOSED_PATCH.md` 与真实运行输出
-`VERIFIED_OUTPUT.txt`；PR 链接待提交后补充（当前标记为
-`[待发布 / 仓库内附完整源码与验证脚本]`）。
+`VERIFIED_OUTPUT.txt`。
 
 ---
 
@@ -248,13 +250,9 @@ PWA 支持添加到主屏幕；Service Worker 对私有 API `/api/companion/*` �
 .\.venv\Scripts\python.exe -m pytest -v
 ```
 
-- 现有 D2–D6 测试 **36 个**：`test_api_server.py`(4)、`test_corpus_diff.py`(7)、
-  `test_evolving_rsi.py`(6)、`test_memory_persistence.py`(3)、`test_opml_audit.py`(4)、
-  `test_rails_and_team.py`(7)、`test_web_pwa.py`(5)。
-- D7 新增 **7 个**：`tests/test_ecosystem_assets.py`
-  （资产清单与示例、MCP stdio 四工具端到端、Verifier/Critic 10 案例夹具、
-  3 个上游复现包完整性与验证输出、MCP 远程源与净化守卫、Docker/文档契约、soak 脚本进程内烟雾测试）。
-- 合计 **43 个测试**。
+- `pytest -v`：**58 passed**。覆盖核心 API、真实 openJiuwen 运行时与离线模型、记忆、评测、生态资产及 v8/v9 界面契约。
+- `python ecosystem/assets/news-verifier-critic-team/verifier_critic_pack.py`：10 条案例，`all_passed=true`。
+- 线上浸泡命令：`python scripts/soak_test.py --base-url http://139.9.140.104 --minutes 30`。结果待本地执行后附上。
 
 ---
 
@@ -263,16 +261,13 @@ PWA 支持添加到主屏幕；Service Worker 对私有 API `/api/companion/*` �
 - **零私有正文**：数据模型 `schema.py` 无 `content_text` 字段；
   `corpus.sanitize_public_payload` 与 `rails.strip_private_content_text`
   在加载、响应与模型/工具钩子两侧递归剥离 `content_text` / `*_content_text` / `full_text` 等私有字段。
-- **零密钥入库**：`SUBQ_API_KEY` 仅从环境变量读取，`.env` 被 `.gitignore` 忽略；
+- **零密钥入库**：服务端 `MAAS_API_KEY` 与 `SUBQ_API_KEY` 仅从环境变量读取，`.env` 被 `.gitignore` 忽略；
   仓库与文档不含任何密钥；`GET /health` 不返回密钥。
 - **零数据库入库**：`*.db`、`*.db-wal`、`*.db-shm` 与 `data/runtime/` 均被 `.gitignore` 忽略；
   运行期 SQLite 仅存放于持久化卷 `data/runtime/`。
 - **用户数据可控**：`GET /api/companion/memory/export` 导出全部游标/消息/笔记；
   `DELETE /api/companion/memory` 删除该用户全部数据；同步接口必须 `consent=true`。
 - **开源协议**：代码、评测数据投影、生态资产与复现脚本均为 **Apache-2.0**，见根目录 `LICENSE`。
-- **上游链接说明**：Agentic Hub 资产页与 GitHub PR 链接尚未发布，统一标注
-  `[待发布 / 仓库内附完整源码与验证脚本]`；本文档不虚构任何未验证 URL、指标或框架调用。
-
 ---
 
 ## 十一、文档索引

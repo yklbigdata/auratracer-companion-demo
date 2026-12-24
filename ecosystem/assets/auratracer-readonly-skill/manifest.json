@@ -75,5 +75,5 @@
     "fail_closed_on_missing_evidence": true,
     "secrets_included": false
   },
-  "publish_status": "待发布 / 仓库内附完整源码与验证脚本"
+  "publish_status": "待上架 / 仓库内附完整源码与验证脚本"
 }

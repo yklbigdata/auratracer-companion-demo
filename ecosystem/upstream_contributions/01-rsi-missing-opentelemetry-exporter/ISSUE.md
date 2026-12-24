@@ -1,6 +1,6 @@
 # `import openjiuwen.rsi` fails with `ModuleNotFoundError: No module named 'opentelemetry.exporter'` in a clean install
 
-**Status:** 待提交 / 仓库内附完整复现脚本与验证输出
+**Status:** 已提交 https://github.com/openJiuwen-ai/agent-core/issues/4366 / 仓库内附完整复现脚本与验证输出
 **Target upstream:** `github.com/openJiuwen-ai/agent-core` (openJiuwen core)
 **Observed version:** `openjiuwen==0.1.20.post1`, Python 3.12
 

@@ -527,12 +527,12 @@ def test_v9_logic_opportunities_counts_filters_and_ics_rfc5545():
 # ---------------------------------------------------------------------------
 def test_v9_topbar_alignment_cache_bust_and_v8_invariants(corpus, tmp_path):
     html, css, js, logic, sw = _assets()
-    # Cache bust v8-3 -> v9-1
-    assert "?v=v9-1" in html and "?v=v9-1" in sw
-    assert "companion-shell-v9-1" in sw
+    # Cache bust v9-1 -> v9-2
+    assert "?v=v9-2" in html and "?v=v9-2" in sw
+    assert "companion-shell-v9-2" in sw
     assert "v8-3" not in html and "v8-3" not in sw
-    assert "/static/v9_logic.js?v=v9-1" in sw
-    assert "./v9_logic.js?v=v9-1" in js
+    assert "/static/v9_logic.js?v=v9-2" in sw
+    assert "./v9_logic.js?v=v9-2" in js
 
     # Topbar: stretch nav siblings, flush underline on bottom border
     mat_head = css.split(".masthead {", 1)[1].split("}", 1)[0]
@@ -598,4 +598,4 @@ def test_v9_topbar_alignment_cache_bust_and_v8_invariants(corpus, tmp_path):
         assert "export function calcMonthlyCost" in logic_res.text
         sw_res = client.get("/sw.js")
         assert sw_res.status_code == 200
-        assert "companion-shell-v9-1" in sw_res.text
+        assert "companion-shell-v9-2" in sw_res.text

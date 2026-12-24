@@ -411,6 +411,7 @@ def test_critic_rejects_syndicated_report_disguised_as_primary(corpus, tmp_path)
 
 
 def test_subq_config_and_usage_ledger_are_wired_without_hardcoded_secrets(tmp_path, monkeypatch):
+    monkeypatch.delenv("MAAS_API_KEY", raising=False)
     monkeypatch.delenv("SUBQ_API_KEY", raising=False)
     cfg_none = load_llm_config(env={})
     assert cfg_none.configured is False
@@ -418,6 +419,12 @@ def test_subq_config_and_usage_ledger_are_wired_without_hardcoded_secrets(tmp_pa
         build_subq_model(cfg_none)
 
     ledger = tmp_path / "demo-usage.jsonl"
+    primary = load_llm_config(env={"MAAS_API_KEY": "<YOUR_API_KEY>", "SUBQ_API_KEY": "<YOUR_API_KEY>"})
+    assert primary.configured and primary.provider == "antdigital"
+    assert primary.model_name == "ling-3.2-air"
+    assert primary.base_url == "https://maas-api.antdigital.com/v1"
+    assert "<YOUR_API_KEY>" not in json.dumps(primary.public_dict())
+
     cfg = load_llm_config(env={"SUBQ_API_KEY": "test-key-not-real"}, usage_ledger_path=ledger)
     assert cfg.configured is True
     assert cfg.model_name == "subq-savant-1.4"

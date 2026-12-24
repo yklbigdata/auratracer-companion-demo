@@ -276,6 +276,7 @@ def test_end_to_end_read_briefing_annotate_qa_sync_opml_export_delete(corpus, tm
 
 
 def test_qa_fails_closed_when_llm_not_configured(corpus, tmp_path, monkeypatch):
+    monkeypatch.delenv("MAAS_API_KEY", raising=False)
     monkeypatch.delenv("SUBQ_API_KEY", raising=False)
     app = create_app(
         corpus=corpus,

@@ -1,4 +1,6 @@
-# 技术方案深度说明（AuraTracer Companion D7）
+# 技术方案深度说明（AuraTracer Companion v9）
+
+[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）。离线验证 `pytest -v`：**58 passed**。
 
 本文逐项对应仓库真实实现与真实测试结果，说明「伴读」如何基于
 `openjiuwen==0.1.20.post1` 完成任务规划、记忆持久化、护栏、双人共识、
@@ -90,18 +92,19 @@ Start → reader(_StageComponent) → verifier(_StageComponent) → critic(_Stag
 `is_caveat`（自报/基准/受限范围等口径词）与 `is_correction`（更正/澄清/撤回等词）。
 缓存 `_CLAIMS_CACHE` 按事件 id/revision/报道集合/阈值参数生成键，保证同一投影可复现。
 
-### 1.5 SUBQ 模型配置与独立用量账本
+### 1.5 antdigital/ling-3.2-air 模型配置与独立用量账本
 
 `src/auratracer_companion/llm_config.py`：
 
-- `LLMConfig` 默认 `provider="subq"`、`model_name="subq-savant-1.4"`
-  （对应 `subq/subq-savant-1.4`）、`base_url="https://api.subq.ai/v1"`、
-  `reasoning_effort="low"`、`temperature=1`、`max_tokens=16384`；
+- 自动选择时，`load_llm_config()` 优先使用 `MAAS_API_KEY`，连接
+  `https://maas-api.antdigital.com/v1`，模型 ID 为 `ling-3.2-air`，
+  `temperature=0.2`、`max_tokens=4096`，关闭推理模式。
+- 缺少 MaaS 密钥时可用 `SUBQ_API_KEY` 回退到 `subq-savant-1.4`。
+  显式指定 `COMPANION_LLM_PROVIDER` 为 `antdigital` 或 `subq` 时仅使用所选渠道。
 - `UsageLedgerModel(Model)` 是真实 `openjiuwen.core.foundation.llm.Model` 子类，
   覆写 `invoke` / `stream` 并在每次调用后向独立账本
   `data/runtime/demo-usage.jsonl` 追加时间戳、模型、用量、工具调用数与延迟；
-- `load_llm_config()` 只从环境变量 `SUBQ_API_KEY` / `SUBQ_BASE_URL` / `SUBQ_MODEL`
-  读取配置，绝不硬编码密钥；密钥为空时 `build_subq_model()` 抛出
+- 所选渠道缺少密钥时 `build_subq_model()` 抛出
   `LLMNotConfiguredError`，`POST /api/companion/qa` 返回 `503 LLM_NOT_CONFIGURED`
   （fail-closed）；
 - 离线测试模型 `ScriptedChatModel` / `ScriptedCompanionModel` 始终标记
@@ -219,7 +222,7 @@ Python 字面量字符串做解析后净化（`content_text`、`raw_content_text
 - 未通过句进入 `abstentions[]`，携带 `verifier` / `critic` verdict 与原因、
   `consensus: "rejected_strict_binary_gate"`；
 - 全部被拒时 `answer = "基于当前可核验证据，无法确认该问题，已按 fail-closed 规则拒答。"`；
-- 无 `SUBQ_API_KEY` 且未注入测试模型时，`POST /api/companion/qa` 返回
+- 无 `MAAS_API_KEY` 与 `SUBQ_API_KEY` 且未注入测试模型时，`POST /api/companion/qa` 返回
   `503 LLM_NOT_CONFIGURED`，不编造输出（测试
   `tests/test_api_server.py::test_qa_fails_closed_when_llm_not_configured`）。
 
@@ -374,15 +377,18 @@ test tuned `suppressed_total=94`、`surfaced_total=222`。
 - D7 生态资产：只读 Skill、零依赖只读 MCP（4 工具）、可复用 Verifier+Critic Expert Team（10 案例夹具）；
 - 3 个上游缺陷可复现脚本 + 建议补丁 + 真实输出。
 
+v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与「信息来源 Sources」展示出处，每日简报上限 40 条。模型榜包含 30px 官方状态条与 720px 详情抽屉，机会 / CFP 中心支持导出 `.ics`，移动端底部面板保留 44px 触控目标。
+
+上游已提交 Issue：RSI 依赖 [#4366](https://github.com/openJiuwen-ai/agent-core/issues/4366)、记忆 ID 长度 [#4367](https://github.com/openJiuwen-ai/agent-core/issues/4367)、工具消息同步 [#4368](https://github.com/openJiuwen-ai/agent-core/issues/4368)。
+
 ### 7.2 当前边界（明确未实现或受限）
 
-- **Web Push 未实现**：PWA 可安装且 Service Worker 对私有 API network-only，
-  但尚无 VAPID Web Push 订阅与后台增量提醒；
+- **Web Push 未实现**：浏览器在普通 HTTP 演示站 <http://139.9.140.104> 上不会注册 Service Worker。请在 HTTPS 或 localhost 下验证离线外壳，私有 API 始终走网络。尚无 VAPID Web Push 订阅与后台增量提醒；
 - **Miniflux / RSS 服务器连接器未实现**：当前仅支持 OPML 文件体检与已读游标导入，
   不直接拉取 RSS 服务器；
 - **无账号体系**：演示使用 `X-Companion-User` 请求头区分本地用户（校验
   `[A-Za-z0-9_.-]{1,64}`），不提供登录/OAuth；
-- **实时 LLM 问答依赖 `SUBQ_API_KEY`**：未配置时返回 `503 LLM_NOT_CONFIGURED`
+- **实时 LLM 问答依赖 `MAAS_API_KEY` 或备用 `SUBQ_API_KEY`**：未配置时返回 `503 LLM_NOT_CONFIGURED`
   （fail-closed），离线测试使用 `ScriptedCompanionModel` 并明确标记
   `openjiuwen_test_model`；
 - **公开语料为静态快照**：`data/seed_events.json` 含 21 个真实事件，`build_id=20261218-3b893a5a920b22c7`，
@@ -390,14 +396,15 @@ test tuned `suppressed_total=94`、`surfaced_total=222`。
 - **上游已知问题**：`openjiuwen.rsi` 默认不可导入；`SimpleMemoryIndex` 对非 24 字符 id
   静默丢列表；`after_tool_call` 仅改 `tool_result` 不同步 `tool_msg`——均已提供复现包与补丁建议；
 - **评测为规则标注**：非人工双盲，test 仅 24 条。
+- 线上浸泡命令：`python scripts/soak_test.py --base-url http://139.9.140.104 --minutes 30`。结果待本地执行后附上。
 
 ### 7.3 2026-12-27 后路线图（计划，尚未实现）
 
-1. 提交并跟踪 3 个上游 Issue/PR（`openJiuwen-ai/agent-core`），上游修复后移除
+1. 跟踪已提交的 3 个上游 Issue（`openJiuwen-ai/agent-core`），上游修复后移除
    `evolving.py` 与 `memory.py` 中的 workaround；
 2. 发布 3 个 Agentic Hub 生态资产并补充线上链接（当前标记
-   `[待发布 / 仓库内附完整源码与验证脚本]`）；
+   `[待上架 / 仓库内附完整源码与验证脚本]`）；
 3. 实现 Web Push（VAPID + Service Worker push 事件 + 增量简报通知）；
 4. 实现 Miniflux / RSS 连接器，将已读状态与 OPML 体检接入真实阅读器；
-5. 扩充人工双盲标注评测集并评估真实 SUBQ 问答质量与用量成本；
+5. 扩充人工双盲标注评测集并评估真实 MaaS 问答质量与用量成本；
 6. 可选：接入反向代理/HTTPS、多租户鉴权与可观测性指标导出。

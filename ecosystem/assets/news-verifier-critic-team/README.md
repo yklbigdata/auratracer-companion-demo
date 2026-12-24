@@ -63,4 +63,4 @@ Harness rail accepts it**; otherwise it is rejected with explicit reasons.
 - `openjiuwen>=0.1.20.post1`, Python >= 3.11.
 - Apache-2.0.
 
-[publish_status] 待发布 / 仓库内附完整源码与验证脚本
+[publish_status] 待上架 / 仓库内附完整源码与验证脚本

@@ -30,7 +30,7 @@ import {
   filterOpportunities,
   opportunityCategoryCounts,
   buildIcs,
-} from './v9_logic.js?v=v9-1';
+} from './v9_logic.js?v=v9-2';
 
 const READING_KEY = 'auratracer-reading-v1';
 const MIGRATED_KEY = 'auratracer_migrated_v1';
@@ -702,6 +702,7 @@ function switchView(view, { push = true } = {}) {
     else btn.removeAttribute('aria-current');
   });
   $('mast-nav')?.classList.remove('open');
+  $('btn-mobile-menu')?.setAttribute('aria-expanded', 'false');
   if (push) {
     try { history.replaceState(null, '', `#${view}`); } catch { /* ignore */ }
   }
@@ -730,7 +731,7 @@ async function loadHealth() {
         `<span class="chip">不存正文 content_text</span>`,
         h.llm_configured
           ? `<span class="chip chip-ok">LLM ${esc(h.llm_execution_mode)}</span>`
-          : `<span class="chip chip-warn">未配 SUBQ_API_KEY（fail-closed 503）</span>`,
+          : `<span class="chip chip-warn">实时追问不可用（503）· 默认 antdigital/ling-3.2-air 需 MAAS_API_KEY</span>`,
       ].join('');
     }
     if ($('feed-date-meta')) $('feed-date-meta').textContent = `数据截至 ${fmtShortDate(h.data_as_of)} · 共 ${h.event_count} 件事件`;
@@ -2692,7 +2693,7 @@ async function submitLiveQa(question) {
     renderQaView();
   } catch (err) {
     $('qa-audit-trace').textContent = `HTTP ${err.status || ''} · ${err.message}`;
-    toast(err.status === 503 ? '未配置 SUBQ_API_KEY（fail-closed 503，拒绝伪造模型输出）' : `追问失败：${err.message}`, true);
+    toast(err.status === 503 ? '实时追问不可用（503）。请管理员配置 MAAS_API_KEY 以启用 antdigital/ling-3.2-air。' : `追问失败：${err.message}`, true);
   }
 }
 
@@ -2794,6 +2795,13 @@ function renderAllCurrent() {
   }
 }
 
+function setTourOpen(open) {
+  $('tour-bar').hidden = !open;
+  $('btn-toggle-tour').setAttribute('aria-expanded', String(open));
+  if (open) $('user-input').focus();
+  else $('btn-toggle-tour').focus();
+}
+
 function bindEvents() {
   document.querySelectorAll('[data-nav]').forEach((el) => el.addEventListener('click', (e) => {
     e.preventDefault();
@@ -2816,8 +2824,8 @@ function bindEvents() {
     try { localStorage.setItem('tl-theme', cur); } catch { /* ignore */ }
     $('btn-theme-toggle').textContent = cur === 'dark' ? '浅色模式' : '深色模式';
   });
-  $('btn-toggle-tour')?.addEventListener('click', () => { $('tour-bar').hidden = !$('tour-bar').hidden; });
-  $('btn-close-tour')?.addEventListener('click', () => { $('tour-bar').hidden = true; });
+  $('btn-toggle-tour')?.addEventListener('click', () => setTourOpen($('tour-bar').hidden));
+  $('btn-close-tour')?.addEventListener('click', () => setTourOpen(false));
   $('btn-footer-about')?.addEventListener('click', () => toast('智迹闻 AuraTracer v9「群青纪要」· 仅实时模型调用按量或 BYOK，其余全部免费'));
   $('btn-footer-mcp')?.addEventListener('click', () => toast('开放只读 JSON / MCP 接口：/api/companion/events、/health'));
   $('btn-footer-opml')?.addEventListener('click', () => { switchView('audit'); });
@@ -2973,7 +2981,7 @@ function bindEvents() {
     toast('已移除自有渠道密钥并切回默认模型');
   });
   $('btn-byok-test')?.addEventListener('click', () => {
-    toast('提示：测试连通如触发调用可能产生供应商费用（演示端不代发外部密钥请求）');
+    toast('演示站仅展示 BYOK 配置，不发送密钥或发起连通性测试。');
   });
   $('btn-auth-sample-opml')?.addEventListener('click', async () => {
     const xml = await api('/api/companion/sample-opml');
@@ -3046,10 +3054,10 @@ function bindEvents() {
   $('apply-user')?.addEventListener('click', () => loginAs($('user-input').value));
   $('tour-full')?.addEventListener('click', async () => {
     try {
-      setTourStatus('正在执行 5 步演示闭环…');
+      setTourStatus('正在保存已读游标并加载标注…');
       await tourMarkITHome();
       await openEventPage(DEFAULT_EVENT_ID);
-      setTourStatus('闭环已就绪：已登录 demo-xiaolin 并展示 IT之家 11-06 之后的真实增量差分与语义标注。', 'ok');
+      setTourStatus('已展示 IT之家 11-06 之后的增量差分与语义标注。点击④追问出处、⑤体验 OPML 体检。', 'ok');
     } catch (err) { setTourStatus(`失败：${err.message}`, 'err'); }
   });
   $('tour-read')?.addEventListener('click', () => tourMarkITHome().then(() => renderAllCurrent()).catch((e) => setTourStatus(e.message, 'err')));
@@ -3086,7 +3094,7 @@ function syncAuditTabs() {
 async function init() {
   const curTheme = document.documentElement.getAttribute('data-theme') || 'light';
   if ($('btn-theme-toggle')) $('btn-theme-toggle').textContent = curTheme === 'dark' ? '浅色模式' : '深色模式';
-  if (new URLSearchParams(location.search).get('tour') === '1') $('tour-bar').hidden = false;
+  if (new URLSearchParams(location.search).get('tour') === '1') setTourOpen(true);
 
   bindEvents();
   updateAuthChrome();
@@ -3101,4 +3109,3 @@ async function init() {
 }
 
 init();
-
