@@ -22,7 +22,7 @@
   "cli": {
     "command": [
       "python",
-      "ecosystem/assets/auratracer-readonly-mcp/server.py"
+      "server.py"
     ],
     "options": [
       {

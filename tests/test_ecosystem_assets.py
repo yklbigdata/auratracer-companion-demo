@@ -126,6 +126,7 @@ def test_agentichub_packages(tmp_path):
                 assert manifest["package_type"] == "mcp"
                 config = json.loads(archive.read("mcp.json"))["mcpServers"][name]
                 assert config["command"] == "python"
+                assert manifest["cli"]["command"] == [config["command"], *config["args"]]
                 folder = tmp_path / name
                 archive.extractall(folder)
                 response = subprocess.run(
