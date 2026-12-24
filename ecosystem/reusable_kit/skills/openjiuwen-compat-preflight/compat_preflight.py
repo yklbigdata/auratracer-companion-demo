@@ -3,6 +3,7 @@ import argparse
 import asyncio
 import importlib.metadata
 import json
+import os
 import platform
 from pathlib import Path
 import subprocess
@@ -136,8 +137,12 @@ def isolate(name):
         if sys.flags.no_site:
             command.append("-S")
         command.extend([str(Path(__file__).resolve()), "--probe", name])
+        env = os.environ.copy()
+        if env.get("PYTHONPATH"):
+            paths = env["PYTHONPATH"].split(os.pathsep)
+            env["PYTHONPATH"] = os.pathsep.join(os.path.abspath(p) for p in paths)
         with tempfile.TemporaryDirectory() as directory:
-            child = subprocess.run(command, cwd=directory, stdout=subprocess.PIPE,
+            child = subprocess.run(command, cwd=directory, env=env, stdout=subprocess.PIPE,
                                    stderr=subprocess.DEVNULL, timeout=60, check=True)
         line = next(x for x in reversed(child.stdout.splitlines()) if x.startswith(b"RESULT="))
         status, evidence = json.loads(line[7:])

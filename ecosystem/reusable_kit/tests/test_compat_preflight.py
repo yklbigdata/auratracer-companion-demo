@@ -53,3 +53,13 @@ def test_timeout(monkeypatch):
         raise subprocess.TimeoutExpired("probe", 60)
     monkeypatch.setattr(subprocess, "run", timeout)
     assert cli.isolate("rsi")[0] == "fail"
+
+
+def test_relative_import_path(monkeypatch, tmp_path):
+    module = tmp_path / "local" / "openjiuwen"
+    module.mkdir(parents=True)
+    (module / "__init__.py").touch()
+    (module / "rsi.py").touch()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYTHONPATH", "local")
+    assert cli.isolate("rsi")[0] == "ok"
