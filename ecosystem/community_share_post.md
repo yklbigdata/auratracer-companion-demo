@@ -16,16 +16,20 @@
 - **写完记忆再测分页。** `SimpleMemoryIndex` 按 24 字符切分 ID，变长 ID 可能按 ID 可查却在列表里消失。我们在应用层临时使用 24 字符定长 ID，并已提交向上兼容的修复 PR。[GitHub #4367](https://github.com/openJiuwen-ai/agent-core/issues/4367) ↔ [GitCode #2938](https://gitcode.com/openJiuwen/agent-core/issues/2938) · [PR #4369](https://github.com/openJiuwen-ai/agent-core/pull/4369)
 - **检查下一轮模型收到的消息。** 在 `AgentRail.after_tool_call` 里只改 `tool_result`，已经构造好的消息仍可能保留原值。我们同步净化 `tool_result` 和 `tool_msg.content`，并已提交 `ToolCallInputs.rewrite_tool_result` 辅助方法与文档 PR。[GitHub #4368](https://github.com/openJiuwen-ai/agent-core/issues/4368) ↔ [GitCode #2939](https://gitcode.com/openJiuwen/agent-core/issues/2939) · [PR #4370](https://github.com/openJiuwen-ai/agent-core/pull/4370)
 
-## 本地复现
+## 可直接复用的独立通用套件（Apache-2.0）
 
-[项目仓库](https://github.com/yklbigdata/auratracer-companion-demo) 的 `ecosystem/assets/` 下有三个 Apache-2.0 资产：只读 Skill 约定分页和引用格式，MCP Connector 用标准输入输出查询公开样例，Verifier + Critic Expert Team 可单独运行共识夹具。取得仓库后，在 Python 3.12 虚拟环境的仓库根目录执行：
+我们把跨项目通用能力抽离成零业务耦合的独立公开仓库 **[yklbigdata/openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit)**（`32/32` 隔离测试通过，支持 Agentic Hub「Git 源」批量导入，`main` / `skills`）：
+
+- **`openjiuwen-citation-gate-team`**（SwarmSkill / 专家团）：纯 `openjiuwen` 双 `ReActAgent` 逐句共识门禁，可配置权威层级与已知事实集，内置软件发布说明、学术文献综述与企业知识库问答 3 领域夹具；
+- **`openjiuwen-tool-output-guard`**（Plugin / 通用 `AgentRail`）：零 `harness` 依赖挂普通 `ReActAgent`，覆盖嵌套 JSON 敏感键递归剥离、正则脱敏、`tool_result` + `tool_msg.content` 双写同步（防 `#4368`）、不可信内容边界标签与字节上限审计；
+- **`openjiuwen-compat-preflight`**（Skill + 零依赖 CLI）：一键探测 `#4193`/`#4366`、`#4382`（`LogExportResult`）、`#4367`、`#4368` 及 `LongTermMemory.update_variables` 兼容性。
 
 ```bash
-python -m pip install -e '.[dev]'
-python scripts/pack_agentichub_assets.py --validate-only
-python -m pytest -q tests/test_ecosystem_assets.py
-python ecosystem/assets/news-verifier-critic-team/verifier_critic_pack.py
-for script in ecosystem/upstream_contributions/*/repro.py; do python "$script"; done
+git clone https://github.com/yklbigdata/openjiuwen-agent-kit.git
+cd openjiuwen-agent-kit
+python -m pip install pytest "openjiuwen>=0.1.20.post1"
+pytest -v tests
+python skills/openjiuwen-compat-preflight/compat_preflight.py
 ```
 
-复现脚本针对 `openjiuwen==0.1.20.post1`，可与各目录的 `VERIFIED_OUTPUT.txt` 对照。专家团夹具使用离线判定，适合先验证无引用、旧闻翻新和来源误标能否被拦下。
+（另附本项目内部复现脚本：`ecosystem/upstream_contributions/*/repro.py` 针对 `openjiuwen==0.1.20.post1`，可与各目录 `VERIFIED_OUTPUT.txt` 对照。）

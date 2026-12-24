@@ -11,7 +11,7 @@
 | Agent 创新与应用价值 | 30 | 已实现已读版本差分。按 [README](../README.md) 标记已读并对照新增、更正与已读排除项 | 产品与演示负责人 |
 | Agent 技术与系统设计 | 30 | 已实现逐句共识与拒答。核对 [架构](architecture.md)、[技术方案](technical_solution.md) 和下方稳定性记录 | 后端负责人 |
 | openJiuwen 生态使用 | 20 | 已接入工作流、记忆与离线评测。核对 [评测报告](eval_report.md) 和 `src/auratracer_companion/team.py` | Agent 开发负责人 |
-| openJiuwen 生态贡献 | 20 | 已反馈三项缺陷。核对 [贡献报告](../ecosystem/ecosystem_report.md) 与下方上游记录，跟进发布 | 生态负责人 |
+| openJiuwen 生态贡献 | 20 | 2 个上游修复 PR（`#4369`、`#4370`，均已签 CLA 并完成 P2/P3 修复）+ 独立公开通用套件 [openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit)（3 个零耦合资产，32/32 隔离测试通过） | 生态负责人 |
 
 ## 五类提交物
 
@@ -45,12 +45,28 @@
 | 配对记录 | 本地证据 | `develop@0.1.23` 核查与下一步 |
 |---|---|---|
 | [GitHub #4366](https://github.com/openJiuwen-ai/agent-core/issues/4366) ↔ [GitCode #2937](https://gitcode.com/openJiuwen/agent-core/issues/2937) | [默认安装导入 openjiuwen.rsi 缺少 opentelemetry.exporter](../ecosystem/upstream_contributions/01-rsi-missing-opentelemetry-exporter/ISSUE.md) | 经 `develop@3870f17` 全仓核查，全部 6 处 `opentelemetry.exporter` 导入均已下沉至函数体内按需导入，且 `opentelemetry-sdk>=1.45.1` 已列为基础依赖；已补充[核查评论](https://github.com/openJiuwen-ai/agent-core/issues/4366#issuecomment-8027292989)，不重复提交 PR |
-| [GitHub #4367](https://github.com/openJiuwen-ai/agent-core/issues/4367) ↔ [GitCode #2938](https://gitcode.com/openJiuwen/agent-core/issues/2938) | [SimpleMemoryIndex 静默漏列非 24 字符 ID](../ecosystem/upstream_contributions/02-simple-memory-index-24char-id-silent-drop/ISSUE.md) | 已提交中文 **[PR #4369](https://github.com/openJiuwen-ai/agent-core/pull/4369)**（`67 passed`，复现脚本 #2 验证 `silent_drop_detected: False`），待签署 CLA Assistant 后跑 CI |
-| [GitHub #4368](https://github.com/openJiuwen-ai/agent-core/issues/4368) ↔ [GitCode #2939](https://gitcode.com/openJiuwen/agent-core/issues/2939) | [AgentRail.after_tool_call 仅改 tool_result 不同步 tool_msg.content](../ecosystem/upstream_contributions/03-agent-rail-after-tool-call-msg-sync/ISSUE.md) | 已提交中文 **[PR #4370](https://github.com/openJiuwen-ai/agent-core/pull/4370)**（`37 passed`，新增 `ToolCallInputs.rewrite_tool_result` 与 docstring 约定），待签署 CLA Assistant 后跑 CI |
+| [GitHub #4367](https://github.com/openJiuwen-ai/agent-core/issues/4367) ↔ [GitCode #2938](https://gitcode.com/openJiuwen/agent-core/issues/2938) | [SimpleMemoryIndex 静默漏列非 24 字符 ID](../ecosystem/upstream_contributions/02-simple-memory-index-24char-id-silent-drop/ISSUE.md) | 已提交中文 **[PR #4369](https://github.com/openJiuwen-ai/agent-core/pull/4369)**（`fcd7d18`，`68 passed`，CLA 已签，已完成 P2 审查修复，CI 复跑中） |
+| [GitHub #4368](https://github.com/openJiuwen-ai/agent-core/issues/4368) ↔ [GitCode #2939](https://gitcode.com/openJiuwen/agent-core/issues/2939) | [AgentRail.after_tool_call 仅改 tool_result 不同步 tool_msg.content](../ecosystem/upstream_contributions/03-agent-rail-after-tool-call-msg-sync/ISSUE.md) | 已提交中文 **[PR #4370](https://github.com/openJiuwen-ai/agent-core/pull/4370)**（`f507598`，`37 passed`，CLA 已签，已完成 P2/P3 审查修复，CI 复跑中） |
+
+### 通用生态资产（独立公开仓，零本项目耦合）
+
+> 原 `ecosystem/assets/` 下 3 个旧资产（`auratracer-readonly-skill`、`auratracer-readonly-mcp`、`news-verifier-critic-team`）存在本项目耦合，**已降级为「仅供本项目内部集成，不作为 Agentic Hub 通用资产上架」**。
+
+独立公开仓（Apache-2.0，单次干净提交 `7c3ce01`，24 文件，0 密钥/0 隐私/0 耦合词/0 符号链接）：**[yklbigdata/openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit)**（同源目录 `ecosystem/reusable_kit/`，隔离测试 `32/32 passed`）：
+
+| 通用资产 | 类型 | 解决的跨项目问题 |
+|---|---|---|
+| `openjiuwen-citation-gate-team` | SwarmSkill / 专家团（`agent_group`） | 纯 `openjiuwen` 双 `ReActAgent` 逐句共识门禁，可配置 `source_tiers` 与 `prior_facts`，内置软件发布说明、学术文献综述、企业知识库问答 3 领域夹具 |
+| `openjiuwen-tool-output-guard` | Plugin / 通用 `AgentRail` | 零 `harness` 依赖挂普通 `ReActAgent`；递归剥离嵌套敏感键、正则脱敏、双写同步 `tool_result` + `tool_msg.content`（防 `#4368`）、不可信边界标签与字节截断审计 |
+| `openjiuwen-compat-preflight` | Skill + 零依赖诊断 CLI | 一键探测 `#4193`/`#4366`、`#4382`（`LogExportResult`）、`#4367`、`#4368` 与 `LongTermMemory.update_variables` 行为并给出修复建议 |
 
 ## 人工操作（用户登录浏览器完成）
 
-- [ ] 用 `yklbigdata` 签署 **[CLA Assistant](https://cla-assistant.io/openJiuwen-ai/agent-core?pullRequest=4369)**，并在 [PR #4369](https://github.com/openJiuwen-ai/agent-core/pull/4369) 与 [PR #4370](https://github.com/openJiuwen-ai/agent-core/pull/4370) 点击 **Recheck**，这是触发 `openJiuwen-ai/agent-core` CI 与合入的前提（若同时参与 GitCode MR，可另签 [GitCode 个人 CLA](https://clasign.osinfra.cn/sign-cla/68ee0908765718ad08bab9ee/individual)）。
-- [ ] 在 [Agentic Hub](https://agentichub.openjiuwen.com/) 上传 [三个资产](../ecosystem/assets/)，分别记录审核状态和上架链接。按 [官方指南](https://github.com/openJiuwen-ai/skillhub/blob/HEAD/marketplace/publish-guide.md)，Skill 选 `auratracer-readonly-skill` 目录，连接器和专家团选 `python scripts/pack_agentichub_assets.py` 输出到 `dist/agentichub/` 的对应 ZIP。若以 Swarm Skill 发布则选专家团目录。脚本只在本地校验、打包并打印上传命令。
+- [x] 已用 `yklbigdata` 签署 **[CLA Assistant](https://cla-assistant.io/openJiuwen-ai/agent-core?pullRequest=4369)**，`#4369`、`#4370` 的 `license/cla=SUCCESS`（若同时参与 GitCode MR，可另签 [GitCode 个人 CLA](https://clasign.osinfra.cn/sign-cla/68ee0908765718ad08bab9ee/individual)）。
+- [ ] 在 [Agentic Hub](https://agentichub.openjiuwen.com/) → **个人中心 → Git 源 → 从 Git 仓库批量接入** 填入：
+  - 仓库 URL（https）：`https://github.com/yklbigdata/openjiuwen-agent-kit.git`
+  - 分支或 tag：`main`
+  - 技能根目录：`skills`
+  - 点击「接入并同步」后记录审核状态与上架链接；如需将专家团/插件同步上架至「专家团 / 插件」页签，可使用 `scripts/pack_and_verify.py` 打出的对应 ZIP。
 - [ ] 将 [技术实践草稿](../ecosystem/community_share_post.md) 发到 [GitCode 赛事讨论区 #830](https://gitcode.com/org/openJiuwen/discussions/830)，回填帖子链接。
 - [ ] 提交前由用户将 [yklbigdata/auratracer-companion-demo](https://github.com/yklbigdata/auratracer-companion-demo) 从 Private 切换为 Public，复核匿名访问。在解除暂停、备齐材料并检查最终 ZIP 后，前往 [华为云提交页](https://developer.huaweicloud.com/competition/information/1300000328/submission) 上传并保留回执。
