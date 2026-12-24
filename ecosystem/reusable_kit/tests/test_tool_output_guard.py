@@ -86,3 +86,12 @@ def test_task_field():
     inputs = SimpleNamespace(tool_result={"task-id": "task-one"})
     asyncio.run(ToolOutputGuardRail().after_tool_call(SimpleNamespace(inputs=inputs)))
     assert inputs.tool_result == {"task-id": "task-one"}
+
+
+def test_incomplete_json_is_withheld():
+    for raw in ('{"raw_content_text":"内部"', '[{"memo":"内部"}', '{"nested":"内部",}'):
+        inputs = SimpleNamespace(tool_result=raw, tool_msg=SimpleNamespace(content=raw))
+        guard = ToolOutputGuardRail(deny_keys=["memo", "nested"])
+        asyncio.run(guard.after_tool_call(SimpleNamespace(inputs=inputs)))
+        assert inputs.tool_result == inputs.tool_msg.content == "[REDACTED]"
+        assert "内部" not in str(guard.audit_log)

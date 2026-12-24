@@ -47,6 +47,9 @@ class ToolOutputGuardRail(AgentRail):
                 try:
                     decoded = json.loads(value)
                 except ValueError:
+                    # 残缺对象可能仍含私密字段。普通方括号日志和链接按文本处理。
+                    if "{" in value or re.match(r'^\s*\[\s*["\[]', value):
+                        return "[REDACTED]"
                     return self._mask(value, audit)
                 return json.dumps(self._clean(decoded, audit), ensure_ascii=False)
             return self._mask(value, audit)
