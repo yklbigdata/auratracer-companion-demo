@@ -11,11 +11,11 @@
 | Agent 创新与应用价值 | 30 | 已实现已读版本差分。按 [README](../README.md) 标记已读并对照新增、更正与已读排除项 | 产品与演示负责人 |
 | Agent 技术与系统设计 | 30 | 已实现逐句共识与拒答。核对 [架构](architecture.md)、[技术方案](technical_solution.md) 和下方稳定性记录 | 后端负责人 |
 | openJiuwen 生态使用 | 20 | 已接入工作流、记忆与离线评测。核对 [评测报告](eval_report.md) 和 `src/auratracer_companion/team.py` | Agent 开发负责人 |
-| openJiuwen 生态贡献 | 20 | 2 个上游修复 PR（`#4369`、`#4370`，均已签 CLA 并完成 P2/P3 修复）+ 独立公开通用套件 [openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit)（3 个零耦合资产，32/32 隔离测试通过） | 生态负责人 |
+| openJiuwen 生态贡献 | 20 | 2 个上游修复 PR（`#4369`、`#4370`，均 **`ci-successful`**）+ 独立公开通用仓 [openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit)（`main@a2abf58`，CI 全绿：**3 个 Skill/专家团 + 3 个通用 `agent-plugin` 插件**，49/49 独立测试通过） | 生态负责人 |
 
 ## 五类提交物
 
-最终 `DEMO-智迹闻队-智迹闻伴读.zip` 待生成。提交人须在用户解除视频和 PPT 暂停后核对以下五类材料，排除源码，确认压缩包 ≤ 500 MB。
+最终 `DEMO-智迹闻队-智迹闻伴读.zip` 待生成。**赛事方明确要求：提交包内严禁放任何代码类文件，所有源码统一托管在 GitHub**（`auratracer-companion-demo` + `openjiuwen-agent-kit`）。提交人须在用户解除视频和 PPT 暂停后核对以下五类材料，排除全部源码，确认压缩包 ≤ 500 MB。
 
 | 类别 | 证据路径 | 状态 | 责任归属 |
 |---|---|---|---|
@@ -45,20 +45,23 @@
 | 配对记录 | 本地证据 | `develop@0.1.23` 核查与下一步 |
 |---|---|---|
 | [GitHub #4366](https://github.com/openJiuwen-ai/agent-core/issues/4366) ↔ [GitCode #2937](https://gitcode.com/openJiuwen/agent-core/issues/2937) | [默认安装导入 openjiuwen.rsi 缺少 opentelemetry.exporter](../ecosystem/upstream_contributions/01-rsi-missing-opentelemetry-exporter/ISSUE.md) | 经 `develop@3870f17` 全仓核查，全部 6 处 `opentelemetry.exporter` 导入均已下沉至函数体内按需导入，且 `opentelemetry-sdk>=1.45.1` 已列为基础依赖；已补充[核查评论](https://github.com/openJiuwen-ai/agent-core/issues/4366#issuecomment-8027292989)，不重复提交 PR |
-| [GitHub #4367](https://github.com/openJiuwen-ai/agent-core/issues/4367) ↔ [GitCode #2938](https://gitcode.com/openJiuwen/agent-core/issues/2938) | [SimpleMemoryIndex 静默漏列非 24 字符 ID](../ecosystem/upstream_contributions/02-simple-memory-index-24char-id-silent-drop/ISSUE.md) | 已提交中文 **[PR #4369](https://github.com/openJiuwen-ai/agent-core/pull/4369)**（`fcd7d18`，`68 passed`，CLA 已签，已完成 P2 审查修复，CI 复跑中） |
-| [GitHub #4368](https://github.com/openJiuwen-ai/agent-core/issues/4368) ↔ [GitCode #2939](https://gitcode.com/openJiuwen/agent-core/issues/2939) | [AgentRail.after_tool_call 仅改 tool_result 不同步 tool_msg.content](../ecosystem/upstream_contributions/03-agent-rail-after-tool-call-msg-sync/ISSUE.md) | 已提交中文 **[PR #4370](https://github.com/openJiuwen-ai/agent-core/pull/4370)**（`f507598`，`37 passed`，CLA 已签，已完成 P2/P3 审查修复，CI 复跑中） |
+| [GitHub #4367](https://github.com/openJiuwen-ai/agent-core/issues/4367) ↔ [GitCode #2938](https://gitcode.com/openJiuwen/agent-core/issues/2938) | [SimpleMemoryIndex 静默漏列非 24 字符 ID](../ecosystem/upstream_contributions/02-simple-memory-index-24char-id-silent-drop/ISSUE.md) | 已提交中文 **[PR #4369](https://github.com/openJiuwen-ai/agent-core/pull/4369)**（`fcd7d18`，`68 passed`，**`ci-successful`**，待维护者合入） |
+| [GitHub #4368](https://github.com/openJiuwen-ai/agent-core/issues/4368) ↔ [GitCode #2939](https://gitcode.com/openJiuwen/agent-core/issues/2939) | [AgentRail.after_tool_call 仅改 tool_result 不同步 tool_msg.content](../ecosystem/upstream_contributions/03-agent-rail-after-tool-call-msg-sync/ISSUE.md) | 已提交中文 **[PR #4370](https://github.com/openJiuwen-ai/agent-core/pull/4370)**（`f507598`，`37 passed`，**`ci-successful`**，待维护者合入） |
 
 ### 通用生态资产（独立公开仓，零本项目耦合）
 
 > 原 `ecosystem/assets/` 下 3 个旧资产（`auratracer-readonly-skill`、`auratracer-readonly-mcp`、`news-verifier-critic-team`）存在本项目耦合，**已降级为「仅供本项目内部集成，不作为 Agentic Hub 通用资产上架」**。
 
-独立公开仓（Apache-2.0，单次干净提交 `7c3ce01`，24 文件，0 密钥/0 隐私/0 耦合词/0 符号链接）：**[yklbigdata/openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit)**（同源目录 `ecosystem/reusable_kit/`，隔离测试 `32/32 passed`）：
+独立公开仓（Apache-2.0，**`main@a2abf58`**，GitHub Actions `verify` **全绿**，47 文件 0 密钥 / 0 隐私 / 0 耦合词 / 0 符号链接，独立测试 **`49/49 passed`**）：**[yklbigdata/openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit)**
 
-| 通用资产 | 类型 | 解决的跨项目问题 |
+| 通用资产 | 目录 / 类型 | 解决的跨项目问题 |
 |---|---|---|
-| `openjiuwen-citation-gate-team` | SwarmSkill / 专家团（`agent_group`） | 纯 `openjiuwen` 双 `ReActAgent` 逐句共识门禁，可配置 `source_tiers` 与 `prior_facts`，内置软件发布说明、学术文献综述、企业知识库问答 3 领域夹具 |
-| `openjiuwen-tool-output-guard` | Plugin / 通用 `AgentRail` | 零 `harness` 依赖挂普通 `ReActAgent`；递归剥离嵌套敏感键、正则脱敏、双写同步 `tool_result` + `tool_msg.content`（防 `#4368`）、不可信边界标签与字节截断审计 |
-| `openjiuwen-compat-preflight` | Skill + 零依赖诊断 CLI | 一键探测 `#4193`/`#4366`、`#4382`（`LogExportResult`）、`#4367`、`#4368` 与 `LongTermMemory.update_variables` 行为并给出修复建议 |
+| `openjiuwen-citation-gate-team` | `skills/` · SwarmSkill / 专家团（`agent_group`） | 纯 `openjiuwen` 双 `ReActAgent` 逐句共识门禁，可配置 `source_tiers` 与 `prior_facts`，内置软件发布说明、学术文献综述、企业知识库问答 3 领域夹具 |
+| `openjiuwen-tool-output-guard` | `skills/` · Skill / 通用 `AgentRail`（`plugin`） | 零 `harness` 依赖挂普通 `ReActAgent`；递归剥离嵌套敏感键、正则脱敏、双写同步 `tool_result` + `tool_msg.content`（防 `#4368`）、不可信边界标签与字节截断审计 |
+| `openjiuwen-compat-preflight` | `skills/` · Skill + 零依赖诊断 CLI | 一键探测 `#4193`/`#4366`、`#4382`（`LogExportResult`）、`#4367`、`#4368` 与 `LongTermMemory.update_variables` 行为并给出修复建议 |
+| `openjiuwen-memory-safe-plugin` | `plugins/` · `agent-plugin`（`package_type: "plugin"`） | 确定性 24 字符槽位映射解决 `SimpleMemoryIndex` 变长 ID 静默丢弃（`#4367`），按 `(user, scope)` 锁解决并发覆盖（`#4109`），并提供 `safe_upsert_variables` 自动补注册 |
+| `openjiuwen-eval-holdout-plugin` | `plugins/` · `agent-plugin`（`package_type: "plugin"`） | 按组防泄漏切分 + 直接调用 `MetricEvaluator`（规避 `#4193`/`#4366`），内置客服工单与企业文档 2 个无关领域夹具 |
+| `openjiuwen-snapshot-paginator-plugin` | `plugins/` · `agent-plugin`（`package_type: "plugin"`） | 跨页快照一致（`build_id`/`If-Match`+`ETag`）、`409` 自动重启、`429 Retry-After` 退避、`503` fail-closed 与 SSRF / 跨域重定向 / 响应上限防护 |
 
 ## 人工操作（用户登录浏览器完成）
 
