@@ -74,3 +74,9 @@ def test_fallback_and_byte_count():
     asyncio.run(rail.after_tool_call(SimpleNamespace(inputs=inputs)))
     assert inputs.tool_msg.content == inputs.tool_result == "字字字[TRUNCATED]"
     assert rail.audit_log[0]["truncated_bytes"] == 111
+
+
+def test_plain_log():
+    inputs = SimpleNamespace(tool_result="[INFO] 读取完成 api_key=" + "demo")
+    asyncio.run(ToolOutputGuardRail().after_tool_call(SimpleNamespace(inputs=inputs)))
+    assert inputs.tool_result == "[INFO] 读取完成 [REDACTED]"

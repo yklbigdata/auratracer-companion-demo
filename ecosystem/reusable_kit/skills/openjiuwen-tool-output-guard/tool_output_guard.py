@@ -47,7 +47,7 @@ class ToolOutputGuardRail(AgentRail):
                 try:
                     decoded = json.loads(value)
                 except ValueError:
-                    return "[REDACTED]"
+                    return self._mask(value, audit)
                 return json.dumps(self._clean(decoded, audit), ensure_ascii=False)
             return self._mask(value, audit)
         if value is None or isinstance(value, (bool, int, float)):
