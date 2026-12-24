@@ -452,7 +452,7 @@ def test_v9_logic_opportunities_counts_filters_and_ics_rfc5545():
         """
         const now = Date.parse('2026-12-21T00:00:00Z');
         const opps = [
-          {id:'openjiuwen', cat:'hackathon', catLabel:'黑客松', title:'openJiuwen 智能体创新大赛（初赛）', organizer:'华为云 & openJiuwen 社区', mode:'online', format:'线上 · 个人/团队', deadline:'2026-12-27T16:00:00Z', deadlineLabel:'2026-12-27 24:00（北京时间）', statusVerb:'可报名', reward:'奖池 ¥50 万 + 云券', requirement:'提交可复现部署的开源 DEMO；含逗号,分号;换行\\n测试', url:'https://github.com/openJiuwen-ai'},
+          {id:'openjiuwen', cat:'hackathon', catLabel:'黑客松', title:'openJiuwen 智能体创新大赛（复赛）', organizer:'openJiuwen 社区 / 华为技术有限公司', mode:'online', format:'线上 · 个人/团队', deadline:'2026-12-27T16:00:00Z', deadlineLabel:'2026-12-27 24:00（北京时间）', statusVerb:'复赛提交', reward:'总奖金 ¥38.5 万', requirement:'提交可复现部署的开源 DEMO；含逗号,分号;换行\\n测试', url:'https://developer.huaweicloud.com/competition/information/1300000328/html5'},
           {id:'acl', cat:'cfp', catLabel:'CFP 征稿', title:'ACL 2027 · NLP 与多智能体评测 Track', organizer:'ACL', mode:'hybrid', format:'学术会议 · 混合', deadline:'2027-01-14T07:59:00Z', deadlineLabel:'2027-01-14 15:59（北京时间）', statusVerb:'可投稿', reward:'顶会主会录用', requirement:'双盲审稿', url:'https://2027.aclweb.org/'},
           {id:'grant', cat:'compute', catLabel:'算力与资助', title:'Anthropic Claude Conjectures', organizer:'Anthropic', mode:'online', format:'开放申请', rolling:true, deadline:null, rollingLabel:'长期开放', reward:'$120K', requirement:'学术机构', url:'https://www.anthropic.com/'},
           {id:'tianchi', cat:'contest', catLabel:'竞赛', title:'天池 / 魔搭', organizer:'阿里云天池', mode:'online', format:'线上', deadline:'2027-01-08T10:00:00Z', deadlineLabel:'2027-01-08 18:00（北京时间）', statusVerb:'可报名', reward:'奖金池', requirement:'规则', url:'https://tianchi.aliyun.com/'},
@@ -486,7 +486,7 @@ def test_v9_logic_opportunities_counts_filters_and_ics_rfc5545():
           hasSummary: ics.includes('SUMMARY:[黑客松] openJiuwen'),
           escaped: ics.includes('\\\\,') && ics.includes('\\\\;') && ics.includes('\\\\n'),
           hasLocation: ics.includes('LOCATION:线上 · 个人/团队'),
-          hasUrl: ics.includes('URL:https://github.com/openJiuwen-ai'),
+          hasUrl: ics.replace(/\\r\\n /g, '').includes('URL:https://developer.huaweicloud.com/competition/information/1300000328/html5'),
           hasProdId: ics.includes('PRODID:'),
           hasVersion: ics.includes('VERSION:2.0'),
           hasCalscale: ics.includes('CALSCALE:GREGORIAN'),

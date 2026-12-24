@@ -226,14 +226,14 @@ const DEMO_SERVICES = [
 // 12 clearly-labelled demo opportunities (4 竞赛 / 3 黑客松 / 2 CFP 征稿 / 2 会议与活动 / 1 算力与资助)
 const DEMO_OPPORTUNITIES = [
   {
-    id: 'openjiuwen-hackathon-2026', cat: 'hackathon', title: 'openJiuwen 智能体创新大赛（初赛）',
-    organizer: '华为云 & openJiuwen 社区', mode: 'online', format: '线上 · 个人/团队',
+    id: 'openjiuwen-hackathon-2026', cat: 'hackathon', title: 'openJiuwen 智能体创新大赛（复赛）',
+    organizer: 'openJiuwen 社区 / 华为技术有限公司', mode: 'online', format: '线上 · 个人/团队',
     deadline: '2026-12-27T16:00:00Z', deadlineLabel: '2026-12-27 24:00（北京时间）',
-    statusVerb: '可报名', reward: '奖池 ¥50 万 + 云券',
+    statusVerb: '复赛提交', reward: '总奖金 ¥38.5 万',
     tags: ['Agent', '工作流', '记忆与工具调用', 'Apache-2.0'],
     requirement: '提交可复现部署的开源 DEMO 与技术文档，面向高校与社会开发者开放。',
-    tier: 1, tierLabel: '官方来源 · 核验于 12-20',
-    url: 'https://github.com/openJiuwen-ai',
+    tier: 1, tierLabel: '官方来源 · 核验于 12-24',
+    url: 'https://developer.huaweicloud.com/competition/information/1300000328/html5',
   },
   {
     id: 'acl-2027-cfp', cat: 'cfp', title: 'ACL 2027 · NLP 与多智能体评测 Track',
