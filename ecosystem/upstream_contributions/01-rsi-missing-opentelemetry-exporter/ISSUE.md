@@ -6,7 +6,7 @@
 **目标仓库：** `openJiuwen-ai/agent-core`
 **复现版本：** `openjiuwen==0.1.20.post1`，Python 3.12
 
-> **补充核查（2026-12-24，`develop@0.1.23`）：** `develop` 分支中 `openjiuwen/extensions/observability/otlp_codec.py` 已移除对 `opentelemetry.exporter` 的直接导入，且 `pyproject.toml` 已将 `opentelemetry-sdk>=1.45.1` 移入基础依赖；但 `openjiuwen/extensions/observability/runtime.py`、`telemetry_logs.py`、`exporters/langfuse.py` 仍在模块顶层无条件导入 `opentelemetry.exporter.otlp.proto.*`，导致未安装 `observability` extra 的默认环境在导入 `openjiuwen.rsi`（及部分测试收集）时仍存在缺包风险。
+> **补充核查（2026-12-24，`develop@3870f17`）：** 经全仓搜索 `opentelemetry.exporter`，`openjiuwen/` 下全部 6 处导入（`otlp_codec.py:63`、`runtime.py:560,571`、`telemetry_logs.py:192,196`、`exporters/langfuse.py:323`、`tracer_otel/setup.py:117,123`）均已下沉至函数体内按需导入，且 `pyproject.toml` 已将 `opentelemetry-sdk>=1.45.1` 列为基础依赖。该问题主要存在于已发布的 `openjiuwen==0.1.20.post1`，不再重复提交修复 PR。
 
 ## 问题摘要
 

@@ -12,9 +12,9 @@
 
 ## 三个容易漏测的环节
 
-- **先测干净安装。** 默认安装下导入 `openjiuwen.rsi` 缺少 `opentelemetry.exporter`。我们直接从 `openjiuwen.agent_evolving` 使用 `Case`、`Metric` 和 `MetricEvaluator`。[GitHub #4366](https://github.com/openJiuwen-ai/agent-core/issues/4366) ↔ [GitCode #2937](https://gitcode.com/openJiuwen/agent-core/issues/2937)
-- **写完记忆再测分页。** `SimpleMemoryIndex` 按 24 字符切分 ID，变长 ID 可能按 ID 可查却在列表里消失。我们用固定前缀和摘要生成恰好 24 字符的笔记 ID。[GitHub #4367](https://github.com/openJiuwen-ai/agent-core/issues/4367) ↔ [GitCode #2938](https://gitcode.com/openJiuwen/agent-core/issues/2938)
-- **检查下一轮模型收到的消息。** 在 `AgentRail.after_tool_call` 里只改 `tool_result`，已经构造好的消息仍可能保留原值。我们同步净化 `tool_result` 和 `tool_msg.content`，用记录消息的桩模型验证。[GitHub #4368](https://github.com/openJiuwen-ai/agent-core/issues/4368) ↔ [GitCode #2939](https://gitcode.com/openJiuwen/agent-core/issues/2939)
+- **先测干净安装。** 默认安装下导入 `openjiuwen.rsi`（`0.1.20.post1`）缺少 `opentelemetry.exporter`。我们直接从 `openjiuwen.agent_evolving` 使用 `Case`、`Metric` 和 `MetricEvaluator`（核查 `develop@3870f17` 已将相关导出器导入下沉至函数内按需加载）。[GitHub #4366](https://github.com/openJiuwen-ai/agent-core/issues/4366) ↔ [GitCode #2937](https://gitcode.com/openJiuwen/agent-core/issues/2937)
+- **写完记忆再测分页。** `SimpleMemoryIndex` 按 24 字符切分 ID，变长 ID 可能按 ID 可查却在列表里消失。我们在应用层临时使用 24 字符定长 ID，并已提交向上兼容的修复 PR。[GitHub #4367](https://github.com/openJiuwen-ai/agent-core/issues/4367) ↔ [GitCode #2938](https://gitcode.com/openJiuwen/agent-core/issues/2938) · [PR #4369](https://github.com/openJiuwen-ai/agent-core/pull/4369)
+- **检查下一轮模型收到的消息。** 在 `AgentRail.after_tool_call` 里只改 `tool_result`，已经构造好的消息仍可能保留原值。我们同步净化 `tool_result` 和 `tool_msg.content`，并已提交 `ToolCallInputs.rewrite_tool_result` 辅助方法与文档 PR。[GitHub #4368](https://github.com/openJiuwen-ai/agent-core/issues/4368) ↔ [GitCode #2939](https://gitcode.com/openJiuwen/agent-core/issues/2939) · [PR #4370](https://github.com/openJiuwen-ai/agent-core/pull/4370)
 
 ## 本地复现
 
