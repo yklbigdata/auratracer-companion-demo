@@ -1,6 +1,6 @@
 {
   "schema": "openjiuwen-agentic-hub-examples-v1",
-  "skill": "auratracer-readonly",
+  "skill": "auratracer-readonly-skill",
   "examples": [
     {
       "id": "example-1-event-search",

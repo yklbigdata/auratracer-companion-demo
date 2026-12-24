@@ -57,6 +57,7 @@ def test_ecosystem_assets_manifests_and_examples():
     for needle in ("409", "build_id", "[evidence:", "content_text", "untrusted", "Retry-After"):
         assert needle in skill_md, f"SKILL.md missing {needle}"
     examples = json.loads((skill_dir / "examples" / "sample_queries.json").read_text(encoding="utf-8"))
+    assert examples["skill"] == skill_manifest["name"]
     assert len(examples["examples"]) == 3
     assert {e["id"] for e in examples["examples"]} == {
         "example-1-event-search",
