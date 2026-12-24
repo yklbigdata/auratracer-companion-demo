@@ -71,6 +71,11 @@ def collect(name: str) -> dict[str, bytes]:
     if name == MCP:
         paths["data/seed_events.json"] = ROOT / "data/seed_events.json"
 
+    if name == TEAM:
+        for module in ("__init__", "corpus", "diff_engine", "rails", "schema"):
+            relative = f"src/auratracer_companion/{module}.py"
+            paths[relative] = ROOT / relative
+
     files = {}
     for relative, path in paths.items():
         if path.resolve() != path or not path.is_file():

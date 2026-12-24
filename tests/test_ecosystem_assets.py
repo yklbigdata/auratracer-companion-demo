@@ -141,6 +141,24 @@ def test_agentichub_packages(tmp_path):
             assert re.fullmatch("[a-z][a-z0-9-]{0,63}", name)
             if name == "news-verifier-critic-team":
                 assert manifest["package_type"] == "agent_group"
+                folder = tmp_path / name
+                archive.extractall(folder)
+                # 隔离工作目录和 PYTHONPATH，确认使用包内模块。
+                check_bundle = """
+import runpy
+from pathlib import Path
+
+team = runpy.run_path("verifier_critic_pack.py")
+import auratracer_companion as package
+
+assert Path(package.__file__).is_relative_to(Path.cwd())
+assert team["run_fixture"]()["all_passed"]
+"""
+                response = subprocess.run(
+                    [sys.executable, "-I", "-c", check_bundle],
+                    cwd=folder, text=True, capture_output=True, timeout=90,
+                )
+                assert response.returncode == 0, response.stderr
                 assert header["kind"] == "swarm-skill"
                 assert sorted(role["id"] for role in header["roles"]) == ["news-critic", "news-verifier"]
                 assert all(role["description"].strip() for role in header["roles"])
