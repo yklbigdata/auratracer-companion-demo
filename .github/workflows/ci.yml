@@ -1,0 +1,44 @@
+name: 伴读持续集成
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: 检查常见密钥特征（只显示文件名）
+        run: |
+          if git grep -IlE 'BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|gh[pousr]_[[:alnum:]]{30,}|github_pat_[[:alnum:]_]{30,}|\bsk-[[:alnum:]_-]{24,}'; then
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+      - name: 校验三项生态资产及data/seed_events.json 的 content_text 键
+        run: python scripts/pack_agentichub_assets.py --validate-only
+      - name: 检查前端语法
+        run: |
+          for file in src/auratracer_companion/web/*.js; do
+            node --check "$file"
+          done
+      - name: 安装依赖
+        run: python -m pip install -e '.[dev]'
+      - name: 运行测试
+        run: pytest -q
+      - name: 运行专家团离线共识夹具
+        run: python ecosystem/assets/news-verifier-critic-team/verifier_critic_pack.py

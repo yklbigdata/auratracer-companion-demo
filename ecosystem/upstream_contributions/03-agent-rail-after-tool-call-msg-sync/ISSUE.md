@@ -1,74 +1,50 @@
-# Upstream Issue: mutating `ctx.inputs.tool_result` in `AgentRail.after_tool_call` does not update `ctx.inputs.tool_msg.content` seen by the model
+# `AgentRail.after_tool_call` 中仅改写 `ctx.inputs.tool_result` 不会更新模型可见的 `ctx.inputs.tool_msg.content`
 
-**Status:** 已提交 https://github.com/openJiuwen-ai/agent-core/issues/4368 / 仓库内附完整复现脚本与验证输出
-**Target upstream:** `github.com/openJiuwen-ai/agent-core` (openJiuwen core)
-**Observed version:** `openjiuwen==0.1.20.post1`, Python 3.12
+双向同步： [GitHub #4368](https://github.com/openJiuwen-ai/agent-core/issues/4368) ↔ [GitCode #2939](https://gitcode.com/openJiuwen/agent-core/issues/2939)
 
-## Summary
+**发现场景：** 智迹闻伴读（AuraTracer Companion，基于 `openjiuwen==0.1.20.post1` 构建）
+**目标仓库：** `openJiuwen-ai/agent-core`
+**复现版本：** `openjiuwen==0.1.20.post1`，Python 3.12（经核查，`develop@0.1.23` 的 `resolve_tool_message` 仍保持相同行为）
 
-Inside `AgentRail.after_tool_call`, the hook receives `ctx.inputs`
-(`ToolCallInputs`) with both `tool_result` (structured result) and `tool_msg`
-(`ToolMessage` sent to the model). `AbilityManager._execute_single_tool_call`
-constructs `ToolMessage(content=str(result), ...)` before `after_tool_call`
-rails run. Later, `resolve_tool_message` / the assembled `(tool_result, tool_msg)`
-path prefers `inputs.tool_msg` whenever it is not `None`.
+## 问题摘要
 
-Consequently, a rail that sanitizes or rewrites `ctx.inputs.tool_result` in
-`after_tool_call` **without also rewriting `ctx.inputs.tool_msg.content`** does
-not change what the LLM sees: the stale `ToolMessage` content still carries the
-original tool output (including any private data). This is surprising because
-`tool_result` and `tool_msg` appear to be two views of the same call and
-`ToolCallInputs` docs say AFTER_TOOL_CALL rails can rewrite
-`tool_result/tool_msg`.
+在 `AgentRail.after_tool_call` 钩子中，`ctx.inputs`（`ToolCallInputs`）同时暴露了结构化结果 `tool_result` 与发送给模型的消息 `tool_msg`（`ToolMessage`）。`AbilityManager._execute_single_tool_call` 在执行 `after_tool_call` 之前已经用原始工具返回值构造好了 `ToolMessage(content=str(result), ...)`；而在钩子执行完成后，`resolve_tool_message` 只要 `inputs.tool_msg` 非 `None` 就直接返回该对象。
 
-## Environment
+因此，如果某个安全/脱敏 Rail 在 `after_tool_call` 中**只改写了 `ctx.inputs.tool_result` 而未同步改写 `ctx.inputs.tool_msg.content`**，模型在下一轮仍然会看到原始未脱敏的工具输出（包括私密字段），而结构化追踪日志中却显示已脱敏，容易形成隐蔽的数据泄漏风险。
 
-- `openjiuwen==0.1.20.post1`
+## 复现环境
+
+- `openjiuwen==0.1.20.post1`（且 `develop@0.1.23` 的 `ability_manager.py` 行为一致）
 - Python 3.12
 
-## Steps to reproduce
+## 复现步骤
 
-Run the standalone script:
+在仓库根目录运行，实测输出见 [VERIFIED_OUTPUT.txt](VERIFIED_OUTPUT.txt)。
 
 ```bash
 python ecosystem/upstream_contributions/03-agent-rail-after-tool-call-msg-sync/repro.py
 ```
 
-The script registers a real `ReActAgent` + `LocalFunction` tool whose result
-contains a private field, plugs in a scripted model that records every tool
-message it receives on the next turn, and installs two custom `AgentRail`
-subclasses:
+脚本使用真实的 `ReActAgent` + `LocalFunction` 工具（返回包含 `PRIVATE_BODY_SHOULD_NOT_REACH_MODEL` 的字典）以及记录模型所见 tool message 的桩模型，对比两个 `AgentRail` 实现：
 
-- `ResultOnlyRewriteRail`: rewrites `ctx.inputs.tool_result` only;
-- `BothRewriteRail`: rewrites `ctx.inputs.tool_result` and
-  `ctx.inputs.tool_msg.content`.
+- `ResultOnlyRewriteRail`：仅改写 `ctx.inputs.tool_result`；
+- `BothRewriteRail`：同时改写 `ctx.inputs.tool_result` 与 `ctx.inputs.tool_msg.content`。
 
-## Actual result
+## 实际结果
 
-- With `ResultOnlyRewriteRail`, the second model call still receives a tool
-  message containing the original private payload (`PRIVATE_BODY_SHOULD_NOT_REACH_MODEL`
-  / `content_text`), even though `ctx.inputs.tool_result` was rewritten during
-  `after_tool_call`.
-- With `BothRewriteRail`, the model receives the sanitized content as intended.
+- 使用 `ResultOnlyRewriteRail` 时，虽然钩子内 `ctx.inputs.tool_result` 已被替换为脱敏结果，但模型收到的 `tool` 消息仍包含原始隐私内容 `PRIVATE_BODY_SHOULD_NOT_REACH_MODEL`（`secret_reached_model: true`）；
+- 使用 `BothRewriteRail` 时，模型仅收到脱敏后的 `{"ok": true}`（`secret_reached_model: false`）。
 
-## Expected result
+## 期望结果
 
-Option A (recommended): after `after_tool_call` rails run, if a rail changed
-`ctx.inputs.tool_result` but did not explicitly replace `tool_msg`, the runtime
-should re-render `tool_msg.content` from the `ToolOutput` / rewritten
-`tool_result` using the same `str(result)` default it used before hooks (or
-expose both views consistently).
+- **方案 A（推荐）：** 在 `AFTER_TOOL_CALL` 钩子链结束后，若 `inputs.tool_result` 被 Rail 替换而 `inputs.tool_msg` 仍是原始对象，运行时应根据改写后的 `tool_result` 同步重新渲染 `tool_msg.content`（保持与钩子前一致的渲染规则）；或
+- **方案 B：** 在 `ToolCallInputs` 上提供显式辅助方法（如 `rewrite_tool_result(value, render=str)`）并在 `AgentRail.after_tool_call` 文档中明确说明 `tool_msg.content` 才是模型可见载荷。
 
-Option B: document explicitly that `after_tool_call` rails must mutate
-`ctx.inputs.tool_msg.content` and/or that mutating `tool_result` alone is not
-propagated to model context, and provide a helper on `ToolCallInputs`
-(e.g. `set_tool_result(value, render=str)`).
+## 影响与下游绕过方式
 
-## Impact
+- 只修改 `ctx.inputs.tool_result` 的脱敏/过滤 Rail 会在日志里看似生效，实际却未保护模型上下文。
+- 下游项目（如智迹闻伴读）目前在 `CompanionHarnessRail.after_tool_call` 中同时净化 `ctx.inputs.tool_result` 与 `ctx.inputs.tool_msg.content` 来规避此问题。
 
-- Safety / privacy rails that redact tool outputs via `ctx.inputs.tool_result`
-  appear to work on structured traces but silently fail to protect the model
-  context.
-- Downstream workaround: AuraTracer Companion's `CompanionHarnessRail.after_tool_call`
-  explicitly sanitizes both `ctx.inputs.tool_result` and
-  `ctx.inputs.tool_msg.content` (`src/auratracer_companion/rails.py`).
+> 我们将检查 `openJiuwen-ai/agent-core` 的 `develop` 分支中 `ability_manager.py` 的相关测试约定，并准备最小修复/辅助方法与单元测试 PR 并关联本 Issue。
+
+应用层实现见 `src/auratracer_companion/rails.py`。

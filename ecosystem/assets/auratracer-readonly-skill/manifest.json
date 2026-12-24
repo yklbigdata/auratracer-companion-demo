@@ -2,7 +2,7 @@
   "schema": "openjiuwen-agentic-hub-asset-v1",
   "asset_id": "auratracer-readonly-skill",
   "asset_type": "skill",
-  "name": "auratracer-readonly",
+  "name": "auratracer-readonly-skill",
   "display_name": "AuraTracer Read-Only Skill",
   "version": "1.0.0",
   "license": "Apache-2.0",

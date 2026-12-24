@@ -2,6 +2,7 @@
   "schema": "openjiuwen-agentic-hub-asset-v1",
   "asset_id": "news-verifier-critic-team",
   "asset_type": "expert_team",
+  "package_type": "agent_group",
   "subtype": "swarm_skill",
   "name": "news-verifier-critic-team",
   "display_name": "News Verifier + Critic Consensus Team",

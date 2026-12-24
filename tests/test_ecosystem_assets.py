@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import importlib.util
 import json
 import re
@@ -10,9 +11,11 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+from zipfile import ZipFile
 
 import httpx
 import pytest
+import yaml
 
 from auratracer_companion.server import create_app
 
@@ -99,6 +102,61 @@ def test_ecosystem_assets_manifests_and_examples():
         "old_fact_as_new",
         "syndicated_as_primary",
     }
+
+
+def test_agentichub_packages(tmp_path):
+    script = ROOT / "scripts/pack_agentichub_assets.py"
+    command = [sys.executable, str(script), "--output", str(tmp_path)]
+    subprocess.run([*command, "--validate-only"], check=True)
+    assert not list(tmp_path.iterdir())
+    result = subprocess.run(command, check=True, text=True, capture_output=True)
+    names = {"auratracer-readonly-skill", "auratracer-readonly-mcp", "news-verifier-critic-team"}
+    assert {path.name for path in tmp_path.iterdir()} == {f"{name}.zip" for name in names}
+    for name in names:
+        path = tmp_path / f"{name}.zip"
+        assert hashlib.sha256(path.read_bytes()).hexdigest() in result.stdout
+        with ZipFile(path) as archive:
+            assert archive.testzip() is None
+            assert all("__pycache__" not in file and not file.endswith(".pyc") for file in archive.namelist())
+            manifest = json.loads(archive.read("manifest.json"))
+            assert manifest["name"] == name
+            assert manifest["entrypoint"] in archive.namelist()
+            if name == "auratracer-readonly-mcp":
+                assert manifest["package_type"] == "mcp"
+                config = json.loads(archive.read("mcp.json"))["mcpServers"][name]
+                assert config["command"] == "python"
+                folder = tmp_path / name
+                archive.extractall(folder)
+                response = subprocess.run(
+                    [sys.executable, *config["args"]], cwd=folder, check=True,
+                    input='{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}\n',
+                    text=True, capture_output=True, timeout=30,
+                )
+                assert len(json.loads(response.stdout)["result"]["tools"]) == 4
+                continue
+            header = yaml.safe_load(archive.read("SKILL.md").decode().split("---", 2)[1])
+            assert header["name"] == name
+            assert re.fullmatch("[a-z][a-z0-9-]{0,63}", name)
+            if name == "news-verifier-critic-team":
+                assert manifest["package_type"] == "agent_group"
+                assert header["kind"] == "swarm-skill"
+                assert sorted(role["id"] for role in header["roles"]) == ["news-critic", "news-verifier"]
+                assert all(role["description"].strip() for role in header["roles"])
+
+
+def test_agentichub_rejects_unsafe_inputs(tmp_path, monkeypatch):
+    pack = _load_module("pack", ROOT / "scripts/pack_agentichub_assets.py")
+    markdown = (TEAM_PACK.parent / "SKILL.md").read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="角色"):
+        pack.validate_skill(pack.TEAM, markdown.replace("news-critic", "news-verifier"))
+    with pytest.raises(ValueError, match="正文键"):
+        json.loads('[{"content_text": null}]', object_pairs_hook=pack.check_keys)
+    monkeypatch.setattr(pack, "ASSETS", tmp_path)
+    folder = tmp_path / pack.SKILL
+    folder.mkdir()
+    (folder / "manifest.json").write_text(json.dumps({"api_key": "x" * 20}))
+    with pytest.raises(ValueError, match="疑含密钥"):
+        pack.collect(pack.SKILL)
 
 
 def test_readonly_mcp_stdio_jsonrpc_all_four_tools():

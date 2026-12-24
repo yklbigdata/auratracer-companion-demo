@@ -1,0 +1,54 @@
+# 智迹闻伴读复赛行动指南
+
+按 2026 年 12 月版《DEMO开发说明》排期，**硬截止 2026-12-27 24:00**。顶部横幅另注 2027-01-31，仍按 12 月 27 日倒排。
+
+本页是进度的单点真相。每次功能变更、PR 状态变化或压测完成后，由经办人直接更新对应行，写明日期、责任人、状态和可复核路径。待办只在取得实际证据后勾选。
+
+## 评分对照（满分 100 分）
+
+| 维度 | 分值 | 当前状态与核验动作 | 责任归属 |
+|---|---:|---|---|
+| Agent 创新与应用价值 | 30 | 已实现已读版本差分。按 [README](../README.md) 标记已读并对照新增、更正与已读排除项 | 产品与演示负责人 |
+| Agent 技术与系统设计 | 30 | 已实现逐句共识与拒答。核对 [架构](architecture.md)、[技术方案](technical_solution.md) 和下方稳定性记录 | 后端负责人 |
+| openJiuwen 生态使用 | 20 | 已接入工作流、记忆与离线评测。核对 [评测报告](eval_report.md) 和 `src/auratracer_companion/team.py` | Agent 开发负责人 |
+| openJiuwen 生态贡献 | 20 | 已反馈三项缺陷。核对 [贡献报告](../ecosystem/ecosystem_report.md) 与下方上游记录，跟进发布 | 生态负责人 |
+
+## 五类提交物
+
+最终 `DEMO-智迹闻队-智迹闻伴读.zip` 待生成。提交人须在用户解除视频和 PPT 暂停后核对以下五类材料，排除源码，确认压缩包 ≤ 500 MB。
+
+| 类别 | 证据路径 | 状态 | 责任归属 |
+|---|---|---|---|
+| 项目说明 | [README.md](../README.md) | 已有，提交前复核入口 | 项目负责人 |
+| 技术文档 | [docs/architecture.md](architecture.md)、[docs/technical_solution.md](technical_solution.md)、[docs/deployment.md](deployment.md) | 已有，按部署步骤复核 | 开发负责人 |
+| 生态报告 | [ecosystem/ecosystem_report.md](../ecosystem/ecosystem_report.md) | 已有，待补发布凭证 | 生态负责人 |
+| 演示视频 | `demo/demo_video.mp4` | 按用户要求暂缓生成 | 演示负责人 |
+| 答辩材料 | `presentation/defense.pptx` | 按用户要求暂缓生成 | 答辩负责人 |
+
+## 运行与稳定性
+
+以下为 2026-12-24 用户提供的部署和实测记录。运维负责人负责复核和回填。
+
+- [x] [演示站](http://139.9.140.104) 运行 `main@96da73a`，模型 `antdigital/ling-3.2-air`，缓存版本 `companion-shell-v9-2`，`source_bodies_included: false`。机会中心已修正为「复赛 / 总奖金 ¥38.5 万」。复核 `/health` 与首页。
+- [x] 16:41 CST，`POST http://139.9.140.104/api/companion/qa` 返回 HTTP 200（约 25s），`execution_mode=openjiuwen_live_llm`，`workflow_id=companion-qa-workflow`，`workflow_state=COMPLETED`。7 条有证据引用（grounded citations），2 条 Verifier/Critic 弃答（abstentions），0 个 `content_text` 键。测试账号已清理（HTTP 200）。
+- [x] 5 秒冒烟通过。140 请求，120 次 2xx，20 次预期故障注入 400，0 次 5xx，0 连接错误。`p50=64.04ms`，`p95=145.45ms`。复测入口为 `python scripts/soak_test.py --duration-seconds 5`。
+- [ ] 30 分钟连续稳定性压测：本机后台执行中，完成后回填 `soak_report_30m.json` 实测值。核对 [压测脚本](../scripts/soak_test.py) 的请求分布、错误数、延迟和 `passed`。
+
+普通 HTTP 站点不注册 Service Worker，HTTPS 或 localhost 可用。BYOK 仅保留在浏览器会话内存，演示后端暂不转发用户 BYOK Key 到 `/api/companion/qa`。
+
+## 上游贡献
+
+生态负责人于 2026-12-24 将三个 GitHub Issue 全部改写为中文，保持 GitCode 自动双向同步。各目录含 `ISSUE.md`、`repro.py`、`VERIFIED_OUTPUT.txt` 和 `PROPOSED_PATCH.md`。
+
+| 配对记录 | 本地证据 | `develop@0.1.23` 核查与下一步 |
+|---|---|---|
+| [GitHub #4366](https://github.com/openJiuwen-ai/agent-core/issues/4366) ↔ [GitCode #2937](https://gitcode.com/openJiuwen/agent-core/issues/2937) | [默认安装导入 openjiuwen.rsi 缺少 opentelemetry.exporter](../ecosystem/upstream_contributions/01-rsi-missing-opentelemetry-exporter/ISSUE.md) | `otlp_codec.py` 已重构，`runtime.py`、`telemetry_logs.py`、`exporters/langfuse.py` 仍在顶层导入 exporter，跟踪可选依赖风险 |
+| [GitHub #4367](https://github.com/openJiuwen-ai/agent-core/issues/4367) ↔ [GitCode #2938](https://gitcode.com/openJiuwen/agent-core/issues/2938) | [SimpleMemoryIndex 静默漏列非 24 字符 ID](../ecosystem/upstream_contributions/02-simple-memory-index-24char-id-silent-drop/ISSUE.md) | 仍存在，拟提交中文上游 PR，覆盖变长 ID 和旧索引 |
+| [GitHub #4368](https://github.com/openJiuwen-ai/agent-core/issues/4368) ↔ [GitCode #2939](https://gitcode.com/openJiuwen/agent-core/issues/2939) | [AgentRail.after_tool_call 仅改 tool_result 不同步 tool_msg.content](../ecosystem/upstream_contributions/03-agent-rail-after-tool-call-msg-sync/ISSUE.md) | 仍存在，拟提交中文上游 PR，验证模型实际收到的消息 |
+
+## 人工操作（用户登录浏览器完成）
+
+- [ ] 签署 [openJiuwen 个人 CLA](https://clasign.osinfra.cn/sign-cla/68ee0908765718ad08bab9ee/individual)，这是 `openJiuwen-ai/agent-core` 合并 PR 的前提。生态负责人在上表回填实际 PR 链接与状态。
+- [ ] 在 [Agentic Hub](https://agentichub.openjiuwen.com/) 上传 [三个资产](../ecosystem/assets/)，分别记录审核状态和上架链接。按 [官方指南](https://github.com/openJiuwen-ai/skillhub/blob/HEAD/marketplace/publish-guide.md)，Skill 选 `auratracer-readonly-skill` 目录，连接器和专家团选 `python scripts/pack_agentichub_assets.py` 输出到 `dist/agentichub/` 的对应 ZIP。若以 Swarm Skill 发布则选专家团目录。脚本只在本地校验、打包并打印上传命令。
+- [ ] 将 [技术实践草稿](../ecosystem/community_share_post.md) 发到 [GitCode 赛事讨论区 #830](https://gitcode.com/org/openJiuwen/discussions/830)，回填帖子链接。
+- [ ] 提交前由用户将 [yklbigdata/auratracer-companion-demo](https://github.com/yklbigdata/auratracer-companion-demo) 从 Private 切换为 Public，复核匿名访问。在解除暂停、备齐材料并检查最终 ZIP 后，前往 [华为云提交页](https://developer.huaweicloud.com/competition/information/1300000328/submission) 上传并保留回执。

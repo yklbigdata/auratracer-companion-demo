@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "auratracer-readonly-mcp": {
+      "command": "python",
+      "args": ["server.py", "--seed-path", "data/seed_events.json"]
+    }
+  }
+}
