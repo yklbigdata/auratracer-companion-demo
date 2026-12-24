@@ -210,10 +210,11 @@ v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与�
 │   └── web/                      # v9 双态 PWA 界面（无外部 CDN 依赖）
 ├── ecosystem/
 │   ├── ecosystem_report.md       # 生态资产与上游贡献总报告
-│   ├── assets/
+│   ├── reusable_kit/             # 公开通用套件的同源目录
+│   ├── assets/                   # 仅供本项目内部集成演示
 │   │   ├── auratracer-readonly-skill/      # Skill 资产
 │   │   ├── auratracer-readonly-mcp/        # stdio MCP 连接器（零第三方依赖）
-│   │   └── news-verifier-critic-team/      # 可复用 Expert Team + 10 案例夹具
+│   │   └── news-verifier-critic-team/      # 新闻核验专家团 + 10 案例夹具
 │   └── upstream_contributions/
 │       ├── 01-rsi-missing-opentelemetry-exporter/
 │       ├── 02-simple-memory-index-24char-id-silent-drop/
@@ -225,13 +226,11 @@ v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与�
 
 ## 八、openJiuwen 生态资产与上游贡献
 
-完整说明与调用示例见 [`ecosystem/ecosystem_report.md`](ecosystem/ecosystem_report.md)。
+独立公开套件 [openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit) 提供引用核验专家团、工具输出护栏和兼容性预检。Agentic Hub「个人中心 → Git 源 → 从 Git 仓库批量接入」填写 `https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能目录 `skills`。
 
-| 资产 | 类型 | 位置 | 状态 |
-|---|---|---|---|
-| AuraTracer Read-Only Skill | Agentic Hub Skill | `ecosystem/assets/auratracer-readonly-skill/` | `[待上架 / 仓库内附完整源码与验证脚本]` |
-| AuraTracer Read-Only MCP Connector | MCP Connector | `ecosystem/assets/auratracer-readonly-mcp/` | `[待上架 / 仓库内附完整源码与验证脚本]` |
-| News Verifier + Critic Expert Team | Expert Team / SwarmSkill | `ecosystem/assets/news-verifier-critic-team/` | `[待上架 / 仓库内附完整源码与验证脚本]` |
+通用套件源码见 [ecosystem/reusable_kit/](ecosystem/reusable_kit/)。[ecosystem/assets/](ecosystem/assets/) 仅供本项目内部集成演示。
+
+上游已提交两项中文修复。[PR #4369](https://github.com/openJiuwen-ai/agent-core/pull/4369) 修复记忆索引漏列，[PR #4370](https://github.com/openJiuwen-ai/agent-core/pull/4370) 修复工具消息同步。进展见[复赛行动指南](docs/demo_action_guide.md)。
 
 | 上游缺陷复现包（目标 `github.com/openJiuwen-ai/agent-core`） | 复现结果 |
 |---|---|
@@ -277,3 +276,4 @@ v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与�
 - 部署、环境变量与 30 分钟浸泡测试：[`docs/deployment.md`](docs/deployment.md)
 - D6 评测报告：[`docs/eval_report.md`](docs/eval_report.md)
 - 生态资产与上游贡献报告：[`ecosystem/ecosystem_report.md`](ecosystem/ecosystem_report.md)
+- [通用套件接入与验证](https://github.com/yklbigdata/openjiuwen-agent-kit) · [复赛行动指南与上游 PR 跟进](docs/demo_action_guide.md)
