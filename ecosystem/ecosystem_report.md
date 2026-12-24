@@ -1,6 +1,6 @@
 # openJiuwen 生态资产与上游贡献总报告（v9）
 
-[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）。离线验证 `pytest -v`：**58 passed**。
+[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（私有仓库，Apache-2.0）。
 
 v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与「信息来源 Sources」展示出处，每日简报上限 40 条。模型榜包含 30px 官方状态条与 720px 详情抽屉，机会 / CFP 中心支持导出 `.ics`，移动端底部面板保留 44px 触控目标。
 
@@ -41,229 +41,107 @@ D6 使用 `data/seed_events.json` 中 21 个真实公开事件（零 `content_te
 | 旧事实伪装新进展 | 无检测时「最新进展 + 已读事实」可进入最终答案 | Critic 剥离新进展词后做 token/数字覆盖检查，命中即 reject；10 案例夹具中 2 个旧闻案例全部拦截 | `ecosystem/assets/news-verifier-critic-team/` 夹具与 `test_verifier_critic_team_fixture_blocks_bad_claims` |
 | 来源角色诚实 | 无角色约束时转载/自动改写可被表述为「一手材料」 | 6 类 `SourceRole` + `CompanionHarnessRail.enforce_qa` 降级 + Critic 拒绝；夹具中 3 个角色漂白案例全部拦截 | `src/auratracer_companion/schema.py`、`rails.py`、`tests/test_rails_and_team.py::test_critic_rejects_syndicated_report_disguised_as_primary` |
 | 私有正文保护 | 若上游投影误带 `content_text` 可能泄漏到 HTTP/模型/工具结果 | 递归净化入口 + 出口 + Rail 钩子；`schema.py` 无 `content_text` 字段；夹具与测试断言 0 泄漏 | `tests/test_corpus_diff.py::test_seed_corpus_loading_and_public_safety`、`test_rail_r4_strips_private_content_text_from_tool_result_seen_by_model`、`test_readonly_mcp_stdio_jsonrpc_all_four_tools` |
-| 生态资产复用 | 每个新闻/RAG 智能体各自重写只读查询、MCP 接入、核验/挑刺逻辑 | 3 个可直接引用的 Agentic Hub 资产：只读 Skill（含 3 个端到端示例）、零依赖 MCP（4 工具）、可复用 Expert Team（10 案例夹具，8 拦截 / 2 通过） | `ecosystem/assets/`、`tests/test_ecosystem_assets.py` |
+| 项目内集成 | 需自行实现只读查询、MCP 接入、核验/挑刺逻辑 | 3 个内部集成示例：只读 Skill（含 3 个端到端示例）、零依赖 MCP（4 工具）、新闻核验专家团（10 案例夹具，8 拦截 / 2 通过） | `ecosystem/assets/`、`tests/test_ecosystem_assets.py` |
 | 上游贡献 | 使用 `openjiuwen 0.1.20.post1` 期间发现 3 个真实缺陷但无复现/补丁 | 3 个独立复现包（`ISSUE.md` + `repro.py` + `PROPOSED_PATCH.md` + `VERIFIED_OUTPUT.txt`），全部 `REPRODUCED: True` | `ecosystem/upstream_contributions/` |
-| 工程质量 | 无部署套件 / 无并发浸泡测试 / 无完整竞赛文档 | `Dockerfile` + `docker-compose.yml` + `.env.example` + `scripts/soak_test.py` + README/架构/技术方案/部署/本报告；测试总数 **58** | 根目录、`docs/`、`tests/test_ecosystem_assets.py` |
+| 工程质量 | 无部署套件 / 无并发浸泡测试 / 无完整竞赛文档 | `Dockerfile` + `docker-compose.yml` + `.env.example` + `scripts/soak_test.py` + README/架构/技术方案/部署/本报告 | 根目录、`docs/`、`tests/test_ecosystem_assets.py` |
 
 ---
 
-## 三、三个可复用 Agentic Hub 生态资产
+## 三、可跨项目复用的通用生态资产（主力贡献）
 
-> 以下资产均采用 **Apache-2.0** 许可，`manifest.json` 均含
-> `"publish_status": "待上架 / 仓库内附完整源码与验证脚本"`；Agentic Hub 线上地址待上架后补充。
+[openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit) 按 Apache-2.0 独立公开。首版仅含一次干净提交 [`7c3ce01`](https://github.com/yklbigdata/openjiuwen-agent-kit/commit/7c3ce0150c46fb50791b17b501f5134901717427)，共 24 个文件，其中 23 个与本仓 [ecosystem/reusable_kit/](reusable_kit/) 逐文件一致，另一个是 GitHub Actions 工作流。[CI 的 verify 任务](https://github.com/yklbigdata/openjiuwen-agent-kit/actions/runs/51566234032) 已通过，隔离测试 **32/32 passed**。公开版本文件扫描结果为密钥特征、邮箱、本机路径、符号链接、本项目耦合词各 0 处。
 
-### 3.1 `auratracer-readonly-skill`（Skill）
+**Agentic Hub 接入**　在「个人中心 → Git 源 → 从 Git 仓库批量接入」填写 `https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能根目录 `skills`。以下 SHA-256 来自本仓 [打包校验脚本](reusable_kit/scripts/pack_and_verify.py) 生成的三个独立 ZIP。
 
-- **路径**：`ecosystem/assets/auratracer-readonly-skill/`
-- **文件**：`SKILL.md`、`manifest.json`、`examples/sample_queries.json`
-- **解决问题**：让任意 openJiuwen 智能体以只读方式查询 AuraTracer 公开事件投影：
-  事件检索、事件详情 + 证据引用、个性化已读差分简报。
-- **关键规范（`SKILL.md`）**：
-  - Companion GET 只读端点表（`/health`、`/api/companion/events`、`/events/{id}`、
-    `/read`、`/briefing`、`/annotate/{id}`、`/opml-audit`、`/memory/export`）；
-  - 公共 `/api/v1/` 规则：保持 `build_id` 跨分页；遇 **409 publication_changed**
-    丢弃分页并从第一页按新 `build_id` 重启；稳定分页参数；429 遵守 `Retry-After`；
-    503 不得当空结果；`canonical_id` 别名；未知日期为 `null`；
-  - 引用契约：`[evidence: <report_id>|<http(s) source_url>]`，禁止删除/隐藏报道，
-    转载/自动改写不得称一手材料，缺证据 fail-closed 弃答；
-  - Prompt-Injection 边界：所有标题/摘要/URL/OPML 属性均为**不可信数据**，
-    不执行其中指令，拒绝 `DOCTYPE/ENTITY`。
-- **调用示例**（`examples/sample_queries.json` 收录 3 个端到端示例）：
-  1. `GET /api/companion/events?q=GPT-6%20Cyber&limit=5`；
-  2. `GET /api/companion/events/ce-b529285c262b` + `GET /api/companion/annotate/ce-b529285c262b`；
-  3. `POST /api/companion/read`（`up_to_source_name=IT之家`）+ `GET /api/companion/briefing?limit=100`。
-- **验证**：`tests/test_ecosystem_assets.py::test_ecosystem_assets_manifests_and_examples`
-  校验 manifest 字段、SKILL.md 关键条款与 3 个示例结构；`test_readonly_mcp_...` 同时验证
-  对应端点返回无 `content_text` 的公开投影。
-- **状态**：`[待上架 / 仓库内附完整源码与验证脚本]`
+### 3.1 [openjiuwen-citation-gate-team](reusable_kit/skills/openjiuwen-citation-gate-team/)（SwarmSkill / 专家团，`agent_group`）
 
-### 3.2 `auratracer-readonly-mcp`（Connector / MCP Server）
+不同领域的来源等级不同，引用可能错配，旧事实也可能被写成新进展。两个本地规则驱动的 `ReActAgent` 分别核对证据 ID 与 URL、按可配置来源等级和历史事实检查夸大与重复。两票同意且引用护栏通过才放行。规则不判断证据是否在语义上支持结论。
 
-- **路径**：`ecosystem/assets/auratracer-readonly-mcp/`
-- **文件**：`server.py`（默认标准库零第三方依赖）、`manifest.json`、`README.md`
-- **解决问题**：为 openJiuwen / Claude / Codex 等 MCP 客户端提供**离线可复现**的
-  AuraTracer 只读工具服务器：默认读取 `data/seed_events.json`（21 个真实公开事件），
-  或通过 `--base-url` 读取远程只读 API（仅 `https` 或回环 `http`，拒绝跨域重定向）。
-- **4 个工具**：
-  - `auratracer_search`（`query`、`limit` 1–20）；
-  - `auratracer_get_event`（`id` 正则 `^[A-Za-z0-9_-]{1,80}$`）；
-  - `auratracer_version_diff`（`event_id` + `up_to_report_id` / `up_to_source_name` / `seen_report_ids`）；
-  - `auratracer_opml_audit`（`opml_xml`、`window_days` 1–365、`min_sample` 1–1000）。
-- **安全限制**：递归剥离 `content_text` / `*_content_text` / `full_text` 等；
-  输入行 ≤ 64 KiB、工具结果 ≤ 512 KiB、响应 ≤ 2 MiB、OPML ≤ 1 MB；
-  拒绝 `DOCTYPE/ENTITY`；跨域 HTTP 重定向拒绝；JSON-RPC 协议错误分别返回
-  `-32700` / `-32601` / `isError:true`。
-- **调用示例**：
+[夹具测试](reusable_kit/tests/test_citation_gate_team.py) 覆盖软件发布说明、学术综述、企业知识库问答三个非新闻领域，共 24 条，每组放行 2 条、拦截 6 条，均符合预期。
 
-```bash
-python ecosystem/assets/auratracer-readonly-mcp/server.py --seed-path data/seed_events.json
-```
+ZIP SHA-256 `6938a785bfd1f70eb7e1cff65e7808e36a41c00ed267395749bc99a0e8b58640`
 
-```json
-{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}
-{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
-{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"auratracer_get_event","arguments":{"id":"ce-b529285c262b"}}}
-```
+### 3.2 [openjiuwen-tool-output-guard](reusable_kit/skills/openjiuwen-tool-output-guard/)（Plugin / 通用 `AgentRail`）
 
-- **验证结果**：`tests/test_ecosystem_assets.py::test_readonly_mcp_stdio_jsonrpc_all_four_tools`
-  以真实子进程 stdio 完成 `initialize` / `ping` / `tools/list`（4 工具）与 4 次 `tools/call`：
-  - `auratracer_search` 命中 `ce-b529285c262b`；
-  - `auratracer_get_event("ce-b529285c262b")` 返回 8 篇 reports、claims 与 primary_sources，
-    且递归断言 0 `content_text`；
-  - `auratracer_version_diff(up_to_source_name="IT之家")` 返回
-    `status="updated_since_read"`、`new_fact_count>=1`、`excluded_already_read_count>=1`；
-  - `auratracer_opml_audit(sample_feeds.opml)` 返回 `feed_count>=1`、`ithome.com` 指标、
-    `contract.min_sample=3`；非法 id 与未知工具均返回 `isError:true`。
-  - 另有 `test_mcp_server_remote_origin_and_sanitizer_guards` 验证非 https 远程源拒绝、
-    含凭据 URL 拒绝、递归净化正确。
-- **状态**：`[待上架 / 仓库内附完整源码与验证脚本]`
+工具返回值可能夹带敏感字段，单改返回值还可能留下模型可见的旧消息。护栏可直接注册到普通 `ReActAgent`，零 `harness` 依赖。它递归剥离敏感键、按正则脱敏，在 `after_tool_call` 同步改写 `tool_result` 和 `tool_msg.content`，支持不可信内容边界和按字节截断。
 
-### 3.3 `news-verifier-critic-team`（Expert Team / SwarmSkill）
+[工具往返测试](reusable_kit/tests/test_tool_output_guard.py) 验证第二轮模型输入与审计记录均未出现模拟敏感值，安全文本保留，脱敏和截断标记可见。
 
-- **路径**：`ecosystem/assets/news-verifier-critic-team/`
-- **文件**：`verifier_critic_pack.py`、`manifest.json`、`README.md`、`SKILL.md`、
-  `fixtures/consensus_cases.json`
-- **导出 API**：`build_verifier_critic_team()`、`abuild_verifier_critic_team()`、
-  `run_fixture()`、`load_fixture()`、`deterministic_verify()`、
-  `deterministic_critic()`、`VerifierCriticTeam`。
-- **真实 openJiuwen 组成**：
-  - `ReActAgent` Verifier（AgentCard `news-verifier`，工具 `verify_citation`）；
-  - `ReActAgent` Critic（AgentCard `news-critic`，工具 `inspect_source_role`）；
-  - 两个 Agent 均注册真实 `CompanionHarnessRail`（R1–R4）；
-  - 严格二元共识门：`Verifier=accept AND Critic=accept AND Rail 通过`。
-- **调用示例**：
+ZIP SHA-256 `76ef96116e64381bc35fa299356d82f592fb4c1db7ed07d13436fcd03ae755e6`
 
-```python
-import sys
-sys.path.insert(0, "ecosystem/assets/news-verifier-critic-team")
-from verifier_critic_pack import build_verifier_critic_team, load_fixture
+### 3.3 [openjiuwen-compat-preflight](reusable_kit/skills/openjiuwen-compat-preflight/)（Skill + 零依赖诊断 CLI）
 
-team = build_verifier_critic_team()          # 内部 asyncio.run 注册真实 rails
-summary = team.evaluate_fixture(load_fixture())
-assert summary["all_passed"] and summary["case_count"] == 10
-```
+同一应用在不同依赖组合下可能出现导入或回读差异。CLI 仅用 Python 标准库启动，在独立子进程中探测实际行为并给出修复建议。[本机预检](reusable_kit/skills/openjiuwen-compat-preflight/compat_preflight.py) 使用 Python 3.12.12、openjiuwen 0.1.20.post1、opentelemetry-sdk 1.46.2。
 
-```bash
+| 探测项 | 状态 | 实测证据 |
+|---|---|---|
+| #4193 / #4366 | `fail` | 导入 `openjiuwen.rsi` 缺少 `opentelemetry.exporter` |
+| #4382 | `warn` | `LogExportResult=False` |
+| #4367 | `warn` | 24 字符 ID 回读 1 条，34 字符 ID 回读 0 条 |
+| #4368 | `warn` | `rewrite_tool_result=False`，仅改结果时消息未同步 |
+| `LongTermMemory.update_variables` | `warn` | 未注册变量写入失败 |
+
+ZIP SHA-256 `c9d093175dd0a6d9f7357dcc38cc2a662592acb989f7327cd2c4f60e16121b77`
+
+### 3.4 原项目内集成示例（降级说明，不作为社区通用资产上架）
+
+[ecosystem/assets/](assets/) 中的 `auratracer-readonly-skill` 和 `auratracer-readonly-mcp` 绑定伴读只读接口，`news-verifier-critic-team` 绑定新闻来源角色与已读事实规则。三者仅供内部演示与集成，原清单“待上架”为历史标记，不作为 Agentic Hub 跨项目通用贡献申报。
+
+## 四、上游社区贡献（中文 Issue 与修复 PR）
+
+三个中文 Issue 均有 GitCode 双向同步编号。各[复现目录](upstream_contributions/) 保留脚本、修复建议和 `VERIFIED_OUTPUT.txt`。
+
+| 中文 Issue | 复现与跟进 |
+|---|---|
+| [GitHub #4366](https://github.com/openJiuwen-ai/agent-core/issues/4366) ↔ [GitCode #2937](https://gitcode.com/openJiuwen/agent-core/issues/2937) | [默认安装导入 RSI 失败](upstream_contributions/01-rsi-missing-opentelemetry-exporter/)。据[核查评论](https://github.com/openJiuwen-ai/agent-core/issues/4366#issuecomment-8027292989)，`develop@3870f17` 的 6 处 `opentelemetry.exporter` 导入均已下沉到函数内，未重复提交 PR。 |
+| [GitHub #4367](https://github.com/openJiuwen-ai/agent-core/issues/4367) ↔ [GitCode #2938](https://gitcode.com/openJiuwen/agent-core/issues/2938) | [SimpleMemoryIndex 漏列非 24 字符 ID](upstream_contributions/02-simple-memory-index-24char-id-silent-drop/)。伴读使用固定 24 字符笔记 ID。 |
+| [GitHub #4368](https://github.com/openJiuwen-ai/agent-core/issues/4368) ↔ [GitCode #2939](https://gitcode.com/openJiuwen/agent-core/issues/2939) | [AgentRail.after_tool_call 单改结果未同步工具消息](upstream_contributions/03-agent-rail-after-tool-call-msg-sync/)。伴读同时净化返回值与模型可见消息。 |
+
+两项中文修复 PR 均已提交，已通过 CLA Assistant 签署协议，`license/cla=SUCCESS`。下表为[行动指南](../docs/demo_action_guide.md)记录的上游本地回归结果。
+
+| 修复 PR | 对应问题 | 审查修复 | 本地测试 |
+|---|---|---|---|
+| [#4369](https://github.com/openJiuwen-ai/agent-core/pull/4369) · `fcd7d18` | #4367 记忆索引 | 已处理 P2 | `68 passed` |
+| [#4370](https://github.com/openJiuwen-ai/agent-core/pull/4370) · `f507598` | #4368 工具消息同步 | 已处理 P2/P3 | `37 passed` |
+
+## 五、稳定性实测与复现命令
+
+### 5.1 30 分钟长稳压测
+
+据[部署记录](../docs/deployment.md)和[复赛行动指南](../docs/demo_action_guide.md)，2026-12-24 16:39:41–17:09:50 CST，`1800.0s`、`concurrency=4`，共 2,446 轮、34,244 次请求。
+
+- **客户端**记录 `ok_2xx=29,349`，预期故障注入 400 共 4,892 次，连接错误 0 次。`/sw.js`、`/health`、`/api/companion/memory` 各出现 1 次 502，均约 5.01s。含预期 400 的成功率为 99.991%。3 次 502 未满足 `unhandled_5xx == 0`，严格判定 **`passed=false`**。
+- **服务端**全程 `MainPID=418571`、`NRestarts=0`。nginx 压测窗口内记录 **0 次 5xx**，全天唯一 1 次 502 在 16:39:15 重启预热时出现，早于压测 26 秒。客户端三次 502 的具体原因尚未确认。
+
+### 5.2 伴读仓库根目录
+
+在已安装开发依赖的环境中执行。最后一条为上述线上压测命令。
+
+```sh
+pytest -q
+python ecosystem/upstream_contributions/01-rsi-missing-opentelemetry-exporter/repro.py
+python ecosystem/upstream_contributions/02-simple-memory-index-24char-id-silent-drop/repro.py
+python ecosystem/upstream_contributions/03-agent-rail-after-tool-call-msg-sync/repro.py
 python ecosystem/assets/news-verifier-critic-team/verifier_critic_pack.py
-```
-
-- **10 案例自包含夹具验证结果**（真实运行输出摘要）：
-  - `case_count=10`、`passed_cases=10`、`all_passed=true`；
-  - `accepted_total=2`（合法引用的一手新事实、诚实署名的公开报道证据），
-    `blocked_total=8`；
-  - `blocked_by = {"verifier": 3, "critic": 5, "rail": 0}`；
-  - 拦截类别覆盖：未引用/空引用、非法 URL 协议、未知 evidence id、旧事实伪装新进展
-    （「最新进展」与「此前已读」两种形式）、`syndicated` / `generated_rewrite` /
-    `unconfirmed` 冒充一手；
-  - `team.verifier_rail.rail_registered_on == "ReActAgent:news-verifier"`，
-    `team.critic_rail.rail_registered_on == "ReActAgent:news-critic"`。
-- **自动化验证**：`tests/test_ecosystem_assets.py::test_verifier_critic_team_fixture_blocks_bad_claims`。
-- **状态**：`[待上架 / 仓库内附完整源码与验证脚本]`
-
----
-
-## 四、三个已真实验证的上游 Issue 复现包
-
-> 目标仓库：`github.com/openJiuwen-ai/agent-core`（openJiuwen core）。
-> 每个目录包含可直接粘贴的 `ISSUE.md`、独立可运行的 `repro.py`、最小修复与回归测试建议
-> `PROPOSED_PATCH.md`、以及真实执行输出 `VERIFIED_OUTPUT.txt`。
-> 下列 Issue 已提交，建议补丁随复现包提供。
-
-### 4.1 `01-rsi-missing-opentelemetry-exporter/`
-
-- **缺陷**：`openjiuwen==0.1.20.post1` 中 `import openjiuwen.rsi` 因未声明的可选依赖
-  `opentelemetry.exporter` 抛 `ModuleNotFoundError`；包元数据仅把 exporter 放在
-  `extra == 'observability'` 下，`rsi` 却无条件导入 observability 栈。
-- **实测输出（`VERIFIED_OUTPUT.txt`）**：
-  - `openjiuwen version: 0.1.20.post1`；
-  - `declared dependency opentelemetry-exporter-otlp-proto-common: NOT DECLARED`；
-  - `grpc` / `http` exporter 均仅在 `extra == 'observability'` 下声明，未安装；
-  - `command: python -c "import openjiuwen.rsi"` → `returncode: 1`，
-    末行 `ModuleNotFoundError: No module named 'opentelemetry.exporter'`；
-  - `REPRODUCED: True`。
-- **建议补丁**：`otlp_codec.py` 延迟/守卫导入并给出可操作报错（推荐），或把 exporter
-  依赖移入默认依赖；附回归测试：干净环境 `import openjiuwen.rsi` 成功。
-- **下游影响记录**：`data/eval_report.json` 的 `upstream_notes`、`docs/eval_report.md`、
-  `src/auratracer_companion/evolving.py` 头部注释均如实说明未使用 `openjiuwen.rsi`。
-- **上游 Issue**：[#4366](https://github.com/openJiuwen-ai/agent-core/issues/4366)
-
-### 4.2 `02-simple-memory-index-24char-id-silent-drop/`
-
-- **缺陷**：`SimpleMemoryIndex._BYTE_NUM_PER_ID = 24`，`_append_id` 直接拼接 id，
-  `_parse_all_ids` 固定 24 字符切片；非 24 字符 ID 写入成功但 `list_memories`
-  解析出错误 key 并静默跳过；`LongTermMemory.get_user_mem_by_page` 走同一路径。
-- **实测输出（`VERIFIED_OUTPUT.txt`）**：
-  - `_BYTE_NUM_PER_ID: 24`；
-  - 24 字符 id：`list_memories(user-short) returned: 1 doc(s)`；
-  - 34 字符 id：`list_memories(user-long)  returned: 0 doc(s)`，
-    但 `get_by_id(user-long, long_id) found: True`；
-  - `tracking key raw value length: 34 (not a multiple of 24: True)`；
-  - `silent_drop_detected: True`、`REPRODUCED: True`。
-- **建议补丁**：用分隔符（`\x1f`）存储变长 ID 并兼容旧 24 字符定长格式，或在写入时
-  显式校验并报错；附往返读写与删除回归测试。
-- **下游适配**：`src/auratracer_companion/memory.py` 生成严格 24 字符笔记 ID
-  （`qa{digest[:22]}` / `mm{digest[:22]}`），测试
-  `tests/test_memory_persistence.py::test_cursor_and_qa_turn_persist_through_real_openjiuwen_long_term_memory`
-  验证持久化与检索。
-- **上游 Issue**：[#4367](https://github.com/openJiuwen-ai/agent-core/issues/4367)
-
-### 4.3 `03-agent-rail-after-tool-call-msg-sync/`
-
-- **缺陷**：`AbilityManager` 在 `AFTER_TOOL_CALL` Rails 执行前已由 `result` 构造
-  `ToolMessage`，且后续优先使用 `inputs.tool_msg`；Rails 只改
-  `ctx.inputs.tool_result` 不会同步更新 `ctx.inputs.tool_msg.content`，模型仍看到原始工具输出。
-- **实测输出（`VERIFIED_OUTPUT.txt`）**：
-  - `result_only_rewrite`：`captured_rewritten_tool_result` 已被替换为
-    `{"ok": true, "content_text": "[REDACTED]"}`，但
-    `model_tool_messages_seen` 仍为 `"{'ok': True, 'content_text': 'PRIVATE_BODY_SHOULD_NOT_REACH_MODEL'}"`，
-    `secret_reached_model: true`；
-  - `both_rewrite`：同时改写 `tool_msg.content` 后模型仅看到 `{"ok": true}`，
-    `secret_reached_model: false`；
-  - `result_only_rewrite_leaked_to_model: True`、`both_rewrite_protected_model: True`、
-    `REPRODUCED: True`。
-- **建议补丁**：`AbilityManager` 在 AFTER_TOOL_CALL 链结束后检测 `tool_result` 被替换而
-  `tool_msg` 未替换时自动重渲染 `tool_msg.content`（或提供 `ToolCallInputs.rewrite_tool_result`
-  并在文档明确 `tool_msg.content` 为模型可见载荷）；附回归测试验证模型上下文不含敏感字段。
-- **下游适配**：`src/auratracer_companion/rails.py :: CompanionHarnessRail.after_tool_call`
-  同时净化 `tool_result` 与 `tool_msg.content`，由
-  `tests/test_rails_and_team.py::test_rail_r4_strips_private_content_text_from_tool_result_seen_by_model`
-  验证。
-- **上游 Issue**：[#4368](https://github.com/openJiuwen-ai/agent-core/issues/4368)
-
----
-
-## 五、复现与验证命令清单
-
-```powershell
-# 1) 全量测试：58 个测试
-.\.venv\Scripts\python.exe -m pytest -v
-
-# 2) 运行 3 个上游复现脚本（输出应与各目录 VERIFIED_OUTPUT.txt 一致）
-.\.venv\Scripts\python.exe ecosystem\upstream_contributions\01-rsi-missing-opentelemetry-exporter\repro.py
-.\.venv\Scripts\python.exe ecosystem\upstream_contributions\02-simple-memory-index-24char-id-silent-drop\repro.py
-.\.venv\Scripts\python.exe ecosystem\upstream_contributions\03-agent-rail-after-tool-call-msg-sync\repro.py
-
-# 3) 运行可复用 Expert Team 10 案例夹具（all_passed=true，8 blocked / 2 accepted）
-.\.venv\Scripts\python.exe ecosystem\assets\news-verifier-critic-team\verifier_critic_pack.py
-
-# 4) 重新生成 D6 64 案例评测与 train-only 阈值调优报告
-.\.venv\Scripts\python.exe scripts\run_eval_rsi.py
-
-# 5) Docker 一键启动 + 5 秒并发冒烟（30 分钟浸泡见 docs/deployment.md）
+python scripts/run_eval_rsi.py
 docker compose up -d --build
-.\.venv\Scripts\python.exe scripts\soak_test.py --duration-seconds 5 --concurrency 2
+python scripts/soak_test.py --duration-seconds 5 --concurrency 2
+python scripts/soak_test.py --base-url http://139.9.140.104 --minutes 30 --concurrency 4
 ```
 
-线上浸泡命令：`python scripts/soak_test.py --base-url http://139.9.140.104 --minutes 30`。结果待本地执行后附上。
+### 5.3 独立套件
 
----
+在独立 Python 3.11+ 虚拟环境中进入公开仓根目录或本仓 `ecosystem/reusable_kit/`。预检命中 `fail` 时按设计返回退出码 1。
 
-## 六、合规与诚实声明
+```sh
+python -m pip install '.[agents]' pytest openjiuwen==0.1.20.post1
+python -B -m pytest tests -q
+python scripts/pack_and_verify.py --output ../kit-dist
+python skills/openjiuwen-compat-preflight/compat_preflight.py --json
+```
 
-- 浏览器在普通 HTTP 演示站 <http://139.9.140.104> 上不会注册 Service Worker。请在 HTTPS 或 localhost 下验证离线外壳，私有 API 始终走网络。
-- **无虚构指标**：所有指标引用 `data/eval_report.json`、真实测试断言或 `VERIFIED_OUTPUT.txt`；
-- **无私有正文 / 无密钥 / 无数据库入库**：不含 `content_text`、`MAAS_API_KEY` 或 `SUBQ_API_KEY` 实际值、
-  任何 `.db` 文件；`LICENSE` 为 Apache-2.0，所有资产与脚本同协议；
-- **框架调用真实**：openJiuwen 的 `ReActAgent`、`AgentRail`、`LocalFunction`、`Workflow`、
-  `LongTermMemory`、SQLite 抽象基类实现、`MetricEvaluator`、`Model` 均在仓库中有真实导入、
-  真实执行与自动化测试；唯一明确未导入的 `openjiuwen.rsi` 以复现包形式如实提交上游。
+## 六、验证范围与合规说明
+
+- 通用套件按 Apache-2.0 发布。Git 源接入、打包校验和隔离测试均不代表 Agentic Hub 已审核上架。上游 PR 的合并状态以对应页面为准。
+- 伴读评测使用公开事件投影，密钥通过运行环境提供。D6 调用 `openjiuwen.agent_evolving`，已发布版本的 RSI 导入问题由复现脚本单独验证。
+- 普通 HTTP 演示站 <http://139.9.140.104> 不注册 Service Worker。离线外壳需在 HTTPS 或 localhost 下验证，私有 API 始终走网络。
