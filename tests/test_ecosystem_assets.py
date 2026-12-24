@@ -49,7 +49,7 @@ def test_ecosystem_assets_manifests_and_examples():
     assert skill_manifest["asset_id"] == "auratracer-readonly-skill"
     assert skill_manifest["license"] == "Apache-2.0"
     assert skill_manifest["compatibility"]["openjiuwen"] == ">=0.1.20.post1"
-    assert "待发布" in skill_manifest["publish_status"]
+    assert "待上架" in skill_manifest["publish_status"]
     skill_md = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
     for needle in ("409", "build_id", "[evidence:", "content_text", "untrusted", "Retry-After"):
         assert needle in skill_md, f"SKILL.md missing {needle}"
@@ -246,7 +246,7 @@ def test_upstream_repros_complete_and_verified():
         "03-agent-rail-after-tool-call-msg-sync",
     ]
     outputs: dict[str, str] = {}
-    for name in folder_names:
+    for issue_number, name in enumerate(folder_names, start=4366):
         folder = UPSTREAM / name
         for filename in ("ISSUE.md", "repro.py", "PROPOSED_PATCH.md", "VERIFIED_OUTPUT.txt"):
             path = folder / filename
@@ -255,7 +255,7 @@ def test_upstream_repros_complete_and_verified():
         issue = (folder / "ISSUE.md").read_text(encoding="utf-8")
         patch = (folder / "PROPOSED_PATCH.md").read_text(encoding="utf-8")
         output = (folder / "VERIFIED_OUTPUT.txt").read_text(encoding="utf-8")
-        assert "待提交" in issue
+        assert f"https://github.com/openJiuwen-ai/agent-core/issues/{issue_number}" in issue
         assert "github.com/openJiuwen-ai/agent-core" in issue
         assert "```diff" in patch
         assert "REPRODUCED: True" in output
@@ -307,11 +307,12 @@ def test_docker_compose_env_and_docs_contract():
     assert "restart: unless-stopped" in compose
     assert "./data/runtime:/app/data/runtime" in compose
     assert "8000" in compose
-    for var in ("SUBQ_API_KEY", "COMPANION_MEMORY_DB", "COMPANION_SEED_PATH", "COMPANION_DATA_DIR"):
+    for var in ("MAAS_API_KEY", "SUBQ_API_KEY", "COMPANION_MEMORY_DB", "COMPANION_SEED_PATH", "COMPANION_DATA_DIR"):
         assert var in compose, f"compose missing {var}"
 
     env_example = (ROOT / ".env.example").read_text(encoding="utf-8")
-    assert re.search(r"^SUBQ_API_KEY=\s*$", env_example, re.M)
+    assert re.search(r"^MAAS_API_KEY=\s*$", env_example, re.M)
+    assert re.search(r"^# SUBQ_API_KEY=\s*$", env_example, re.M)
     assert "COMPANION_PORT=8000" in env_example
     assert "COMPANION_DATA_DIR=/app/data/runtime" in env_example
 
@@ -339,7 +340,7 @@ def test_docker_compose_env_and_docs_contract():
     for needle in (
         "0.9248", "0.6992", "0.7917", "64", "80", "LongTermMemory",
         "CompanionHarnessRail", "R1", "R4", "OPML", "MetricEvaluator",
-        "subq-savant-1.4", "fail-closed",
+        "ling-3.2-air", "subq-savant-1.4", "fail-closed",
     ):
         assert needle in technical, f"technical_solution missing {needle}"
 
@@ -359,7 +360,7 @@ def test_docker_compose_env_and_docs_contract():
         "opentelemetry.exporter",
         "SimpleMemoryIndex",
         "after_tool_call",
-        "待发布",
+        "待上架",
     ):
         assert needle in report, f"ecosystem_report missing {needle}"
     for folder in ("01-rsi-missing-opentelemetry-exporter", "02-simple-memory-index-24char-id-silent-drop", "03-agent-rail-after-tool-call-msg-sync"):

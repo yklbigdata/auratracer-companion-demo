@@ -1,4 +1,6 @@
-# 系统架构设计（AuraTracer Companion D7）
+# 系统架构设计（AuraTracer Companion v9）
+
+[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）。离线验证 `pytest -v`：**58 passed**。
 
 本文档描述「智迹闻·伴读」的三层架构、openJiuwen `0.1.20.post1` 工作流与 Rail 生命周期，
 以及面向 **2 vCPU / 2 GB RAM** ECS 的轻量部署拓扑。所有组件均可在仓库中定位到真实源码与测试。
@@ -27,7 +29,7 @@ flowchart TB
         TOOLS["tools.py :: build_companion_tools<br/>4 个真实 LocalFunction / ToolCard"]
         RAIL["rails.py :: CompanionHarnessRail(AgentRail)<br/>R1 保留报道 | R2 引用必填<br/>R3 最多3条标注 | R4 禁泄 content_text"]
         MEM["memory.py :: CompanionMemory<br/>LongTermMemory + SQLiteKVStore<br/>SQLiteVectorStore + SQLiteMessageStore"]
-        LLM["llm_config.py :: UsageLedgerModel(Model)<br/>SUBQ subq-savant-1.4（需 SUBQ_API_KEY）"]
+        LLM["llm_config.py :: UsageLedgerModel(Model)<br/>antdigital/ling-3.2-air（MAAS_API_KEY）"]
         TEAM --> WORKFLOW
         TEAM --> TOOLS
         TEAM --> RAIL
@@ -37,7 +39,7 @@ flowchart TB
 
     subgraph WEB["③ FastAPI 服务与可安装 PWA 层"]
         SERVER["server.py :: create_app()<br/>/health /api/companion/* 静态与 PWA 路由"]
-        UI["web/index.html + app.css + app.js<br/>四视图: 输入简报/阅读标注/事件追问/信源体检"]
+        UI["web/index.html + app.css + app.js<br/>v9_logic.js · 双态信息流/简报/标注/追问/全景/模型/机会/体检"]
         PWA["manifest.json + sw.js + icons/*.png<br/>私有 API 仅 network-only"]
         SERVER --> UI
         SERVER --> PWA
@@ -54,7 +56,7 @@ flowchart TB
 |---|---|---|---|
 | 公开语料与核验层 | `src/auratracer_companion/corpus.py`（`AuraTracerCorpus`、`sanitize_public_payload`）、`diff_engine.py`、`opml_audit.py`、`schema.py` | 只读加载公开事件投影；URL 规范化；逐句 claim 抽取；已读版本差分；OPML 30 天窗口审计；永不读取/返回 `content_text` | `tests/test_corpus_diff.py`(7)、`tests/test_opml_audit.py`(4) |
 | Agent 与记忆层 | `team.py`（`CompanionAgentSystem`）、`tools.py`（`build_companion_tools`）、`rails.py`（`CompanionHarnessRail`）、`memory.py`（`CompanionMemory`）、`llm_config.py` | 3 个真实 `ReActAgent` + `Workflow` 编排 + 4 个 `LocalFunction` 工具 + `AgentRail` 硬规则 + `LongTermMemory` 持久化；无密钥时问答 fail-closed | `tests/test_rails_and_team.py`(7)、`tests/test_memory_persistence.py`(3) |
-| 服务与 PWA 层 | `server.py`（`create_app`）、`web/index.html`、`web/app.js`、`web/manifest.json`、`web/sw.js`、`web/icons/*.png` | 提供 REST API、用户隔离（`X-Companion-User`）、静态前端与可安装 PWA；无外部 CDN 依赖 | `tests/test_api_server.py`(4)、`tests/test_web_pwa.py`(5) |
+| 服务与 PWA 层 | `server.py`（`create_app`）、`web/index.html`、`web/app.js`、`web/v9_logic.js`、`web/manifest.json`、`web/sw.js`、`web/icons/*.png` | 提供 REST API、用户隔离（`X-Companion-User`）、静态前端与可安装 PWA；无外部 CDN 依赖 | `tests/test_api_server.py`(4)、`tests/test_web_pwa.py`(6) |
 
 ## 2. openJiuwen Workflow 与 Rail 生命周期
 
@@ -71,7 +73,7 @@ sequenceDiagram
     participant RAIL as CompanionHarnessRail (R1-R4)
     participant TOOL as LocalFunction 工具 x4
     participant MEM as LongTermMemory (SQLite)
-    participant LLM as 模型 (SUBQ live 或 Scripted test)
+    participant LLM as 模型 (MaaS live 或 Scripted test)
 
     U->>API: GET /api/companion/events, /events/{id}
     API-->>U: 公开投影（claims/reports/event_versions，无 content_text）
@@ -176,7 +178,13 @@ flowchart TB
 - 测试 `tests/test_corpus_diff.py::test_seed_corpus_loading_and_public_safety`、
   `tests/test_memory_persistence.py`、`tests/test_ecosystem_assets.py` 均断言无 `content_text` 泄漏。
 
-## 4. 2 GB ECS 轻量部署拓扑
+## 4. v9 前端与部署
+
+v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与「信息来源 Sources」展示出处，每日简报上限 40 条。模型榜包含 30px 官方状态条与 720px 详情抽屉，机会 / CFP 中心支持导出 `.ics`，移动端底部面板保留 44px 触控目标。
+
+浏览器在普通 HTTP 演示站 <http://139.9.140.104> 上不会注册 Service Worker。请在 HTTPS 或 localhost 下验证离线外壳，私有 API 始终走网络。
+
+线上使用非 editable wheel，由 systemd 管理。下图为 2 GB ECS 的 Docker Compose 复现方案。
 
 ```mermaid
 flowchart TB
@@ -192,7 +200,8 @@ flowchart TB
 
     APP --> VOL
     APP --> HEALTH
-    APP -. "仅当 SUBQ_API_KEY 已配置" .-> SUBQ["https://api.subq.ai/v1<br/>model: subq-savant-1.4<br/>HTTPS 出站"]
+    APP -. "MAAS_API_KEY" .-> MAAS["https://maas-api.antdigital.com/v1<br/>ling-3.2-air"]
+    APP -. "备用 SUBQ_API_KEY" .-> SUBQ["https://api.subq.ai/v1<br/>model: subq-savant-1.4<br/>HTTPS 出站"]
 ```
 
 **轻量要点（均对应真实文件）：**
@@ -202,11 +211,15 @@ flowchart TB
   内置 `HEALTHCHECK` 探测 `/health`；`CMD` 固定 `--workers 1`。
 - `docker-compose.yml` 限制 `mem_limit: 1200m`、`restart: unless-stopped`，
   挂载 `./data/runtime:/app/data/runtime` 持久化 SQLite，注入
-  `SUBQ_API_KEY`、`COMPANION_DATA_DIR`、`COMPANION_MEMORY_DB`、`COMPANION_SEED_PATH`。
+  `MAAS_API_KEY`、`SUBQ_API_KEY`、`COMPANION_DATA_DIR`、`COMPANION_MEMORY_DB`、`COMPANION_SEED_PATH`。
 - 无 Milvus / Chroma / Redis / PostgreSQL 等外部服务：
   `memory.py` 以 `SQLiteKVStore`、`SQLiteVectorStore`、`SQLiteMessageStore`、`HashEmbedding`
   满足 `LongTermMemory` 的全部存储接口，单文件 SQLite（WAL + busy_timeout=15s）即可承载。
-- 单 uvicorn worker + asyncio 并发即可支撑多评委并发读写；
-  `scripts/soak_test.py` 提供并发与故障注入验证。
-- 未在纯 2 GB 环境中虚构实测 RSS 数值；`mem_limit: 1200m` 与单 worker 设计用于避免 OOM，
+- 单 worker 限制内存开销，容量需通过实际压力测试确认。
   如需更大模型并发可横向扩容或接入外部 LLM 网关。
+
+线上浸泡命令：`python scripts/soak_test.py --base-url http://139.9.140.104 --minutes 30`。结果待本地执行后附上。
+
+D6 使用 `data/seed_events.json` 中 21 个真实公开事件（零 `content_text` 字段）生成规则标注，直接调用 `openjiuwen.agent_evolving` 绕过 `openjiuwen.rsi` 缺少导出器依赖的问题。
+
+上游已提交 Issue：RSI 依赖 [#4366](https://github.com/openJiuwen-ai/agent-core/issues/4366)、记忆 ID 长度 [#4367](https://github.com/openJiuwen-ai/agent-core/issues/4367)、工具消息同步 [#4368](https://github.com/openJiuwen-ai/agent-core/issues/4368)。

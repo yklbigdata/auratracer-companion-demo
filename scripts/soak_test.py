@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Multi-judge concurrent stability & fault-injection soak test.
 
-Exercises every public Companion endpoint concurrently and injects faults that
+Exercises non-LLM Companion endpoints concurrently and injects faults that
 must return 4xx (never 5xx). Prints a JSON summary and exits non-zero when any
 unhandled 5xx, connection error or unexpected status is observed.
 
@@ -297,13 +297,15 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="AuraTracer Companion concurrent soak + fault injection test")
     parser.add_argument("--base-url", default=DEFAULT_BASE_URL)
-    parser.add_argument("--duration-seconds", type=float, default=30.0)
+    duration = parser.add_mutually_exclusive_group()
+    duration.add_argument("--duration-seconds", type=float, default=30.0)
+    duration.add_argument("--minutes", type=float, help="Soak duration in minutes")
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--user-prefix", default="soak")
     args = parser.parse_args(argv)
     summary = asyncio.run(run_soak(
         base_url=args.base_url,
-        duration_seconds=args.duration_seconds,
+        duration_seconds=args.minutes * 60 if args.minutes is not None else args.duration_seconds,
         concurrency=args.concurrency,
         user_prefix=args.user_prefix,
     ))

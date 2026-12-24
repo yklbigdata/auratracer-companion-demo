@@ -727,8 +727,8 @@ def create_app(
             raise HTTPException(
                 status_code=503,
                 detail=(
-                    "LLM_NOT_CONFIGURED: SUBQ_API_KEY is not set and no explicit test model "
-                    "was injected. Refusing to fabricate LLM output."
+                    "LLM_NOT_CONFIGURED: missing provider key (MAAS_API_KEY or legacy "
+                    "SUBQ_API_KEY) and no explicit test model was injected."
                 ),
             )
         try:

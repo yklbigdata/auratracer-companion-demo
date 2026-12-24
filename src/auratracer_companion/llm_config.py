@@ -1,11 +1,8 @@
-"""OpenAI-compatible SUBQ LLM configuration + offline test models.
+"""OpenAI-compatible LLM configuration + offline test models.
 
-Live route (requires ``SUBQ_API_KEY`` env var, never hardcoded):
-- model: ``subq/subq-savant-1.4``
-- base_url: ``https://api.subq.ai/v1``
-- reasoning_effort: ``low``
-- temperature: ``1``
-- max_tokens: ``16384``
+Live routes (automatic selection):
+- MAAS_API_KEY: antdigital/ling-3.2-air at https://maas-api.antdigital.com/v1
+- SUBQ_API_KEY: legacy fallback subq/subq-savant-1.4 at https://api.subq.ai/v1
 - isolated usage ledger: ``data/runtime/demo-usage.jsonl``
 
 Offline tests use real openJiuwen ``AssistantMessage`` / ``ToolCall`` objects
@@ -58,7 +55,7 @@ ANTDIGITAL_MAX_TOKENS = 4096
 
 
 class LLMNotConfiguredError(RuntimeError):
-    """Raised when a live LLM is requested without SUBQ_API_KEY."""
+    """Raised when a live LLM is requested without the selected provider's key."""
 
 
 @dataclass
@@ -171,7 +168,7 @@ def _usage_dict(usage: Any) -> dict[str, Any]:
 
 
 class UsageLedgerModel(Model):
-    """Real openJiuwen ``Model`` bound to SUBQ with isolated usage ledger."""
+    """Real openJiuwen ``Model`` bound to the configured provider with isolated usage ledger."""
 
     def __init__(self, config: LLMConfig):
         self.companion_config = config
@@ -235,11 +232,11 @@ def build_subq_model(
     *,
     usage_ledger_path: str | Path | None = None,
 ) -> UsageLedgerModel:
-    """Build the live SUBQ model; fails loudly if SUBQ_API_KEY is absent."""
+    """Build the selected live model, requiring its provider key."""
     config = config or load_llm_config(usage_ledger_path=usage_ledger_path)
     if not config.api_key:
         raise LLMNotConfiguredError(
-            "SUBQ_API_KEY is not configured; set it to enable openjiuwen_live_llm Q&A"
+            "Set MAAS_API_KEY or legacy SUBQ_API_KEY to enable openjiuwen_live_llm Q&A"
         )
     if usage_ledger_path is not None:
         config.usage_ledger_path = str(usage_ledger_path)

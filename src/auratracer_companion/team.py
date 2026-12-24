@@ -249,7 +249,7 @@ class CompanionAgentSystem:
     ) -> tuple[ReActAgent, CompanionHarnessRail]:
         if self.model is None:
             raise LLMNotConfiguredError(
-                "No LLM configured. Set SUBQ_API_KEY for openjiuwen_live_llm, "
+                "No LLM configured. Set MAAS_API_KEY or legacy SUBQ_API_KEY for openjiuwen_live_llm, "
                 "or inject an openJiuwen test model explicitly."
             )
         card = AgentCard(id=agent_id, name=name, description=description)
@@ -271,7 +271,7 @@ class CompanionAgentSystem:
             return
         if self.model is None:
             raise LLMNotConfiguredError(
-                "SUBQ_API_KEY is not configured; refusing to fabricate LLM output"
+                "Missing provider key (MAAS_API_KEY or legacy SUBQ_API_KEY); refusing to fabricate LLM output"
             )
         self.reader_tools = build_companion_tools(self.corpus, self.memory, thresholds=self.thresholds)
         self.verifier_tools = build_companion_tools(self.corpus, self.memory, thresholds=self.thresholds)
