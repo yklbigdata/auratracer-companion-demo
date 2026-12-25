@@ -9,7 +9,7 @@
 ## 上游说明（如实记录）
 
 - 直接使用真实 `openjiuwen.agent_evolving.evaluator.evaluator.MetricEvaluator`、`Case`、`Metric` 子类完成离线评测与阈值调优。
-- `openjiuwen==0.1.20.post1` 中的 `openjiuwen.rsi` 存在未声明的可选依赖 `opentelemetry.exporter`，直接导入会报 `ModuleNotFoundError`（本项目记录为上游 issue #1），未伪造执行轨迹。
+- `openjiuwen==0.1.20.post1` 中的 `openjiuwen.rsi` 存在未声明的可选依赖 `opentelemetry.exporter`，直接导入会报 `ModuleNotFoundError`（已提交上游 Issue [GitHub #4366](https://github.com/openJiuwen-ai/agent-core/issues/4366) / [#4193](https://github.com/openJiuwen-ai/agent-core/issues/4193)），未伪造执行轨迹。
 
 ## 指标定义
 - **match_accuracy**：probe URL/title resolves to expected event id (or null)
@@ -55,5 +55,5 @@
 - 标注规则：{"new_fact": "Probe is a post-cursor claim from a report published after the read cursor that is not a duplicate of any already-read claim and does not use explicit correction/official-update wording.", "duplicate": "Either (a) a post-cursor claim whose wording closely restates an already-read claim (best similarity pair for that event), or (b) a claim belonging to an already-read report. It must not be surfaced as new progress.", "correction": "A post-cursor claim that explicitly corrects/revises earlier reporting, or an official/formal announcement (官方/正式/定档/公布/披露/宣布) with numeric/date detail that supersedes earlier speculative reporting in the read cursor.", "match_negative": "An unrelated URL + unrelated generic English title that belongs to no event in the corpus; expected_event_id is null."}
 - Labels are rules-based annotations over real public reports, not human double-blind labels; each case carries provenance so disputes can be audited.
 - Correction labels cover explicit correction wording and formal official updates present in the seed events; only a subset of events contain them.
-- openjiuwen.rsi is not importable in 0.1.20.post1 due to an undeclared opentelemetry.exporter dependency (upstream issue #1); MetricEvaluator / Case / Metric from openjiuwen.agent_evolving are used directly instead.
+- openjiuwen.rsi is not importable in 0.1.20.post1 due to an undeclared opentelemetry.exporter dependency (GitHub #4193 / #4366); MetricEvaluator / Case / Metric from openjiuwen.agent_evolving are used directly instead.
 

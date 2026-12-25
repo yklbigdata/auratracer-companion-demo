@@ -1,6 +1,6 @@
 # 系统架构设计（AuraTracer Companion v9）
 
-[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）。离线验证 `pytest -v`：**58 passed**。
+[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）。离线验证 `pytest -v`：**60 passed**。
 
 本文档描述「智迹闻·伴读」的三层架构、openJiuwen `0.1.20.post1` 工作流与 Rail 生命周期，
 以及面向 **2 vCPU / 2 GB RAM** ECS 的轻量部署拓扑。所有组件均可在仓库中定位到真实源码与测试。
@@ -29,7 +29,7 @@ flowchart TB
         TOOLS["tools.py :: build_companion_tools<br/>4 个真实 LocalFunction / ToolCard"]
         RAIL["rails.py :: CompanionHarnessRail(AgentRail)<br/>R1 保留报道 | R2 引用必填<br/>R3 最多3条标注 | R4 禁泄 content_text"]
         MEM["memory.py :: CompanionMemory<br/>LongTermMemory + SQLiteKVStore<br/>SQLiteVectorStore + SQLiteMessageStore"]
-        LLM["llm_config.py :: UsageLedgerModel(Model)<br/>antdigital/ling-3.2-air（MAAS_API_KEY）"]
+        LLM["llm_config.py :: UsageLedgerModel(Model)<br/>provider=antdigital, model=ling-3.2-air（MAAS_API_KEY）"]
         TEAM --> WORKFLOW
         TEAM --> TOOLS
         TEAM --> RAIL
@@ -218,8 +218,8 @@ flowchart TB
 - 单 worker 限制内存开销，容量需通过实际压力测试确认。
   如需更大模型并发可横向扩容或接入外部 LLM 网关。
 
-线上浸泡命令：`python scripts/soak_test.py --base-url http://139.9.140.104 --minutes 30`。结果待本地执行后附上。
+线上 30 分钟压测（2026-12-24，`1800.0s`、`concurrency=4`、`34,244` 请求）已完成：客户端 `ok_2xx=29,349`、`4,892` 预期故障注入 `400`、`3` 次 `502`（均约 `5.01s`，`99.991%`，严格门禁 `passed=false`）；压测窗口内服务端 nginx 未见 5xx（`MainPID=418571`、`NRestarts=0`），详见 [docs/deployment.md](deployment.md)。
 
-D6 使用 `data/seed_events.json` 中 21 个真实公开事件（零 `content_text` 字段）生成规则标注，直接调用 `openjiuwen.agent_evolving` 绕过 `openjiuwen.rsi` 缺少导出器依赖的问题。
+D6 使用 `data/seed_events.json` 中 21 个真实公开事件（不含 `content_text` 正文键或正文值，仅保留字段名审计元数据）生成规则标注，直接调用 `openjiuwen.agent_evolving` 绕过 `openjiuwen.rsi` 缺少导出器依赖的问题。
 
 上游已提交 Issue：RSI 依赖 [#4366](https://github.com/openJiuwen-ai/agent-core/issues/4366)、记忆 ID 长度 [#4367](https://github.com/openJiuwen-ai/agent-core/issues/4367)、工具消息同步 [#4368](https://github.com/openJiuwen-ai/agent-core/issues/4368)。

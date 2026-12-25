@@ -1,6 +1,6 @@
 # 部署与运维手册（Docker Compose / 本地 Python / 浸泡测试）
 
-[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）。离线验证 `pytest -v`：**58 passed**。
+[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）。离线验证 `pytest -v`：**60 passed**。
 
 本手册面向 **2 vCPU / 2 GB RAM** 云主机（如华为云 ECS）与本地评委复现环境，
 所有命令与配置均与仓库中 `Dockerfile`、`docker-compose.yml`、`.env.example`、
@@ -175,7 +175,7 @@ uvicorn auratracer_companion.server:create_app --factory --host 127.0.0.1 --port
 线上 30 分钟实测（2026-12-24 16:39:41–17:09:50 CST，`python scripts/soak_test.py --base-url http://139.9.140.104 --minutes 30 --concurrency 4`）：
 
 - **客户端汇总**：`1800.0s`、`2,446` 轮、`34,244` 请求，`ok_2xx=29,349`、`client_4xx=4,892`（均为预期故障注入 400）、`connection_errors=0`、`unexpected_status=0`；客户端记录 `3` 次 `502`（`/sw.js`、`/health`、`/api/companion/memory` 各 1 次，均约 `5.01s`，成功率 `99.991%`），`mean=210.52ms`、`p50=69.93ms`、`p95=1090.73ms`、`max=5016.43ms`；`passed=false`（严格门禁要求客户端 `unhandled_5xx == 0`）。
-- **服务端取证**：`auratracer-companion.service` 全程 `MainPID=418571`、`NRestarts=0`（内存 `622 MiB / 1.7 GiB`，Swap `0 B`）；`/var/log/nginx/access.log` 与 `error.log` 在压测窗口内 **`0` 次 5xx**（当日唯一 1 次 `502` 为 `16:39:15` 重启预热窗口），证明客户端 3 次 `5.01s` `502` 未抵达服务端 nginx，属跨网链路/代理 5 秒超时。
+- **服务端取证**：`auratracer-companion.service` 全程 `MainPID=418571`、`NRestarts=0`（内存 `622 MiB / 1.7 GiB`，Swap `0 B`）；`/var/log/nginx/access.log` 与 `error.log` 在压测窗口内 **`0` 次 5xx**（当日唯一 1 次 `502` 为 `16:39:15` 重启预热窗口）。客户端 3 次 `5.01s` 的 `502` 未抵达服务端 nginx，具体网络/代理环节原因待查。
 
 ```powershell
 # 先启动本地或 Docker 服务后执行

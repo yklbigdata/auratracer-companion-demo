@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # AuraTracer Companion («伴读») production image — 2 vCPU / 2 GB RAM ECS ready.
-# Single uvicorn worker keeps RSS well under ~450 MB while async FastAPI
+# Single uvicorn worker keeps RSS bounded (live measured ~622-633 MiB on 1.7 GiB ECS) while async FastAPI
 # serves concurrent judges smoothly.
 FROM python:3.12-slim
 

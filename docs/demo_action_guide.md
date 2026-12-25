@@ -22,8 +22,8 @@
 | 项目说明 | [README.md](../README.md) | 已有，提交前复核入口 | 项目负责人 |
 | 技术文档 | [docs/architecture.md](architecture.md)、[docs/technical_solution.md](technical_solution.md)、[docs/deployment.md](deployment.md) | 已有，按部署步骤复核 | 开发负责人 |
 | 生态报告 | [ecosystem/ecosystem_report.md](../ecosystem/ecosystem_report.md) | 已有，待补发布凭证 | 生态负责人 |
-| 演示视频 | `demo/demo_video.mp4` | 按用户要求暂缓生成 | 演示负责人 |
-| 答辩材料 | `presentation/defense.pptx` | 按用户要求暂缓生成 | 答辩负责人 |
+| 演示视频 | `demo/demo_video.mp4` | 按用户要求暂缓生成（硬约束：1080P+、≤500 MB、含语音/字幕，主提交按较严口径 ≤3:00 兼容双页签） | 演示负责人 |
+| 答辩材料 | `presentation/defense.pptx` | 按用户要求暂缓生成（硬约束：10–25 页，目标 15–20 页） | 答辩负责人 |
 
 ## 运行与稳定性
 
@@ -32,9 +32,10 @@
 - [x] [演示站](http://139.9.140.104) 运行 `main@96da73a`，模型 `antdigital/ling-3.2-air`，缓存版本 `companion-shell-v9-2`，`source_bodies_included: false`。机会中心已修正为「复赛 / 总奖金 ¥38.5 万」。复核 `/health` 与首页。
 - [x] 16:41 CST，`POST http://139.9.140.104/api/companion/qa` 返回 HTTP 200（约 25s），`execution_mode=openjiuwen_live_llm`，`workflow_id=companion-qa-workflow`，`workflow_state=COMPLETED`。7 条有证据引用（grounded citations），2 条 Verifier/Critic 弃答（abstentions），0 个 `content_text` 键。测试账号已清理（HTTP 200）。
 - [x] 5 秒冒烟通过。140 请求，120 次 2xx，20 次预期故障注入 400，0 次 5xx，0 连接错误。`p50=64.04ms`，`p95=145.45ms`。复测入口为 `python scripts/soak_test.py --duration-seconds 5`。
+- [x] 2026-12-25 18:17 CST 复核 [演示站](http://139.9.140.104)：`ok: true`，`PID 418571`，`NRestarts=0`，持续稳定 **25.6h+**，内存 `633 MiB / 1.7 GiB`，Swap `0 B`。
 - [x] 30 分钟连续稳定性压测已完成（2026-12-24 16:39:41–17:09:50 CST，`concurrency=4`，`1800.0s`，`2,446` 轮，`34,244` 请求）：
   - **客户端实测（`soak_report_30m.json`）**：`29,349` 次 2xx、`4,892` 次预期故障注入 400（`malformed_opml` `2,446` + `missing_header` `2,446`）、`0` 连接错误、`0` 非预期状态；记录到 `3` 次 `502`（`/sw.js`、`/health`、`/api/companion/memory` 各 1 次，耗时均约 `5.01s`：`5008.87 / 5016.43 / 5007.73 ms`，成功率 `99.991%`），`mean=210.52ms`、`p50=69.93ms`、`p95=1090.73ms`、`max=5016.43ms`；因严格门禁要求客户端 `unhandled_5xx == 0`，报告 `passed=false`。
-  - **服务端取证（`huawei-demo` nginx + systemd）**：压测窗口内 `auratracer-companion.service` 维持同一 `MainPID=418571`、`NRestarts=0`（内存 `622 MiB / 1.7 GiB`，Swap `0 B`）；`/var/log/nginx/access.log`（当日共 `34,825` 请求）与 `error.log` 在压测窗口内记录 **`0` 次 5xx**（全天唯一 1 次 `502` 在 `16:39:15`，即压测启动前 26 秒的发布重启窗口），证明客户端 3 次 `5.01s` `502` 未抵达服务端 nginx，属跨网链路/代理 5 秒超时。
+  - **服务端取证（`huawei-demo` nginx + systemd）**：压测窗口内 `auratracer-companion.service` 维持同一 `MainPID=418571`、`NRestarts=0`（内存 `622 MiB / 1.7 GiB`，Swap `0 B`）；`/var/log/nginx/access.log`（当日共 `34,825` 请求）与 `error.log` 在压测窗口内记录 **`0` 次 5xx**（全天唯一 1 次 `502` 在 `16:39:15`，即压测启动前 26 秒的发布重启窗口）。客户端 3 次 `5.01s` 的 `502` 未抵达服务端 nginx，具体网络/代理环节原因待查。
 
 普通 HTTP 站点不注册 Service Worker，HTTPS 或 localhost 可用。BYOK 仅保留在浏览器会话内存，演示后端暂不转发用户 BYOK Key 到 `/api/companion/qa`。
 
@@ -52,7 +53,7 @@
 
 > 原 `ecosystem/assets/` 下 3 个旧资产（`auratracer-readonly-skill`、`auratracer-readonly-mcp`、`news-verifier-critic-team`）存在本项目耦合，**已降级为「仅供本项目内部集成，不作为 Agentic Hub 通用资产上架」**。
 
-独立公开仓（Apache-2.0，**`main@a2abf58`**，GitHub Actions `verify` **全绿**，47 文件 0 密钥 / 0 隐私 / 0 耦合词 / 0 符号链接，独立测试 **`49/49 passed`**）：**[yklbigdata/openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit)**
+独立公开仓（Apache-2.0，**`main@a2abf58`**，[verify 全绿](https://github.com/yklbigdata/openjiuwen-agent-kit/actions/runs/51571375220)，独立测试 **`49/49 passed`**）：**[yklbigdata/openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit)**。本仓 `ecosystem/reusable_kit/` 已镜像上述 6 项资产及配套源码、清单、夹具、文档、测试、脚本、套件 `LICENSE`、`.gitignore`（41 个文件，不含 `.git/`、`.github/`）。打包校验扫描这 41 个文件：项目专属词 0、符号链接 0、常见密钥特征 0，清单与技能头 6 项通过。根目录 `LICENSE` 已换为完整 Apache-2.0 正文（202 行），版权行为 `Copyright 2026 AuraTracer Team (智迹闻队)`，无 `[yyyy]` / `[name of copyright owner]` 占位符。
 
 | 通用资产 | 目录 / 类型 | 解决的跨项目问题 |
 |---|---|---|
@@ -66,10 +67,11 @@
 ## 人工操作（用户登录浏览器完成）
 
 - [x] 已用 `yklbigdata` 签署 **[CLA Assistant](https://cla-assistant.io/openJiuwen-ai/agent-core?pullRequest=4369)**，`#4369`、`#4370` 的 `license/cla=SUCCESS`（若同时参与 GitCode MR，可另签 [GitCode 个人 CLA](https://clasign.osinfra.cn/sign-cla/68ee0908765718ad08bab9ee/individual)）。
-- [ ] 在 [Agentic Hub](https://agentichub.openjiuwen.com/) → **个人中心 → Git 源 → 从 Git 仓库批量接入** 填入：
+- [x] 用户已确认在 [Agentic Hub](https://agentichub.openjiuwen.com/) 完成 **Git 源接入** 与 **3 个新插件 ZIP 上传**：
   - 仓库 URL（https）：`https://github.com/yklbigdata/openjiuwen-agent-kit.git`
   - 分支或 tag：`main`
   - 技能根目录：`skills`
-  - 点击「接入并同步」后记录审核状态与上架链接；如需将专家团/插件同步上架至「专家团 / 插件」页签，可使用 `scripts/pack_and_verify.py` 打出的对应 ZIP。
+  - 已上传 ZIP：`openjiuwen-memory-safe-plugin`、`openjiuwen-eval-holdout-plugin`、`openjiuwen-snapshot-paginator-plugin`
+  - 单品审核链接与状态：**待回填**（不编造 URL）
 - [ ] 将 [技术实践草稿](../ecosystem/community_share_post.md) 发到 [GitCode 赛事讨论区 #830](https://gitcode.com/org/openJiuwen/discussions/830)，回填帖子链接。
 - [ ] 提交前由用户将 [yklbigdata/auratracer-companion-demo](https://github.com/yklbigdata/auratracer-companion-demo) 从 Private 切换为 Public，复核匿名访问。在解除暂停、备齐材料并检查最终 ZIP 后，前往 [华为云提交页](https://developer.huaweicloud.com/competition/information/1300000328/submission) 上传并保留回执。

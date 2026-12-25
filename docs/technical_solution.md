@@ -1,6 +1,6 @@
 # 技术方案深度说明（AuraTracer Companion v9）
 
-[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）。离线验证 `pytest -v`：**58 passed**。
+[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）。离线验证 `pytest -v`：**60 passed**。
 
 本文逐项对应仓库真实实现与真实测试结果，说明「伴读」如何基于
 `openjiuwen==0.1.20.post1` 完成任务规划、记忆持久化、护栏、双人共识、
@@ -374,8 +374,9 @@ test tuned `suppressed_total=94`、`surfaced_total=222`。
   OPML 30 天审计、用户数据导出/删除、PWA 前端、Docker 单 worker 部署；
 - 真实 openJiuwen `ReActAgent` / `AgentRail` / `LocalFunction` / `Workflow` /
   `LongTermMemory` 抽象 / `MetricEvaluator` 集成（均由测试覆盖）；
-- D7 生态资产：只读 Skill、零依赖只读 MCP（4 工具）、可复用 Verifier+Critic Expert Team（10 案例夹具）；
-- 3 个上游缺陷可复现脚本 + 建议补丁 + 真实输出。
+- 内部集成示例（`ecosystem/assets/`，降级保留，不作为社区通用资产上架）：只读 Skill、零依赖只读 MCP（4 工具）、Verifier+Critic Expert Team（10 案例夹具）；
+- 跨项目通用生态资产（独立公开仓 [yklbigdata/openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit) `main@a2abf58`，CI 全绿，`49/49 passed`）：3 个 Skill/专家团 + 3 个通用 `agent-plugin` 插件（`openjiuwen-memory-safe-plugin`、`openjiuwen-eval-holdout-plugin`、`openjiuwen-snapshot-paginator-plugin`）；
+- 上游贡献：3 个中文 Issue（`#4366`–`#4368`，`status/ACCEPTED`）与 2 个中文修复 PR（`#4369`、`#4370`，`ci-successful`，待维护者合入）。
 
 v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与「信息来源 Sources」展示出处，每日简报上限 40 条。模型榜包含 30px 官方状态条与 720px 详情抽屉，机会 / CFP 中心支持导出 `.ics`，移动端底部面板保留 44px 触控目标。
 
@@ -396,14 +397,12 @@ v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与�
 - **上游已知问题**：`openjiuwen.rsi` 默认不可导入；`SimpleMemoryIndex` 对非 24 字符 id
   静默丢列表；`after_tool_call` 仅改 `tool_result` 不同步 `tool_msg`——均已提供复现包与补丁建议；
 - **评测为规则标注**：非人工双盲，test 仅 24 条。
-- 线上浸泡命令：`python scripts/soak_test.py --base-url http://139.9.140.104 --minutes 30`。结果待本地执行后附上。
+- 线上 30 分钟压测（2026-12-24，`1800.0s`、`concurrency=4`、`34,244` 请求）已完成：客户端 `ok_2xx=29,349`、`4,892` 预期故障注入 `400`、`3` 次 `502`（均约 `5.01s`，`99.991%`，严格门禁 `passed=false`）；压测窗口内服务端 nginx 未见 5xx（`MainPID=418571`、`NRestarts=0`），详见 [docs/deployment.md](deployment.md)。
 
 ### 7.3 2026-12-27 后路线图（计划，尚未实现）
 
-1. 跟踪已提交的 3 个上游 Issue（`openJiuwen-ai/agent-core`），上游修复后移除
-   `evolving.py` 与 `memory.py` 中的 workaround；
-2. 发布 3 个 Agentic Hub 生态资产并补充线上链接（当前标记
-   `[待上架 / 仓库内附完整源码与验证脚本]`）；
+1. 跟踪已提交的 3 个上游 Issue（`#4366`–`#4368`）与 2 个 PR（`#4369`、`#4370`，均 `ci-successful`），上游合入并发布后移除 `evolving.py` 与 `memory.py` 中的 workaround；
+2. 回填 [openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit) 6 项通用资产在 Agentic Hub 的单品审核状态与公开链接（Git 源与 3 个新插件 ZIP 已上传，旧 `ecosystem/assets/` 仅作内部示例保留）；
 3. 实现 Web Push（VAPID + Service Worker push 事件 + 增量简报通知）；
 4. 实现 Miniflux / RSS 连接器，将已读状态与 OPML 体检接入真实阅读器；
 5. 扩充人工双盲标注评测集并评估真实 MaaS 问答质量与用量成本；
