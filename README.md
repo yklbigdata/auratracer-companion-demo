@@ -6,6 +6,7 @@
 - **开源协议**：Apache-2.0（见根目录 `LICENSE`，所有生态资产同协议）
 - **核心依赖**：`openjiuwen==0.1.20.post1`（见 `pyproject.toml`）、FastAPI、uvicorn、httpx、Pydantic v2
 - **仓库**：[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）
+- **最终提交包**：按赛事方最新要求，提交 `.zip` 不含任何代码类文件，源码统一托管在 GitHub。
 - **在线 DEMO**：<http://139.9.140.104>（非 editable wheel + systemd），[Judge Quick-Tour](http://139.9.140.104/?tour=1)
 - **可复现验证**：`.venv\Scripts\python.exe -m pytest -v`（需 Node.js，详见[复赛行动指南](docs/demo_action_guide.md)）
 
@@ -159,7 +160,7 @@ v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与�
 来源：`data/eval_report.json`、`data/eval_dataset.json`、`docs/eval_report.md`，
 复现命令：`.venv\Scripts\python.exe scripts\run_eval_rsi.py`。
 
-- D6 使用 `data/seed_events.json` 中 21 个真实公开事件（零 `content_text` 字段）生成规则标注，直接调用 `openjiuwen.agent_evolving` 绕过 `openjiuwen.rsi` 缺少导出器依赖的问题。
+- D6 使用 `data/seed_events.json` 中 21 个真实公开事件（不含 `content_text` 正文键或正文值，仅保留字段名审计元数据）生成规则标注，直接调用 `openjiuwen.agent_evolving` 绕过 `openjiuwen.rsi` 缺少导出器依赖的问题。
 - 数据集：基于 `data/seed_events.json` 的 **21 个真实多源公开事件**构建 **64 条案例**
   （train 40 / held-out test 24；按 `event_id` 划分 13 / 8 个事件，事件重叠 0，`leakage_verified=true`）。
 - 评测器：真实 `openjiuwen.agent_evolving.evaluator.evaluator.MetricEvaluator.batch_evaluate`；
@@ -210,7 +211,7 @@ v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与�
 │   └── web/                      # v9 双态 PWA 界面（无外部 CDN 依赖）
 ├── ecosystem/
 │   ├── ecosystem_report.md       # 生态资产与上游贡献总报告
-│   ├── reusable_kit/             # 公开通用套件的同源目录
+│   ├── reusable_kit/             # 公开通用套件镜像（6 项资产，main@a2abf58）
 │   ├── assets/                   # 仅供本项目内部集成演示
 │   │   ├── auratracer-readonly-skill/      # Skill 资产
 │   │   ├── auratracer-readonly-mcp/        # stdio MCP 连接器（零第三方依赖）
@@ -226,11 +227,22 @@ v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与�
 
 ## 八、openJiuwen 生态资产与上游贡献
 
-独立公开套件 [openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit) 提供引用核验专家团、工具输出护栏和兼容性预检。Agentic Hub「个人中心 → Git 源 → 从 Git 仓库批量接入」填写 `https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能目录 `skills`。
+独立公开套件 [openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit)（`main@a2abf58`，[verify 全绿](https://github.com/yklbigdata/openjiuwen-agent-kit/actions/runs/51571375220)，隔离测试 **49/49 passed**）提供 6 项通用资产：3 个 Skill/专家团与 3 个 `agent-plugin`。
 
-通用套件源码见 [ecosystem/reusable_kit/](ecosystem/reusable_kit/)。[ecosystem/assets/](ecosystem/assets/) 仅供本项目内部集成演示。
+| 资产 | 位置 | 作用 |
+|---|---|---|
+| `openjiuwen-citation-gate-team` | `skills/` · SwarmSkill / 专家团 | 双 `ReActAgent` 逐句共识门禁，含 3 个非新闻领域夹具 |
+| `openjiuwen-tool-output-guard` | `skills/` · Skill / `AgentRail` | 脱敏工具输出，并同步 `tool_result` 与 `tool_msg.content` |
+| `openjiuwen-compat-preflight` | `skills/` · Skill + CLI | 探测 `#4193`/`#4366`、`#4382`、`#4367`、`#4368` 与 `update_variables` |
+| `openjiuwen-memory-safe-plugin` | `plugins/` · `agent-plugin` | 24 字符槽位映射（`#4367`）、按 `(user, scope)` 加锁（`#4109`）、变量补注册 |
+| `openjiuwen-eval-holdout-plugin` | `plugins/` · `agent-plugin` | 按组防泄漏切分，直接调用 `MetricEvaluator`（避开 `#4366`） |
+| `openjiuwen-snapshot-paginator-plugin` | `plugins/` · `agent-plugin` | 快照一致分页，处理 `409`/`429`/`503`，并限制 SSRF 与跨域重定向 |
 
-上游已提交两项中文修复。[PR #4369](https://github.com/openJiuwen-ai/agent-core/pull/4369) 修复记忆索引漏列，[PR #4370](https://github.com/openJiuwen-ai/agent-core/pull/4370) 修复工具消息同步。进展见[复赛行动指南](docs/demo_action_guide.md)。
+用户已确认 Agentic Hub Git 源接入（仓库 `https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能目录 `skills`），并已上传上述 3 个新插件 ZIP。单品审核链接与状态待回填。
+
+通用套件源码见 [ecosystem/reusable_kit/](ecosystem/reusable_kit/)。[ecosystem/assets/](ecosystem/assets/) 仅供本项目内部集成演示，不作为社区通用资产上架。
+
+上游修复 [PR #4369](https://github.com/openJiuwen-ai/agent-core/pull/4369)（`fcd7d18`）与 [PR #4370](https://github.com/openJiuwen-ai/agent-core/pull/4370)（`f507598`）均为 **`ci-successful`**，待维护者合入。进展见[复赛行动指南](docs/demo_action_guide.md)。
 
 | 上游缺陷复现包（目标 `github.com/openJiuwen-ai/agent-core`） | 复现结果 |
 |---|---|

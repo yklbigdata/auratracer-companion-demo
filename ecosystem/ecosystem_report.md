@@ -4,7 +4,7 @@
 
 v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与「信息来源 Sources」展示出处，每日简报上限 40 条。模型榜包含 30px 官方状态条与 720px 详情抽屉，机会 / CFP 中心支持导出 `.ics`，移动端底部面板保留 44px 触控目标。
 
-D6 使用 `data/seed_events.json` 中 21 个真实公开事件（零 `content_text` 字段）生成规则标注，直接调用 `openjiuwen.agent_evolving` 绕过 `openjiuwen.rsi` 缺少导出器依赖的问题。
+D6 使用 `data/seed_events.json` 中 21 个真实公开事件（不含 `content_text` 正文键或正文值，仅保留字段名审计元数据）生成规则标注，直接调用 `openjiuwen.agent_evolving` 绕过 `openjiuwen.rsi` 缺少导出器依赖的问题。
 
 ---
 
@@ -49,27 +49,31 @@ D6 使用 `data/seed_events.json` 中 21 个真实公开事件（零 `content_te
 
 ## 三、可跨项目复用的通用生态资产（主力贡献）
 
-[openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit) 按 Apache-2.0 独立公开。首版仅含一次干净提交 [`7c3ce01`](https://github.com/yklbigdata/openjiuwen-agent-kit/commit/7c3ce0150c46fb50791b17b501f5134901717427)，共 24 个文件，其中 23 个与本仓 [ecosystem/reusable_kit/](reusable_kit/) 逐文件一致，另一个是 GitHub Actions 工作流。[CI 的 verify 任务](https://github.com/yklbigdata/openjiuwen-agent-kit/actions/runs/51566234032) 已通过，隔离测试 **32/32 passed**。公开版本文件扫描结果为密钥特征、邮箱、本机路径、符号链接、本项目耦合词各 0 处。
+[openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit) 按 Apache-2.0 独立公开，当前为 `main@a2abf58`。[CI 的 verify 任务](https://github.com/yklbigdata/openjiuwen-agent-kit/actions/runs/51571375220) 已通过。本仓 [ecosystem/reusable_kit/](reusable_kit/) 镜像该提交的源码、清单、夹具、文档、测试、脚本、`LICENSE` 与 `.gitignore`，不含 `.git/` 与 `.github/`。
 
-**Agentic Hub 接入**　在「个人中心 → Git 源 → 从 Git 仓库批量接入」填写 `https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能根目录 `skills`。以下 SHA-256 来自本仓 [打包校验脚本](reusable_kit/scripts/pack_and_verify.py) 生成的三个独立 ZIP。
+在 `ecosystem/reusable_kit/` 清空 `PYTHONPATH` 后执行 `pytest -v tests`，结果为 **49/49 passed**。
 
-### 3.1 [openjiuwen-citation-gate-team](reusable_kit/skills/openjiuwen-citation-gate-team/)（SwarmSkill / 专家团，`agent_group`）
+[打包校验脚本](reusable_kit/scripts/pack_and_verify.py) 扫描 41 个文件，结果为项目专属词 0、符号链接 0、常见密钥特征 0，清单与技能头通过 6 项。以下 SHA-256 来自该脚本生成的 6 个 ZIP。
+
+**Agentic Hub**　用户已确认完成 Git 源接入：`https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能根目录 `skills`。用户已确认上传 3 个新插件 ZIP：`openjiuwen-memory-safe-plugin`、`openjiuwen-eval-holdout-plugin`、`openjiuwen-snapshot-paginator-plugin`。单品审核链接与审核状态均为「待回填」。本文不编写审核 URL，也不把待回填记为已上架。
+
+### 3.1 [openjiuwen-citation-gate-team](reusable_kit/skills/openjiuwen-citation-gate-team/)（`skills/` · SwarmSkill / 专家团，`agent_group`）
 
 不同领域的来源等级不同，引用可能错配，旧事实也可能被写成新进展。两个本地规则驱动的 `ReActAgent` 分别核对证据 ID 与 URL、按可配置来源等级和历史事实检查夸大与重复。两票同意且引用护栏通过才放行。规则不判断证据是否在语义上支持结论。
 
 [夹具测试](reusable_kit/tests/test_citation_gate_team.py) 覆盖软件发布说明、学术综述、企业知识库问答三个非新闻领域，共 24 条，每组放行 2 条、拦截 6 条，均符合预期。
 
-ZIP SHA-256 `6938a785bfd1f70eb7e1cff65e7808e36a41c00ed267395749bc99a0e8b58640`
+ZIP SHA-256 `7d1f27bd2a30d0a8af116829851cb8432b0163cc6a32ff478f47c606be6667b7`
 
-### 3.2 [openjiuwen-tool-output-guard](reusable_kit/skills/openjiuwen-tool-output-guard/)（Plugin / 通用 `AgentRail`）
+### 3.2 [openjiuwen-tool-output-guard](reusable_kit/skills/openjiuwen-tool-output-guard/)（`skills/` · Skill / 通用 `AgentRail`）
 
 工具返回值可能夹带敏感字段，单改返回值还可能留下模型可见的旧消息。护栏可直接注册到普通 `ReActAgent`，零 `harness` 依赖。它递归剥离敏感键、按正则脱敏，在 `after_tool_call` 同步改写 `tool_result` 和 `tool_msg.content`，支持不可信内容边界和按字节截断。
 
 [工具往返测试](reusable_kit/tests/test_tool_output_guard.py) 验证第二轮模型输入与审计记录均未出现模拟敏感值，安全文本保留，脱敏和截断标记可见。
 
-ZIP SHA-256 `76ef96116e64381bc35fa299356d82f592fb4c1db7ed07d13436fcd03ae755e6`
+ZIP SHA-256 `f15af9b4f9fefc3b2670f3f1e8c692cdbccdd9a3cb89264b6430db1cf4d10153`
 
-### 3.3 [openjiuwen-compat-preflight](reusable_kit/skills/openjiuwen-compat-preflight/)（Skill + 零依赖诊断 CLI）
+### 3.3 [openjiuwen-compat-preflight](reusable_kit/skills/openjiuwen-compat-preflight/)（`skills/` · Skill + 零依赖诊断 CLI）
 
 同一应用在不同依赖组合下可能出现导入或回读差异。CLI 仅用 Python 标准库启动，在独立子进程中探测实际行为并给出修复建议。[本机预检](reusable_kit/skills/openjiuwen-compat-preflight/compat_preflight.py) 使用 Python 3.12.12、openjiuwen 0.1.20.post1、opentelemetry-sdk 1.46.2。
 
@@ -81,39 +85,67 @@ ZIP SHA-256 `76ef96116e64381bc35fa299356d82f592fb4c1db7ed07d13436fcd03ae755e6`
 | #4368 | `warn` | `rewrite_tool_result=False`，仅改结果时消息未同步 |
 | `LongTermMemory.update_variables` | `warn` | 未注册变量写入失败 |
 
-ZIP SHA-256 `c9d093175dd0a6d9f7357dcc38cc2a662592acb989f7327cd2c4f60e16121b77`
+ZIP SHA-256 `65cde366cf9a7e8fc816206ab9f5d52fc73f91120bb1969b7d3b0c16e15d87c5`
 
-### 3.4 原项目内集成示例（降级说明，不作为社区通用资产上架）
+### 3.4 [openjiuwen-memory-safe-plugin](reusable_kit/plugins/openjiuwen-memory-safe-plugin/)（`plugins/` · `agent-plugin`，`package_type: "plugin"`）
+
+`SimpleMemoryIndex` 会静默漏列非 24 字符 ID（`#4367`）。并发写入还可能覆盖同一追踪键（`#4109`）。插件用确定性 24 字符槽位映射保留原 ID，按 `(user, scope)` 加锁，并在 `update_variables` 前自动补注册缺失变量。
+
+[插件测试](reusable_kit/tests/test_memory_safe_plugin.py) 覆盖变长 ID 回读、并发写入零丢失，以及变量补注册。
+
+ZIP SHA-256 `d17d158230d724ae839cf2a3bb00469d20e967d026e7a257136a79da8444e2f7`
+
+### 3.5 [openjiuwen-eval-holdout-plugin](reusable_kit/plugins/openjiuwen-eval-holdout-plugin/)（`plugins/` · `agent-plugin`，`package_type: "plugin"`）
+
+插件直接调用 `openjiuwen.agent_evolving.MetricEvaluator`，避开默认安装导入 `openjiuwen.rsi` 缺少 `opentelemetry.exporter` 的问题（`#4193` / `#4366`）。它按组切分训练集与留出集，只在训练集搜索阈值。夹具为客服工单与企业文档两个非新闻领域。
+
+[插件测试](reusable_kit/tests/test_eval_holdout_plugin.py) 覆盖防泄漏切分、真实 `MetricEvaluator` 调用，以及阈值选择不可见留出集。
+
+ZIP SHA-256 `2c0f7089eb7cbd0b57fa965492707bfbfc3e68ec28b05af912c187d1898dbd80`
+
+### 3.6 [openjiuwen-snapshot-paginator-plugin](reusable_kit/plugins/openjiuwen-snapshot-paginator-plugin/)（`plugins/` · `agent-plugin`，`package_type: "plugin"`）
+
+插件面向 REST、知识库或搜索接口保持跨页快照。客户端携带 `build_id` / `If-Match` 与 `ETag`。收到 `409` 时重新开始分页，收到 `429` 时遵守 `Retry-After`，收到 `503` 时 fail-closed。它同时限制 SSRF、跨域重定向、响应体积和条目数。
+
+[插件测试](reusable_kit/tests/test_snapshot_paginator_plugin.py) 覆盖多页快照一致、`409` 重启、`429`/`503` 处理，以及 SSRF 与跨域重定向防护。
+
+ZIP SHA-256 `cbcf21f33988b459673cbe23260b84196ddc472fb9157cfd6fc21cc624b43018`
+
+### 3.7 原项目内集成示例（降级说明，不作为社区通用资产上架）
 
 [ecosystem/assets/](assets/) 中的 `auratracer-readonly-skill` 和 `auratracer-readonly-mcp` 绑定伴读只读接口，`news-verifier-critic-team` 绑定新闻来源角色与已读事实规则。三者仅供内部演示与集成，原清单“待上架”为历史标记，不作为 Agentic Hub 跨项目通用贡献申报。
 
 ## 四、上游社区贡献（中文 Issue 与修复 PR）
 
-三个中文 Issue 均有 GitCode 双向同步编号。各[复现目录](upstream_contributions/) 保留脚本、修复建议和 `VERIFIED_OUTPUT.txt`。
+三个中文 Issue 的当前标签均为 `status/ACCEPTED`，状态仍为 open。各 Issue 均有 GitCode 双向同步编号。各[复现目录](upstream_contributions/) 保留脚本、修复建议和 `VERIFIED_OUTPUT.txt`。
 
-| 中文 Issue | 复现与跟进 |
-|---|---|
-| [GitHub #4366](https://github.com/openJiuwen-ai/agent-core/issues/4366) ↔ [GitCode #2937](https://gitcode.com/openJiuwen/agent-core/issues/2937) | [默认安装导入 RSI 失败](upstream_contributions/01-rsi-missing-opentelemetry-exporter/)。据[核查评论](https://github.com/openJiuwen-ai/agent-core/issues/4366#issuecomment-8027292989)，`develop@3870f17` 的 6 处 `opentelemetry.exporter` 导入均已下沉到函数内，未重复提交 PR。 |
-| [GitHub #4367](https://github.com/openJiuwen-ai/agent-core/issues/4367) ↔ [GitCode #2938](https://gitcode.com/openJiuwen/agent-core/issues/2938) | [SimpleMemoryIndex 漏列非 24 字符 ID](upstream_contributions/02-simple-memory-index-24char-id-silent-drop/)。伴读使用固定 24 字符笔记 ID。 |
-| [GitHub #4368](https://github.com/openJiuwen-ai/agent-core/issues/4368) ↔ [GitCode #2939](https://gitcode.com/openJiuwen/agent-core/issues/2939) | [AgentRail.after_tool_call 单改结果未同步工具消息](upstream_contributions/03-agent-rail-after-tool-call-msg-sync/)。伴读同时净化返回值与模型可见消息。 |
+| 中文 Issue | 状态 | 复现与跟进 |
+|---|---|---|
+| [GitHub #4366](https://github.com/openJiuwen-ai/agent-core/issues/4366) ↔ [GitCode #2937](https://gitcode.com/openJiuwen/agent-core/issues/2937) | `status/ACCEPTED` | [默认安装导入 RSI 失败](upstream_contributions/01-rsi-missing-opentelemetry-exporter/)。据[核查评论](https://github.com/openJiuwen-ai/agent-core/issues/4366#issuecomment-8027292989)，`develop@3870f17` 的 6 处 `opentelemetry.exporter` 导入均已下沉到函数内，未重复提交 PR。 |
+| [GitHub #4367](https://github.com/openJiuwen-ai/agent-core/issues/4367) ↔ [GitCode #2938](https://gitcode.com/openJiuwen/agent-core/issues/2938) | `status/ACCEPTED` | [SimpleMemoryIndex 漏列非 24 字符 ID](upstream_contributions/02-simple-memory-index-24char-id-silent-drop/)。伴读使用固定 24 字符笔记 ID。修复见 PR `#4369`。 |
+| [GitHub #4368](https://github.com/openJiuwen-ai/agent-core/issues/4368) ↔ [GitCode #2939](https://gitcode.com/openJiuwen/agent-core/issues/2939) | `status/ACCEPTED` | [AgentRail.after_tool_call 单改结果未同步工具消息](upstream_contributions/03-agent-rail-after-tool-call-msg-sync/)。伴读同时净化返回值与模型可见消息。修复见 PR `#4370`。 |
 
-两项中文修复 PR 均已提交，已通过 CLA Assistant 签署协议，`license/cla=SUCCESS`。下表为[行动指南](../docs/demo_action_guide.md)记录的上游本地回归结果。
+两项中文修复 PR 的记录状态均为 **`ci-successful`**，当前仍为 open，待维护者合入。二者已通过 CLA Assistant 签署协议，`license/cla=SUCCESS`。下表保留[行动指南](../docs/demo_action_guide.md)记录的上游本地回归结果。
 
-| 修复 PR | 对应问题 | 审查修复 | 本地测试 |
-|---|---|---|---|
-| [#4369](https://github.com/openJiuwen-ai/agent-core/pull/4369) · `fcd7d18` | #4367 记忆索引 | 已处理 P2 | `68 passed` |
-| [#4370](https://github.com/openJiuwen-ai/agent-core/pull/4370) · `f507598` | #4368 工具消息同步 | 已处理 P2/P3 | `37 passed` |
+| 修复 PR | 对应问题 | CI | 审查修复 | 本地测试 |
+|---|---|---|---|---|
+| [#4369](https://github.com/openJiuwen-ai/agent-core/pull/4369) · `fcd7d18` | #4367 记忆索引 | `ci-successful`（待维护者合入） | 已处理 P2 | `68 passed` |
+| [#4370](https://github.com/openJiuwen-ai/agent-core/pull/4370) · `f507598` | #4368 工具消息同步 | `ci-successful`（待维护者合入） | 已处理 P2/P3 | `37 passed` |
 
 ## 五、稳定性实测与复现命令
 
-### 5.1 30 分钟长稳压测
+### 5.1 最新线上运行（2026-12-25 18:17 CST）
+
+[演示站](http://139.9.140.104) 返回 `ok: true`。进程为 `PID 418571`，`NRestarts=0`，持续稳定 **25.6h+**。内存 `633 MiB / 1.7 GiB`，Swap `0 B`。
+
+### 5.2 30 分钟长稳压测
 
 据[部署记录](../docs/deployment.md)和[复赛行动指南](../docs/demo_action_guide.md)，2026-12-24 16:39:41–17:09:50 CST，`1800.0s`、`concurrency=4`，共 2,446 轮、34,244 次请求。
 
 - **客户端**记录 `ok_2xx=29,349`，预期故障注入 400 共 4,892 次，连接错误 0 次。`/sw.js`、`/health`、`/api/companion/memory` 各出现 1 次 502，均约 5.01s。含预期 400 的成功率为 99.991%。3 次 502 未满足 `unhandled_5xx == 0`，严格判定 **`passed=false`**。
 - **服务端**全程 `MainPID=418571`、`NRestarts=0`。nginx 压测窗口内记录 **0 次 5xx**，全天唯一 1 次 502 在 16:39:15 重启预热时出现，早于压测 26 秒。客户端三次 502 的具体原因尚未确认。
 
-### 5.2 伴读仓库根目录
+### 5.3 伴读仓库根目录
 
 在已安装开发依赖的环境中执行。最后一条为上述线上压测命令。
 
@@ -129,7 +161,7 @@ python scripts/soak_test.py --duration-seconds 5 --concurrency 2
 python scripts/soak_test.py --base-url http://139.9.140.104 --minutes 30 --concurrency 4
 ```
 
-### 5.3 独立套件
+### 5.4 独立套件
 
 在独立 Python 3.11+ 虚拟环境中进入公开仓根目录或本仓 `ecosystem/reusable_kit/`。预检命中 `fail` 时按设计返回退出码 1。
 
@@ -140,8 +172,10 @@ python scripts/pack_and_verify.py --output ../kit-dist
 python skills/openjiuwen-compat-preflight/compat_preflight.py --json
 ```
 
+按赛事方最新要求，最终提交 `.zip` 不含任何代码类文件。源码统一托管在 GitHub：本仓与 [openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit)。
+
 ## 六、验证范围与合规说明
 
-- 通用套件按 Apache-2.0 发布。Git 源接入、打包校验和隔离测试均不代表 Agentic Hub 已审核上架。上游 PR 的合并状态以对应页面为准。
+- 通用套件按 Apache-2.0 发布。用户已确认完成 Agentic Hub Git 源接入（`main` / `skills`）和 3 个新插件 ZIP 上传。单品审核链接与状态待回填，不代表已审核上架。PR `#4369`、`#4370` 记录为 `ci-successful`，当前仍为 open，尚未合入。
 - 伴读评测使用公开事件投影，密钥通过运行环境提供。D6 调用 `openjiuwen.agent_evolving`，已发布版本的 RSI 导入问题由复现脚本单独验证。
 - 普通 HTTP 演示站 <http://139.9.140.104> 不注册 Service Worker。离线外壳需在 HTTPS 或 localhost 下验证，私有 API 始终走网络。
