@@ -135,31 +135,51 @@ def add_chrome(slide, section: str, title: str, page_num: int, total: int = 18):
 
 
 def add_bullets(slide, x, y, w, h, items: list[tuple[str, str]], *, size=13.5, gap=0.14):
+    import math as _math
+    # Estimate wrapped lines using visual width units (CJK ~1.0em, ASCII ~0.55em).
+    chars_per_line = max(8.0, ((w - 0.26) * 72.0) / float(size) * 0.92)
+    eff_size = float(size)
+    eff_gap = float(gap)
+    for _ in range(12):
+        cpl = max(8.0, ((w - 0.26) * 72.0) / eff_size * 0.92)
+        heights = []
+        for head, body in items:
+            units = sum(1.0 if ord(ch) > 127 else 0.55 for ch in (head + "：" + body))
+            lines = max(1, _math.ceil(units / cpl))
+            heights.append(max(0.34, lines * (eff_size * 1.24 / 72.0) + 0.03))
+        total_h = sum(heights) + eff_gap * max(0, len(items) - 1)
+        if total_h <= h:
+            break
+        if eff_gap > 0.09:
+            eff_gap = max(0.08, eff_gap - 0.03)
+        else:
+            eff_size = max(10.0, eff_size - 0.6)
+
     cur_y = y
-    for head, body in items:
-        dot = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(x), Inches(cur_y + 0.08), Inches(0.11), Inches(0.11))
+    for (head, body), item_h in zip(items, heights):
+        dot = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(x), Inches(cur_y + 0.09), Inches(0.11), Inches(0.11))
         dot.fill.solid()
         dot.fill.fore_color.rgb = COBALT
         dot.line.fill.background()
-        tb = slide.shapes.add_textbox(Inches(x + 0.22), Inches(cur_y), Inches(w - 0.22), Inches(0.75))
+        tb = slide.shapes.add_textbox(Inches(x + 0.22), Inches(cur_y), Inches(w - 0.22), Inches(item_h))
         tf = tb.text_frame
         tf.word_wrap = True
         tf.margin_left = tf.margin_top = tf.margin_right = tf.margin_bottom = Inches(0)
         p = tf.paragraphs[0]
-        p.line_spacing = 1.2
+        p.line_spacing = 1.18
         r1 = p.add_run()
         r1.text = head + "："
         r1.font.name = FONT
-        r1.font.size = Pt(size)
+        r1.font.size = Pt(eff_size)
         r1.font.bold = True
         r1.font.color.rgb = INK
         r2 = p.add_run()
         r2.text = body
         r2.font.name = FONT
-        r2.font.size = Pt(size)
+        r2.font.size = Pt(eff_size)
         r2.font.color.rgb = MUTED
-        est_lines = max(1, (len(head) + len(body) + 1) // max(18, int(w * 3.8)) + 1)
-        cur_y += max(0.38, est_lines * 0.26) + gap
+        cur_y += item_h + eff_gap
+
 
 
 def add_img_fit(slide, img_path: Path, x, y, max_w, max_h, *, caption: str | None = None, border=True):
