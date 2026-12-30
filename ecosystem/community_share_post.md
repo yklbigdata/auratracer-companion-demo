@@ -20,12 +20,12 @@
 
 我们把跨项目通用能力抽离成零业务耦合的独立公开仓库 **[yklbigdata/openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit)**（`main@a2abf58`，隔离测试 **49/49 passed**；3 个 Skill/专家团 + 3 个通用 `agent-plugin`，支持 Agentic Hub「Git 源」批量导入，`main` / `skills`）：
 
-- **`openjiuwen-citation-gate-team`**（SwarmSkill / 专家团）：纯 `openjiuwen` 双 `ReActAgent` 逐句共识门禁，可配置权威层级与已知事实集，内置软件发布说明、学术文献综述与企业知识库问答 3 领域夹具；
-- **`openjiuwen-tool-output-guard`**（Plugin / 通用 `AgentRail`）：零 `harness` 依赖挂普通 `ReActAgent`，覆盖嵌套 JSON 敏感键递归剥离、正则脱敏、`tool_result` + `tool_msg.content` 双写同步（防 `#4368`）、不可信内容边界标签与字节上限审计；
-- **`openjiuwen-compat-preflight`**（Skill + 零依赖 CLI）：一键探测 `#4193`/`#4366`、`#4382`（`LogExportResult`）、`#4367`、`#4368` 及 `LongTermMemory.update_variables` 兼容性；
-- **`openjiuwen-memory-safe-plugin`**（`agent-plugin`）：确定性 24 字符槽位映射解决变长 ID 静默丢弃（`#4367`），按 `(user, scope)` 加锁避免并发覆盖（`#4109`），并自动补注册缺失变量；
-- **`openjiuwen-eval-holdout-plugin`**（`agent-plugin`）：按组防泄漏切分，直接调用 `MetricEvaluator`（避开 `#4366`），内置客服工单与企业文档夹具；
-- **`openjiuwen-snapshot-paginator-plugin`**（`agent-plugin`）：跨页快照一致，处理 `409` / `429` / `503`，并限制 SSRF、跨域重定向与响应上限。
+- [**`openjiuwen-citation-gate-team`**](https://agentichub.openjiuwen.com/skills/9d73d252d113460790284dd742d9c620)（SwarmSkill / 专家团，**Agentic Hub 已上架**）：纯 `openjiuwen` 双 `ReActAgent` 逐句共识门禁，可配置权威层级与已知事实集，内置软件发布说明、学术文献综述与企业知识库问答 3 领域夹具；
+- [**`openjiuwen-tool-output-guard`**](https://agentichub.openjiuwen.com/skills/94e60ce206214f918aad6076b9a292dd)（Skill / 通用 `AgentRail`，**Agentic Hub 已上架**）：零 `harness` 依赖挂普通 `ReActAgent`，覆盖嵌套 JSON 敏感键递归剥离、正则脱敏、`tool_result` + `tool_msg.content` 双写同步（防 `#4368`）、不可信内容边界标签与字节上限审计；
+- [**`openjiuwen-compat-preflight`**](https://agentichub.openjiuwen.com/skills/5094859c906e457baa302b4b7123cc72)（Skill + 零依赖 CLI，**Agentic Hub 已上架**）：一键探测 `#4193`/`#4366`、`#4382`（`LogExportResult`）、`#4367`、`#4368` 及 `LongTermMemory.update_variables` 兼容性；
+- [**`openjiuwen-memory-safe-plugin`**](https://agentichub.openjiuwen.com/assets/24c05ec6b1c04d78a0b480cf6c498169)（`agent-plugin`，已提交 Hub 审核中）：确定性 24 字符槽位映射解决变长 ID 静默丢弃（`#4367`），按 `(user, scope)` 加锁避免并发覆盖（`#4109`），并自动补注册缺失变量；
+- [**`openjiuwen-eval-holdout-plugin`**](https://agentichub.openjiuwen.com/assets/4ab0ad33f43545cd8baba79b587ab41b)（`agent-plugin`，已提交 Hub 审核中）：按组防泄漏切分，直接调用 `MetricEvaluator`（避开 `#4366`），内置客服工单与企业文档夹具；
+- [**`openjiuwen-snapshot-paginator-plugin`**](https://agentichub.openjiuwen.com/assets/814a35bb690c4b6c8c2b52824d1c1b94)（`agent-plugin`，已提交 Hub 审核中）：跨页快照一致，处理 `409` / `429` / `503`，并限制 SSRF、跨域重定向与响应上限。
 
 ```bash
 git clone https://github.com/yklbigdata/openjiuwen-agent-kit.git
@@ -36,3 +36,7 @@ python skills/openjiuwen-compat-preflight/compat_preflight.py
 ```
 
 （另附本项目内部复现脚本：`ecosystem/upstream_contributions/*/repro.py` 针对 `openjiuwen==0.1.20.post1`，可与各目录 `VERIFIED_OUTPUT.txt` 对照。）
+
+---
+
+**参赛团队：智迹闻** ｜ 项目：[AuraTracer Companion 开源仓库](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，`pytest` 60 passed） ｜ 在线 DEMO：<http://139.9.140.104>

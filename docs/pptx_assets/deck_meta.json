@@ -1,0 +1,13 @@
+{
+  "repo_url": "https://github.com/yklbigdata/auratracer-companion-demo",
+  "live_url": "http://139.9.140.104",
+  "test_count": "58",
+  "llm_name": "antdigital/ling-3.2-air",
+  "commit_sha": "96da73a",
+  "soak_summary": "在线 Q&A 实测 200 OK（7 引用 / 2 拦截）；30m 正式浸泡运行中（结束后自动回填）",
+  "issues": [
+    ["#4366", "openjiuwen.rsi 缺 opentelemetry.exporter", "https://github.com/openJiuwen-ai/agent-core/issues/4366"],
+    ["#4367", "SimpleMemoryIndex 24 字符 ID 静默丢弃", "https://github.com/openJiuwen-ai/agent-core/issues/4367"],
+    ["#4368", "AgentRail.after_tool_call 未同步 tool_msg.content", "https://github.com/openJiuwen-ai/agent-core/issues/4368"]
+  ]
+}

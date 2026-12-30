@@ -15,15 +15,15 @@
 
 ## 五类提交物
 
-最终 `DEMO-智迹闻队-智迹闻伴读.zip` 待生成。**赛事方明确要求：提交包内严禁放任何代码类文件，所有源码统一托管在 GitHub**（`auratracer-companion-demo` + `openjiuwen-agent-kit`）。提交人须在用户解除视频和 PPT 暂停后核对以下五类材料，排除全部源码，确认压缩包 ≤ 500 MB。
+正式包名与 ZIP 内根目录为 **`DEMO-智迹闻-智迹闻伴读`**（与官网团队名「智迹闻」完全一致）。**赛事方明确要求：提交包内严禁放任何代码类文件，所有源码统一托管在 GitHub**（`auratracer-companion-demo` + `openjiuwen-agent-kit`）。提交包严格遵循官方《DEMO开发说明》4.2 目录结构，排除全部源码与代码类文件，压缩包远小于 500 MB。
 
 | 类别 | 证据路径 | 状态 | 责任归属 |
 |---|---|---|---|
 | 项目说明 | [README.md](../README.md) | 已有，提交前复核入口 | 项目负责人 |
 | 技术文档 | [docs/architecture.md](architecture.md)、[docs/technical_solution.md](technical_solution.md)、[docs/deployment.md](deployment.md) | 已有，按部署步骤复核 | 开发负责人 |
-| 生态报告 | [ecosystem/ecosystem_report.md](../ecosystem/ecosystem_report.md) | 已有，待补发布凭证 | 生态负责人 |
-| 演示视频 | `demo/demo_video.mp4` | 按用户要求暂缓生成（硬约束：1080P+、≤500 MB、含语音/字幕，主提交按较严口径 ≤3:00 兼容双页签） | 演示负责人 |
-| 答辩材料 | `presentation/defense.pptx` | 按用户要求暂缓生成（硬约束：10–25 页，目标 15–20 页） | 答辩负责人 |
+| 生态报告 | [ecosystem/ecosystem_report.md](../ecosystem/ecosystem_report.md) | 已回填 6 个 Hub 公开链接与 #830 实践帖链接 | 生态负责人 |
+| 演示视频 | `demo/demo_video.mp4` | 已生成并核验：1920×1080 H.264+AAC、176.2s（≤3 分钟）、6.6 MB、有声且全程烧录字幕 | 演示负责人 |
+| 答辩材料 | `presentation/defense.pptx` | 已更新生成：18 页（10–25 页区间），团队名统一「智迹闻」，Hub/Issue/PR 信息已更新（可由 `python scripts/build_defense_pptx.py` 重建） | 答辩负责人 |
 
 ## 运行与稳定性
 
@@ -72,6 +72,7 @@
   - 分支或 tag：`main`
   - 技能根目录：`skills`
   - 已上传 ZIP：`openjiuwen-memory-safe-plugin`、`openjiuwen-eval-holdout-plugin`、`openjiuwen-snapshot-paginator-plugin`
-  - 单品审核链接与状态：**待回填**（不编造 URL）
-- [ ] 将 [技术实践草稿](../ecosystem/community_share_post.md) 发到 [GitCode 赛事讨论区 #830](https://gitcode.com/org/openJiuwen/discussions/830)，回填帖子链接。
-- [ ] 提交前由用户将 [yklbigdata/auratracer-companion-demo](https://github.com/yklbigdata/auratracer-companion-demo) 从 Private 切换为 Public，复核匿名访问。在解除暂停、备齐材料并检查最终 ZIP 后，前往 [华为云提交页](https://developer.huaweicloud.com/competition/information/1300000328/submission) 上传并保留回执。
+  - 单品审核链接与状态：3 个 Skill 已上架（`APPROVED`），3 个 `agent-plugin` 已上传并处于「审核中」（完整 URL 见 [ecosystem_report.md](../ecosystem/ecosystem_report.md) 第三节表格）。
+- [x] 已将 [技术实践帖](../ecosystem/community_share_post.md) 发布到 [GitCode 赛事讨论区 #830](https://gitcode.com/org/openJiuwen/discussions/830#discussion-comment-b9657b1b525a4e5f9e8549578960bbc6)（2026-12-30，账号 `qq_42959513`）。
+- [x] [yklbigdata/auratracer-companion-demo](https://github.com/yklbigdata/auratracer-companion-demo) 已公开（Public，Apache-2.0），匿名访问已验证。
+- [x] 已按官方 4.2 规范生成零代码包 `DEMO-智迹闻-智迹闻伴读.zip` 并上传至[华为云提交页](https://developer.huaweicloud.com/competition/information/1300000328/submission)（已获团队后台提交记录；后续 10 次额度内可继续优化覆盖提交，当前官网页头截止时间为 `2027-01-31`）。

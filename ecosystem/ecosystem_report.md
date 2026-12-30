@@ -1,6 +1,6 @@
 # openJiuwen 生态资产与上游贡献总报告（v9）
 
-[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（私有仓库，Apache-2.0）。
+[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（已公开开源，Apache-2.0）。
 
 v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与「信息来源 Sources」展示出处，每日简报上限 40 条。模型榜包含 30px 官方状态条与 720px 详情抽屉，机会 / CFP 中心支持导出 `.ics`，移动端底部面板保留 44px 触控目标。
 
@@ -55,7 +55,25 @@ D6 使用 `data/seed_events.json` 中 21 个真实公开事件（不含 `content
 
 [打包校验脚本](reusable_kit/scripts/pack_and_verify.py) 扫描 41 个文件，结果为项目专属词 0、符号链接 0、常见密钥特征 0，清单与技能头通过 6 项。以下 SHA-256 来自该脚本生成的 6 个 ZIP。
 
-**Agentic Hub**　用户已确认完成 Git 源接入：`https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能根目录 `skills`。用户已确认上传 3 个新插件 ZIP：`openjiuwen-memory-safe-plugin`、`openjiuwen-eval-holdout-plugin`、`openjiuwen-snapshot-paginator-plugin`。单品审核链接与审核状态均为「待回填」。本文不编写审核 URL，也不把待回填记为已上架。
+**Agentic Hub**　已完成 Git 源接入：`https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能根目录 `skills`。其中 **3 个 Skill 已审核通过上架（`APPROVED`）**，**3 个通用 `agent-plugin` 已于 2026-12-30 上传并提交审核，当前状态为「审核中」（`PENDING`）**。以下均为已在公开未登录浏览器中实测可访问的单品详情页链接（发布者 `yklbigdata`）：
+
+| 资产 | 类型 | Hub 状态（2026-12-30 核验） | Agentic Hub 公开详情链接 |
+|---|---|---|---|
+| `openjiuwen-citation-gate-team` | Skill / SwarmSkill | 已上架（`APPROVED`） | <https://agentichub.openjiuwen.com/skills/9d73d252d113460790284dd742d9c620> |
+| `openjiuwen-tool-output-guard` | Skill / AgentRail | 已上架（`APPROVED`） | <https://agentichub.openjiuwen.com/skills/94e60ce206214f918aad6076b9a292dd> |
+| `openjiuwen-compat-preflight` | Skill + CLI | 已上架（`APPROVED`） | <https://agentichub.openjiuwen.com/skills/5094859c906e457baa302b4b7123cc72> |
+| `openjiuwen-memory-safe-plugin` | `agent-plugin` | 审核中（`PENDING`） | <https://agentichub.openjiuwen.com/assets/24c05ec6b1c04d78a0b480cf6c498169> |
+| `openjiuwen-eval-holdout-plugin` | `agent-plugin` | 审核中（`PENDING`） | <https://agentichub.openjiuwen.com/assets/4ab0ad33f43545cd8baba79b587ab41b> |
+| `openjiuwen-snapshot-paginator-plugin` | `agent-plugin` | 审核中（`PENDING`） | <https://agentichub.openjiuwen.com/assets/814a35bb690c4b6c8c2b52824d1c1b94> |
+
+说明：3 个插件在首次上传时因目录同时含 `SKILL.md` 被平台自动归类为 `skill`，我们已清理误分类记录、将 `SKILL.md` 移入包内 `docs/SKILL.md` 后重新上传，现已正确归为 `agent-plugin` 类型并进入审核队列。按官方《DEMO开发说明》，尚未完成发布的贡献内容可提交源码、配置、说明文档或链接作为阶段性证明；本报告如实区分「已上架」与「审核中」，不计为已上架。
+
+## 三.附　社区实践分享
+
+已于 2026-12-30 在官方 [GitCode 赛事讨论区 #830](https://gitcode.com/org/openJiuwen/discussions/830) 发布中文技术实践帖《智迹闻伴读实践：怎样让智能体只讲读者还没读过的进展？》，内容涵盖已读游标差分、`Workflow` 三角色共识与 `AgentRail` 护栏、3 个上游缺陷踩坑与修复 PR、6 个通用资产的复用方式与 Agentic Hub 链接：
+
+- 帖子直达链接：<https://gitcode.com/org/openJiuwen/discussions/830#discussion-comment-b9657b1b525a4e5f9e8549578960bbc6>
+- 底稿存档：[community_share_post.md](community_share_post.md)
 
 ### 3.1 [openjiuwen-citation-gate-team](reusable_kit/skills/openjiuwen-citation-gate-team/)（`skills/` · SwarmSkill / 专家团，`agent_group`）
 
@@ -176,6 +194,6 @@ python skills/openjiuwen-compat-preflight/compat_preflight.py --json
 
 ## 六、验证范围与合规说明
 
-- 通用套件按 Apache-2.0 发布。用户已确认完成 Agentic Hub Git 源接入（`main` / `skills`）和 3 个新插件 ZIP 上传。单品审核链接与状态待回填，不代表已审核上架。PR `#4369`、`#4370` 记录为 `ci-successful`，当前仍为 open，尚未合入。
+- 通用套件按 Apache-2.0 发布。已完成 Agentic Hub Git 源接入（`main` / `skills`），3 个 Skill 已审核通过上架，3 个 `agent-plugin` 已上传并处于平台「审核中」（公开链接见第三节表格）。PR `#4369`、`#4370` 记录为 `ci-successful`，当前仍为 open，尚未合入。GitCode #830 技术实践分享帖已发布。
 - 伴读评测使用公开事件投影，密钥通过运行环境提供。D6 调用 `openjiuwen.agent_evolving`，已发布版本的 RSI 导入问题由复现脚本单独验证。
 - 普通 HTTP 演示站 <http://139.9.140.104> 不注册 Service Worker。离线外壳需在 HTTPS 或 localhost 下验证，私有 API 始终走网络。

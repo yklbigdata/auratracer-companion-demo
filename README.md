@@ -5,10 +5,23 @@
 
 - **开源协议**：Apache-2.0（见根目录 `LICENSE`，所有生态资产同协议）
 - **核心依赖**：`openjiuwen==0.1.20.post1`（见 `pyproject.toml`）、FastAPI、uvicorn、httpx、Pydantic v2
-- **仓库**：[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）
+- **仓库**：[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，已公开开源）；通用生态套件：[openjiuwen-agent-kit](https://github.com/yklbigdata/openjiuwen-agent-kit)
 - **最终提交包**：按赛事方最新要求，提交 `.zip` 不含任何代码类文件，源码统一托管在 GitHub。
 - **在线 DEMO**：<http://139.9.140.104>（非 editable wheel + systemd），[Judge Quick-Tour](http://139.9.140.104/?tour=1)
 - **可复现验证**：`.venv\Scripts\python.exe -m pytest -v`（需 Node.js，详见[复赛行动指南](docs/demo_action_guide.md)）
+
+### 决赛提交材料索引（对应提交包 `DEMO-智迹闻-智迹闻伴读.zip`）
+
+| 材料 | 包内路径 / 链接 |
+|---|---|
+| 源代码仓库（公开开源，Apache-2.0） | <https://github.com/yklbigdata/auratracer-companion-demo>（通用生态套件：<https://github.com/yklbigdata/openjiuwen-agent-kit>） |
+| 在线体验地址 | <http://139.9.140.104>（评委导览：<http://139.9.140.104/?tour=1>） |
+| 系统架构设计 | [`docs/architecture.md`](docs/architecture.md) |
+| 核心技术方案 | [`docs/technical_solution.md`](docs/technical_solution.md) |
+| 部署说明 | [`docs/deployment.md`](docs/deployment.md) |
+| DEMO 演示视频 | `demo/demo_video.mp4`（1080P / 约 2 分 56 秒 / 含语音与烧录字幕） |
+| 生态使用与贡献说明 | [`ecosystem/ecosystem_report.md`](ecosystem/ecosystem_report.md)（含 6 个 Agentic Hub 资产链接与 3 条上游 Issue / 2 条 PR 链接） |
+| 决赛答辩 PPT | `presentation/defense.pptx`（18 页，生成脚本 `scripts/build_defense_pptx.py`） |
 
 ---
 
@@ -231,14 +244,16 @@ v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与�
 
 | 资产 | 位置 | 作用 |
 |---|---|---|
-| `openjiuwen-citation-gate-team` | `skills/` · SwarmSkill / 专家团 | 双 `ReActAgent` 逐句共识门禁，含 3 个非新闻领域夹具 |
-| `openjiuwen-tool-output-guard` | `skills/` · Skill / `AgentRail` | 脱敏工具输出，并同步 `tool_result` 与 `tool_msg.content` |
-| `openjiuwen-compat-preflight` | `skills/` · Skill + CLI | 探测 `#4193`/`#4366`、`#4382`、`#4367`、`#4368` 与 `update_variables` |
-| `openjiuwen-memory-safe-plugin` | `plugins/` · `agent-plugin` | 24 字符槽位映射（`#4367`）、按 `(user, scope)` 加锁（`#4109`）、变量补注册 |
-| `openjiuwen-eval-holdout-plugin` | `plugins/` · `agent-plugin` | 按组防泄漏切分，直接调用 `MetricEvaluator`（避开 `#4366`） |
-| `openjiuwen-snapshot-paginator-plugin` | `plugins/` · `agent-plugin` | 快照一致分页，处理 `409`/`429`/`503`，并限制 SSRF 与跨域重定向 |
+| [`openjiuwen-citation-gate-team`](https://agentichub.openjiuwen.com/skills/9d73d252d113460790284dd742d9c620) | `skills/` · SwarmSkill / 专家团 | 双 `ReActAgent` 逐句共识门禁，含 3 个非新闻领域夹具（**Hub 已上架**） |
+| [`openjiuwen-tool-output-guard`](https://agentichub.openjiuwen.com/skills/94e60ce206214f918aad6076b9a292dd) | `skills/` · Skill / `AgentRail` | 脱敏工具输出，并同步 `tool_result` 与 `tool_msg.content`（**Hub 已上架**） |
+| [`openjiuwen-compat-preflight`](https://agentichub.openjiuwen.com/skills/5094859c906e457baa302b4b7123cc72) | `skills/` · Skill + CLI | 探测 `#4193`/`#4366`、`#4382`、`#4367`、`#4368` 与 `update_variables`（**Hub 已上架**） |
+| [`openjiuwen-memory-safe-plugin`](https://agentichub.openjiuwen.com/assets/24c05ec6b1c04d78a0b480cf6c498169) | `plugins/` · `agent-plugin` | 24 字符槽位映射（`#4367`）、按 `(user, scope)` 加锁（`#4109`）、变量补注册（**已提交 Hub 审核**） |
+| [`openjiuwen-eval-holdout-plugin`](https://agentichub.openjiuwen.com/assets/4ab0ad33f43545cd8baba79b587ab41b) | `plugins/` · `agent-plugin` | 按组防泄漏切分，直接调用 `MetricEvaluator`（避开 `#4366`）（**已提交 Hub 审核**） |
+| [`openjiuwen-snapshot-paginator-plugin`](https://agentichub.openjiuwen.com/assets/814a35bb690c4b6c8c2b52824d1c1b94) | `plugins/` · `agent-plugin` | 快照一致分页，处理 `409`/`429`/`503`，并限制 SSRF 与跨域重定向（**已提交 Hub 审核**） |
 
-用户已确认 Agentic Hub Git 源接入（仓库 `https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能目录 `skills`），并已上传上述 3 个新插件 ZIP。单品审核链接与状态待回填。
+已完成 Agentic Hub Git 源接入（仓库 `https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能目录 `skills`）。前 3 个 Skill 已通过审核上架（`APPROVED`）；后 3 个通用 `agent-plugin` 已于 2026-12-30 上传，当前平台状态为「审核中」（公开详情页与源码仓可直接核验，符合官方对尚未完成发布贡献的阶段性证明口径）。
+
+GitCode 社区实践分享：已在 [GitCode 赛事讨论区 #830](https://gitcode.com/org/openJiuwen/discussions/830) 发布技术实践帖（[评论直达](https://gitcode.com/org/openJiuwen/discussions/830#discussion-comment-b9657b1b525a4e5f9e8549578960bbc6)）。
 
 通用套件源码见 [ecosystem/reusable_kit/](ecosystem/reusable_kit/)。[ecosystem/assets/](ecosystem/assets/) 仅供本项目内部集成演示，不作为社区通用资产上架。
 

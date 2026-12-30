@@ -1,6 +1,6 @@
 # 技术方案深度说明（AuraTracer Companion v9）
 
-[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）。离线验证 `pytest -v`：**60 passed**。
+[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，已公开开源）。离线验证 `pytest -v`：**60 passed**。
 
 本文逐项对应仓库真实实现与真实测试结果，说明「伴读」如何基于
 `openjiuwen==0.1.20.post1` 完成任务规划、记忆持久化、护栏、双人共识、

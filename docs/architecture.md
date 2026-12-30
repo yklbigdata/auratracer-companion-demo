@@ -1,6 +1,6 @@
 # 系统架构设计（AuraTracer Companion v9）
 
-[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）。离线验证 `pytest -v`：**60 passed**。
+[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，已公开开源）。离线验证 `pytest -v`：**60 passed**。
 
 本文档描述「智迹闻·伴读」的三层架构、openJiuwen `0.1.20.post1` 工作流与 Rail 生命周期，
 以及面向 **2 vCPU / 2 GB RAM** ECS 的轻量部署拓扑。所有组件均可在仓库中定位到真实源码与测试。

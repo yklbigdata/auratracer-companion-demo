@@ -1,6 +1,6 @@
 # 部署与运维手册（Docker Compose / 本地 Python / 浸泡测试）
 
-[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，提交前为私有仓库，最终提交时计划公开）。离线验证 `pytest -v`：**60 passed**。
+[AuraTracer Companion](https://github.com/yklbigdata/auratracer-companion-demo)（Apache-2.0，已公开开源）。离线验证 `pytest -v`：**60 passed**。
 
 本手册面向 **2 vCPU / 2 GB RAM** 云主机（如华为云 ECS）与本地评委复现环境，
 所有命令与配置均与仓库中 `Dockerfile`、`docker-compose.yml`、`.env.example`、
