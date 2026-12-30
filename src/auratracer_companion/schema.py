@@ -335,6 +335,8 @@ class QAResponse(BaseModel):
     team_audit: TeamAuditTrace = Field(default_factory=TeamAuditTrace)
     rail_trace: RailExecutionTrace = Field(default_factory=RailExecutionTrace)
     memory_trace: list[dict[str, Any]] = Field(default_factory=list)
+    memory_persisted: bool = False
+    abstained: bool = False
 
 
 class OPMLSourceMetric(BaseModel):

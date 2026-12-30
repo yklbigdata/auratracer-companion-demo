@@ -41,7 +41,7 @@
   - **客户端实测（`soak_report_30m.json`）**：`29,349` 次 2xx、`4,892` 次预期故障注入 400（`malformed_opml` `2,446` + `missing_header` `2,446`）、`0` 连接错误、`0` 非预期状态；记录到 `3` 次 `502`（`/sw.js`、`/health`、`/api/companion/memory` 各 1 次，耗时均约 `5.01s`：`5008.87 / 5016.43 / 5007.73 ms`，成功率 `99.991%`），`mean=210.52ms`、`p50=69.93ms`、`p95=1090.73ms`、`max=5016.43ms`；因严格门禁要求客户端 `unhandled_5xx == 0`，报告 `passed=false`。
   - **服务端取证（`huawei-demo` nginx + systemd）**：压测窗口内 `auratracer-companion.service` 维持同一 `MainPID=418571`、`NRestarts=0`（内存 `622 MiB / 1.7 GiB`，Swap `0 B`）；`/var/log/nginx/access.log`（当日共 `34,825` 请求）与 `error.log` 在压测窗口内记录 **`0` 次 5xx**（全天唯一 1 次 `502` 在 `16:39:15`，即压测启动前 26 秒的发布重启窗口）。客户端 3 次 `5.01s` 的 `502` 未抵达服务端 nginx，具体网络/代理环节原因待查。
 
-普通 HTTP 站点不注册 Service Worker，HTTPS 或 localhost 可用。BYOK 仅保留在浏览器会话内存，演示后端暂不转发用户 BYOK Key 到 `/api/companion/qa`。
+普通 HTTP 站点不注册 Service Worker，HTTPS 或 localhost 可用。BYOK 仅保留本地配置预览（界面明示「本地配置预览 · 未接入后端」，点击或保存草稿不切换通道），演示后端不接收也不转发用户 BYOK Key 到 `/api/companion/qa`。问答页提供显式「缓存问答 / 实时模型」切换：访客只能用缓存问答（标注「不实时调用模型」），缓存优先返回 `data/qa_cache.json` 中真模型预热且已核验的结果（`answer_origin=prewarmed_live_model_verified`）并附引用直链；界面不再展示硬编码余额。
 
 ## 上游贡献
 

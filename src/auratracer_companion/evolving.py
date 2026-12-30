@@ -118,6 +118,51 @@ class EvalThresholds:
 
 BASELINE_THRESHOLDS = EvalThresholds()
 
+
+def load_default_thresholds(
+    eval_report_path: str | Path | None = None,
+) -> tuple[DiffThresholds, dict[str, Any]]:
+    """Load offline-tuned ``thresholds.tuned`` from ``eval_report.json`` for runtime.
+
+    Falls back to the documented baseline only when the report is missing or
+    malformed, and reports which threshold profile was actually selected.
+    """
+    import json as _json
+    from pathlib import Path as _Path
+
+    repo_root = _Path(__file__).resolve().parents[2]
+    path = _Path(eval_report_path) if eval_report_path else (repo_root / "data" / "eval_report.json")
+    try:
+        payload = _json.loads(path.read_text(encoding="utf-8"))
+        tuned = (payload.get("thresholds") or {}).get("tuned")
+        if not isinstance(tuned, dict):
+            raise ValueError("eval_report.json missing thresholds.tuned")
+        from dataclasses import replace as _replace
+
+        eval_t = EvalThresholds.from_dict(tuned)
+        diff_t = _replace(eval_t.to_diff_thresholds(), strict_numeric_grounding=True)
+        meta = {
+            "profile": "tuned_eval_report",
+            "source": str(path.name) + ":thresholds.tuned",
+            "url_title_match_threshold": eval_t.url_title_match_threshold,
+            "diff_novelty_threshold": eval_t.diff_novelty_threshold,
+            "abstain_confidence_threshold": eval_t.abstain_confidence_threshold,
+            "novelty_threshold": diff_t.novelty_threshold,
+            "fact_overlap_threshold": diff_t.fact_overlap_threshold,
+            "strict_numeric_grounding": True,
+        }
+        return diff_t, meta
+    except Exception as exc:  # noqa: BLE001
+        fallback = BASELINE_THRESHOLDS.to_diff_thresholds()
+        return fallback, {
+            "profile": "fallback_baseline",
+            "source": "BASELINE_THRESHOLDS",
+            "error": f"{type(exc).__name__}: {exc}"[:200],
+            "novelty_threshold": fallback.novelty_threshold,
+            "fact_overlap_threshold": fallback.fact_overlap_threshold,
+        }
+
+
 URL_TITLE_GRID: tuple[float, ...] = (0.35, 0.50, 0.65, 0.80)
 DIFF_NOVELTY_GRID: tuple[float, ...] = (0.20, 0.30, 0.38, 0.50, 0.62)
 ABSTAIN_GRID: tuple[float, ...] = (0.20, 0.35, 0.50, 0.65)

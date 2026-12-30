@@ -27,6 +27,13 @@
 
 网格候选数：`80`；选择依据：`train_only_composite_goodness`；`test_used_for_tuning=False`。
 
+## 上线闭环（运行时接入说明）
+
+- 后端启动时默认调用 `evolving.py::load_default_thresholds()` 加载本报告 `thresholds.tuned`，并强制 `strict_numeric_grounding=True`；报告文件缺失或损坏时才回退基线并在 `thresholds_meta.profile` 标为 `fallback_baseline`。
+- 映射到在线差分 `DiffThresholds`：`diff_novelty_threshold=0.5` 映射为 `novelty_threshold=0.5`、`fact_overlap_threshold = 1 - 0.5 = 0.5`（未接入本报告前 `DiffThresholds.fact_overlap_threshold` 默认为 `0.62`）。在线差分 `compute_version_diff` 直接使用 `fact_overlap_threshold` 做 token 覆盖判定。
+- `url_title_match_threshold=0.35` 与 `abstain_confidence_threshold=0.65` 用于 `evolving.py` 内的探针级事件匹配与重复抑制/弃答判定逻辑。
+- 运行时实际生效配置可通过 `GET /health` 的 `thresholds` 字段直接核验（当前为 `profile=tuned_eval_report`、`fact_overlap_threshold=0.5`、`strict_numeric_grounding=true`）。
+
 ## 指标对比（train / held-out test）
 
 | 指标 | 方向 | Train Baseline | Train Tuned | Test Baseline | Test Tuned | Test Δ |
@@ -56,4 +63,3 @@
 - Labels are rules-based annotations over real public reports, not human double-blind labels; each case carries provenance so disputes can be audited.
 - Correction labels cover explicit correction wording and formal official updates present in the seed events; only a subset of events contain them.
 - openjiuwen.rsi is not importable in 0.1.20.post1 due to an undeclared opentelemetry.exporter dependency (GitHub #4193 / #4366); MetricEvaluator / Case / Metric from openjiuwen.agent_evolving are used directly instead.
-

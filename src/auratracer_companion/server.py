@@ -141,6 +141,7 @@ def create_app(
     thresholds: DiffThresholds | None = None,
     eval_report_path: str | Path | None = None,
     sample_opml_path: str | Path | None = None,
+    qa_cache_path: str | Path | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="AuraTracer Companion",
@@ -149,18 +150,52 @@ def create_app(
     )
     corpus = corpus or AuraTracerCorpus()
     memory = memory or CompanionMemory(memory_db_path)
+    if thresholds is None:
+        from .evolving import load_default_thresholds
+
+        resolved_thresholds, thresholds_meta = load_default_thresholds(
+            Path(eval_report_path) if eval_report_path else _DEFAULT_EVAL_REPORT
+        )
+    else:
+        resolved_thresholds = thresholds
+        thresholds_meta = {
+            "profile": "explicit_override",
+            "source": "create_app(thresholds=...)",
+            "novelty_threshold": resolved_thresholds.novelty_threshold,
+            "fact_overlap_threshold": resolved_thresholds.fact_overlap_threshold,
+        }
     system = CompanionAgentSystem(
         corpus,
         memory,
         model=model,
         llm_config=llm_config,
         usage_ledger_path=str(usage_ledger_path) if usage_ledger_path else None,
-        thresholds=thresholds,
+        thresholds=resolved_thresholds,
     )
     app.state.corpus = corpus
     app.state.memory = memory
     app.state.system = system
-    app.state.thresholds = thresholds or DiffThresholds()
+    app.state.thresholds = resolved_thresholds
+    app.state.thresholds_meta = thresholds_meta
+    qa_cache_file = (
+        Path(qa_cache_path)
+        if qa_cache_path
+        else (_REPO_ROOT / "data" / "qa_cache.json")
+    )
+    app.state.qa_cache_path = qa_cache_file
+    prewarmed_qa: dict[str, list[dict[str, Any]]] = {}
+    prewarmed_model_name = ""
+    if qa_cache_file.exists():
+        try:
+            cached_doc = json.loads(qa_cache_file.read_text(encoding="utf-8"))
+            if isinstance(cached_doc, dict):
+                prewarmed_model_name = str((cached_doc.get("llm") or {}).get("model") or "")
+            if isinstance(cached_doc, dict) and isinstance(cached_doc.get("items"), dict):
+                prewarmed_qa = cached_doc["items"]
+        except Exception:  # noqa: BLE001 - optional cache must never break boot
+            prewarmed_qa = {}
+    app.state.prewarmed_qa = prewarmed_qa
+    app.state.prewarmed_model_name = prewarmed_model_name
     app.state.cursor_undo: dict[tuple[str, str], dict[str, Any] | None] = {}
 
     # ------------------------------------------------------------------ #
@@ -186,6 +221,7 @@ def create_app(
             "llm_configured": system.llm_configured,
             "llm_execution_mode": system.execution_mode or "unconfigured",
             "llm": system.llm_config.public_dict(),
+            "thresholds": app.state.thresholds_meta,
         })
 
     # ------------------------------------------------------------------ #
@@ -395,6 +431,29 @@ def create_app(
         )
         c1 = _claim_citations(first_obj)
         c2 = _claim_citations(second_obj)
+
+        def _links_for(claim: Any | None, fallback_ids: list[str]) -> list[dict[str, str]]:
+            chosen: list[str] = []
+            if claim is not None and getattr(claim, "evidence_id", None) in rep_by_id:
+                chosen.append(str(claim.evidence_id))
+            for rid in fallback_ids:
+                if rid in rep_by_id and rid not in chosen:
+                    chosen.append(rid)
+            if not chosen and fallback_ids:
+                chosen = list(fallback_ids)
+            links: list[dict[str, str]] = []
+            for rid in chosen:
+                rep = rep_by_id.get(rid)
+                if rep is not None and rep.url.startswith(("http://", "https://")):
+                    links.append({
+                        "evidence_id": rep.id,
+                        "url": rep.url,
+                        "source_name": rep.source_name,
+                        "title": rep.title,
+                    })
+            return links
+
+        fallback_ids = [rid for r in ev.reports[:2] for rid in [r.id]]
         items = [
             {
                 "id": "q-diff",
@@ -406,6 +465,8 @@ def create_app(
                 "citations": c1,
                 "verified_count": len(c1),
                 "cached": True,
+                "answer_origin": "rule_template",
+                "citation_links": _links_for(first_obj, fallback_ids),
             },
             {
                 "id": "q-timeline",
@@ -414,14 +475,66 @@ def create_app(
                 "citations": c2,
                 "verified_count": len(c2),
                 "cached": True,
+                "answer_origin": "rule_template",
+                "citation_links": _links_for(second_obj, fallback_ids),
             },
         ]
+        pre_items = app.state.prewarmed_qa.get(ev.id) or []
+        prewarmed_used = 0
+        if pre_items:
+            merged_items: list[dict[str, Any]] = []
+            for entry in pre_items[:2]:
+                if not isinstance(entry, dict):
+                    continue
+                cites = entry.get("citations") or []
+                links: list[dict[str, str]] = []
+                doms: list[str] = []
+                for c in cites:
+                    if isinstance(c, dict):
+                        u = str(c.get("source_url") or c.get("url") or "")
+                        rid = str(c.get("evidence_id") or "")
+                        if rid in rep_by_id and not u:
+                            u = rep_by_id[rid].url
+                        if u.startswith(("http://", "https://")):
+                            links.append({
+                                "evidence_id": rid,
+                                "url": u,
+                                "source_name": str(c.get("source_name") or (_domain_of(u))),
+                                "title": str(c.get("title") or ""),
+                            })
+                            dom = _domain_of(u)
+                            if dom and dom not in doms:
+                                doms.append(dom)
+                if not links:
+                    # Never borrow unrelated citation links for a prewarmed answer.
+                    continue
+                merged_items.append({
+                    "id": str(entry.get("id") or f"pre-{len(merged_items)}"),
+                    "question": str(entry.get("question") or ""),
+                    "answer": str(entry.get("answer") or ""),
+                    "citations": doms or c1,
+                    "citation_links": links,
+                    "verified_count": len(links),
+                    "cached": True,
+                    "answer_origin": "prewarmed_live_model_verified",
+                    "generated_at": str(entry.get("generated_at") or ""),
+                    "model_name": str(entry.get("model_name") or app.state.prewarmed_model_name or ""),
+                })
+            prewarmed_used = len(merged_items)
+            if merged_items:
+                items = (merged_items + items)[:2]
         return sanitize_public_payload({
             "event_id": ev.id,
             "review_state": None,
             "cached": True,
             "llm_invoked": False,
             "cost_note": "free_public_cache",
+            "response_origin": "preset_cache",
+            "is_cached": True,
+            "prewarmed_live_model_count": prewarmed_used,
+            "cache_note": (
+                "本次请求 0 次模型调用：返回预先经真模型生成并由核验链路把关通过的缓存结果，非本次实时推理。"
+            ),
             "items": items,
         })
 
@@ -753,7 +866,14 @@ def create_app(
                     f"fabricate output. ({message})"
                 ),
             ) from exc
-        return sanitize_public_payload(response.model_dump(mode="json"))
+        qa_payload = response.model_dump(mode="json")
+        qa_payload["is_cached"] = False
+        qa_payload["response_origin"] = (
+            "live_model"
+            if response.execution_mode == "openjiuwen_live_llm"
+            else "scripted_test_model"
+        )
+        return sanitize_public_payload(qa_payload)
 
     # ------------------------------------------------------------------ #
     # OPML audit

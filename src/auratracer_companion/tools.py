@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from openjiuwen.core.foundation.tool import LocalFunction, ToolCard
@@ -59,23 +60,52 @@ def build_companion_tools(
             return {"error": f"EVENT_NOT_FOUND:{event_id}", "claims": [], "reports": []}
         claims = extract_claims(ev, thresholds=thresholds)
         q = (query or "").strip().lower()
+        no_match = False
         if q:
-            matched = [
-                c.model_dump(mode="json")
-                for c in claims
-                if q in c.text.lower() or q in c.source_name.lower()
-            ]
-            selected = matched[:40] if matched else [c.model_dump(mode="json") for c in claims[:10]]
+            # Space/punctuation separated multi-keyword queries ("Apple智能 中国 上线")
+            # rank claims by how many distinct keywords they contain rather than
+            # requiring the entire space-joined phrase to appear verbatim. Claims
+            # with zero keyword hits are never included (no unrelated fallback).
+            terms = [t for t in re.split(r"[\s,，。！？、；;：:（）()「」【】]+", q) if t]
+            scored: list[tuple[int, int, Any]] = []
+            for pos, c in enumerate(claims):
+                hay = f"{c.text.lower()} {c.source_name.lower()}"
+                exact = 1 if q in hay else 0
+                hits = sum(1 for t in set(terms) if t in hay)
+                if exact or hits:
+                    scored.append((-(exact * 10 + hits), pos, c))
+            scored.sort(key=lambda row: (row[0], row[1]))
+            matched = [c.model_dump(mode="json") for _, _, c in scored]
+            no_match = not matched
+            # Never silently substitute unrelated top-10 claims for a failed
+            # lookup: returning non-matching evidence invites hallucinated support.
+            selected = matched[:40]
         else:
             selected = [c.model_dump(mode="json") for c in claims[:40]]
+        claim_dicts: list[dict[str, Any]] = []
+        for item in selected:
+            row = dict(item)
+            row["report_id"] = row.get("evidence_id")
+            claim_dicts.append(row)
         reports = [corpus.public_report_dict(r) for r in ev.reports]
         return sanitize_public_payload({
             "event_id": ev.id,
             "title": ev.title,
             "summary": ev.summary,
             "content_revision": ev.content_revision,
-            "claims": selected,
+            "claims": claim_dicts,
             "claim_count": len(claims),
+            "returned_claim_count": len(claim_dicts),
+            "query": query or "",
+            "no_match": no_match,
+            "fallback_used": False,
+            "lookup_notice": (
+                "查询词未命中当前事件任何证据句，已返回空 claims（未用其他片段顶替）。"
+                "请更换关键词，或以空 query 获取公开依据列表。"
+                if no_match else
+                "仅使用 claims 与 reports 中有证据支撑的句子作答，不要超出引用范围推断。"
+                "引用标记 [evidence: <report_id>|<url>] 必须使用 r- 开头的 report_id（claims[].report_id 或 reports[].id），不要用 clm_ 开头的 claim_id。"
+            ),
             "reports": reports,
             "primary_sources": corpus.primary_sources_for_event(ev.id),
             "disagreements": ev.disagreements,
@@ -122,7 +152,7 @@ def build_companion_tools(
         ),
         (
             "evidence_lookup",
-            "检索事件内的逐句可核验依据（claims、reports、原始来源角色、外链与更正）。",
+            "检索事件内的逐句可核验依据（claims、reports、原始来源角色、外链与更正）；query 未命中返回空 claims 与 no_match=True，不用无关片段顶替。",
             {
                 "type": "object",
                 "properties": {

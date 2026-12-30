@@ -164,7 +164,11 @@ py -3.12 -m venv .venv
 
 v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与「信息来源 Sources」展示出处，每日简报上限 40 条。模型榜包含 30px 官方状态条与 720px 详情抽屉，机会 / CFP 中心支持导出 `.ics`，移动端底部面板保留 44px 触控目标。
 
-可选 BYOK（`<YOUR_API_KEY>`）仅在浏览器会话内存中演示配置，后端不转发用户密钥。实时追问请使用网站默认模型。
+**问答双模式与 BYOK 边界（P0 真实性整改后）**：
+
+- 「事件追问」提供显式「缓存问答 / 实时模型」切换：访客仅可使用缓存问答（界面标注「不实时调用模型」），登录体验账号后可手动选择实时模型或缓存问答；前端明确展示 `response_origin`（`live_model` / `preset_cache` / 测试模型）与是否本次真实调用模型。
+- 缓存问答优先返回**真模型预热缓存**（`data/qa_cache.json`，由 `scripts/prewarm_qa_cache.py` 调用真实模型生成并经 Verifier/Critic 链路把关通过，`answer_origin=prewarmed_live_model_verified`），每条附原文引用直链；响应中同时标明 `llm_invoked=false` 与本次费用为 0（`cost_note=free_public_cache`），不冒充当次实时模型调用。
+- 可选 BYOK（`<YOUR_API_KEY>`）仅作浏览器本地配置预览（徽标为「本地配置预览 · 未接入后端」），保存预览草稿或点击卡片均不切换问答通道；后端不接收、不转发用户密钥。实时追问统一使用网站服务端默认模型通道，界面已移除硬编码「可用余额 ¥12.40」等示意数字。
 
 浏览器在普通 HTTP 演示站 <http://139.9.140.104> 上不会注册 Service Worker。请在 HTTPS 或 localhost 下验证离线外壳，私有 API 始终走网络。
 
@@ -183,6 +187,8 @@ v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与�
 - 阈值：baseline `url_title_match_threshold=0.6`、`diff_novelty_threshold=0.38`、
   `abstain_confidence_threshold=0.35` →
   tuned `0.35 / 0.5 / 0.65`。
+- **调优参数线上闭环**：后端默认通过 `evolving.py::load_default_thresholds()` 读取 `data/eval_report.json` 的 `thresholds.tuned`（缺失时回退基线并如实记录），映射 `diff_novelty_threshold=0.5` 到运行时差分 `fact_overlap_threshold=0.5`（原先未接入调优报告时默认 `DiffThresholds.fact_overlap_threshold=0.62`），并开启 `strict_numeric_grounding=True`；可在 `GET /health` 的 `thresholds` 字段核验 `profile=tuned_eval_report`。`url_title_match_threshold` 与 `abstain_confidence_threshold` 用于 `evolving.py` 的探针级匹配/抑制判定。
+- **P0 检索与核验防注水整改**：`evidence_lookup` 关键词无匹配时返回空 `claims` 与 `no_match=true`（不再静默回退塞入前 10 条无关事实），并附带 `report_id` 供引用；核验阶段喂入被引报道的公开证据片段，除引用 ID/URL 归属外强制通过 `evidence_support_check`（主题词覆盖/相似度 + 数字锚定，杜绝编造数值）；全句被拒（拒答）时不写入用户情景记忆（`memory_persisted=false`）；Reader 误用 `clm_` claim_id 或把引用放到下一行时会安全归一到真实 `report.id`（URL 不匹配仍 fail-closed），Critic 输出格式轻微损坏时仅恢复显式给出的 `index+verdict` 判定。回归测试见 `tests/test_p0_truthfulness.py`（全量 `pytest` 共 69 项通过）。
 - held-out test（24 条）：
 
 | 指标 | 方向 | Baseline | Tuned | Δ |

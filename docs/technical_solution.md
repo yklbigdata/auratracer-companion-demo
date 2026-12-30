@@ -46,7 +46,7 @@ Reader 提示词要求：先调用工具核实事件/已读版本差异/来源�
 |---|---|---|---|
 | `event_search` | `query`, `url`, `limit`(1–20) | 按标题/摘要/实体/报道链接检索公开语料；URL 先 `canonicalize_url` 去追踪参数 | `count`, `events[]`（无 `content_text`） |
 | `event_version_diff` | `user_id`, `event_id` | 读取该用户 `ReadCursor`，调用 `compute_version_diff` | `status`, `new_facts`, `corrections`, `caveats`, `excluded_already_read`, `primary_sources` |
-| `evidence_lookup` | `event_id`, `query` | 抽取逐句 claims 并按关键词过滤；附全部公开 reports、来源角色、更正与分歧 | `claims`, `reports`, `primary_sources`, `source_roles` |
+| `evidence_lookup` | `event_id`, `query` | 抽取逐句 claims 并按关键词（支持多词匹配）过滤；无命中返回空 `claims` 且 `no_match=true`（不静默回退塞入前 10 条）；附全部公开 reports、来源角色、更正与分歧 | `claims`（含 `report_id`）, `no_match`, `reports`, `primary_sources`, `source_roles` |
 | `source_stats` | `event_id`(可选) | 事件或全量语料的来源角色分布、域名 Top 榜、语言与时间范围 | `source_role_counts`, `top_domains`, `first_news_time`, `latest_news_time` |
 
 测试 `tests/test_rails_and_team.py::test_all_four_tools_are_real_local_functions_and_invocable_via_react_tool_calling`
@@ -195,7 +195,14 @@ Python 字面量字符串做解析后净化（`content_text`、`raw_content_text
 
 - `evidence_id` 必须存在于当前事件 `valid_report_ids`；
 - `source_url` 必须以 `http://` 或 `https://` 开头；
-- 候选句非空；URL 与对应报道原文 URL 规范化后必须匹配。
+- 候选句非空；URL 与对应报道原文 URL 规范化后必须匹配；
+- `evidence_support_check` 证据支持门禁（`evidence_by_report` 提供被引报道的公开抽取证据句）：要求候选句与被引证据的主题相似度（`fact_similarity >= 0.30`）或 token 覆盖（`>= 0.45`）达标，且候选句中不得出现被引证据里不存在的多位数/小数/百分比数字（`unsupported_number_in_candidate` 直接拒答）。
+
+为适配真实模型输出波动而不放宽安全边界：
+
+- Reader 提示词要求引用 `[evidence: <report_id>|<url>]` 紧跟句末同一行，且使用 `r-` 开头的 `report_id`（`claims[].report_id` / `reports[].id`）；若模型误填 `clm_` claim_id，解析层仅在能映射到本事件真实报道（先按规范化 URL、再按 `claim_id` 映射表）时归一到 `report.id`，否则仍判无效。引用单独成行时并入上一句末尾。
+- Verifier / Critic 输出若因全角冒号或个别缺引号导致整体 JSON 解析失败，使用保守文本恢复仅提取显式包含 `index` 与合法 `verdict` 的条目，其余未明确给出的 index 仍按缺失处理（fail-closed）。
+- 全句被拒（`abstained=true`）时不调用情景记忆写入（`memory_persisted=false`），避免拒答内容污染后续个人化记忆。
 
 最终单句判定：`accept = (model_verdict == "accept") and deterministic.ok`；
 模型输出缺失或不可解析时一律 `reject`（**fail-closed**）。

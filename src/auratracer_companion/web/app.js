@@ -30,7 +30,7 @@ import {
   filterOpportunities,
   opportunityCategoryCounts,
   buildIcs,
-} from './v9_logic.js?v=v9-2';
+} from './v9_logic.js?v=v9-4';
 
 const READING_KEY = 'auratracer-reading-v1';
 const MIGRATED_KEY = 'auratracer_migrated_v1';
@@ -446,7 +446,9 @@ const state = {
   qaDraft: '',
   qaThread: [],
   qaConversationId: `web-${Date.now().toString(36)}`,
-  channelMode: 'default', // 'default' | 'byok'
+  channelMode: 'default', // requests always use server default channel; BYOK is preview-only
+  byokPreviewOpen: false, // visual preview card selection only
+  qaMode: 'live', // 'live' | 'cached' (guest is always coerced to 'cached')
   byokSession: { baseUrl: '', model: '', apiKey: '' }, // strictly in-memory, NEVER persisted
   evalSummary: null,
   drawerEventId: null,
@@ -580,8 +582,8 @@ function updateAuthChrome() {
   const qaCh = $('qa-channel-label');
   if (qaCh) {
     if (!isAuth) qaCh.textContent = '当前状态：未登录（预置公共缓存免费体验）';
-    else if (state.channelMode === 'byok') qaCh.textContent = `当前通道：自有渠道 BYOK（平台 0 功能费 · ${state.byokSession.model || '未填模型'}）`;
-    else qaCh.textContent = '当前通道：网站默认模型（金额示意 · 可用余额 ¥12.40）';
+    else if (state.byokSession.model) qaCh.textContent = `当前通道：网站默认模型（BYOK 预览草稿「${state.byokSession.model}」仅存本机内存、未接入后端）`;
+    else qaCh.textContent = '当前通道：网站默认模型（服务端 MAAS 账本承担 · 演示站不计费）';
   }
 }
 
@@ -1143,17 +1145,24 @@ function renderEventDossierHtml(detail, { annotate = null, cachedQa = null, isDr
   // Inline Q&A panel (free cached-qa for Guest; live qa + channel hint for Auth)
   const qaItems = Array.isArray(cachedQa?.items) ? cachedQa.items : [];
   const activeQa = qaItems[state.cachedQaSelectedIdx] || qaItems[0];
+  const activeOriginLabel = activeQa
+    ? (activeQa.answer_origin === 'prewarmed_live_model_verified' ? '预热缓存 · 真模型预生成 · 本次未调用模型' : '预置缓存 · 规则模板生成 · 本次未调用模型')
+    : '预置缓存';
+  const activeLinkHtml = activeQa ? ((activeQa.citation_links || []).length
+    ? activeQa.citation_links.map((l) => `<a class="cite-pill" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer" title="${esc(l.url)}">${esc(l.source_name || l.title || l.url)} ↗</a>`).join('')
+    : (activeQa.citations || []).map((d) => `<span class="cite-pill">${esc(typeof d === 'string' ? d : (d.source_name || d.domain || ''))}</span>`).join('')) : '';
   const qaPanel = `<section class="qa-panel" aria-label="就这件事提问">
-    <div class="qa-head"><b>就这件事提问</b><span>${isAuth ? '逐句核验引证' : '预置公共缓存 · 免费体验'}</span></div>
+    <div class="qa-head"><b>就这件事提问</b><span>${isAuth ? '逐句核验引证 · 实时问答默认走模型' : '预置公共缓存 · 免费体验'}</span></div>
     ${qaItems.length ? `<div class="qa-chips">${qaItems.map((it, idx) => `<button type="button" class="qa-chip${idx === state.cachedQaSelectedIdx ? ' on' : ''}" data-qa-chip="${idx}" aria-pressed="${idx === state.cachedQaSelectedIdx}">${esc(it.question)}</button>`).join('')}</div>
-      <p class="qa-ans">${esc(activeQa.answer)}${(activeQa.citations || []).map((d) => `<span class="cite-pill">${esc(d)}</span>`).join('')}</p>` : ''}
+      <p style="font-size:12px;color:var(--muted);margin:6px 0 0;">预置展示卡片：${esc(activeOriginLabel)}</p>
+      <p class="qa-ans">${esc(activeQa.answer)}${activeLinkHtml}</p>` : ''}
     <form class="qa-input-row" data-inline-qa-form="${esc(detail.id)}">
       <input type="text" value="${esc(state.qaDraft)}" data-inline-qa-input aria-label="继续追问" placeholder="${isAuth ? '针对这条情报继续追问…' : '输入问题，回车行内无密码登录（不自动发起付费请求）…'}">
       <button type="submit" class="qa-send" aria-label="发送">↑</button>
     </form>
     <div class="qa-ch-bar">
-      <span>${isAuth ? (state.channelMode === 'byok' ? `当前通道：自有渠道 BYOK（平台 0 功能费）` : '当前通道：网站默认模型（金额示意 · 可用余额 ¥12.40）') : '预置公共缓存免费命中，无需登录即可体验。'}</span>
-      <button type="button" class="btn-plain" style="color:var(--cobalt);" data-nav-inline="${isAuth ? 'audit' : 'login'}">${isAuth ? '切换自有渠道 BYOK →' : '无密码登录 →'}</button>
+      <span>${isAuth ? '当前通道：网站默认模型（服务端 MAAS 账本承担 · 演示站不计费）' : '上方展示卡片为预置缓存；输入追问登录后默认实时调用模型（也可在问答页选缓存模式）。'}</span>
+      <button type="button" class="btn-plain" style="color:var(--cobalt);" data-nav-inline="${isAuth ? 'audit' : 'login'}">${isAuth ? '查看模型与渠道说明 →' : '无密码登录 →'}</button>
     </div>
     <p class="qa-note">阅读与预置公共缓存问答免费。<br>仅实时追问调用模型：网站默认模型按量计费，自有渠道 BYOK 平台 0 功能费（供应商可能另收费）。</p>
   </section>`;
@@ -2072,7 +2081,7 @@ function renderStatusRibbon(hostId) {
         <span class="ribbon-comps">${esc((s.comps || []).map(([n]) => n).join(' / '))}</span>
         <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener noreferrer">官方页 ↗</a>
       </div>`).join('')}</div>
-      <div class="status-ribbon-meta">核验于 ${esc(verified)}（演示数据） · ${esc(DEMO_SERVICES[1]?.note || '近期无未恢复事故')} · 共 ${total} 家官方 API 状态</div>
+      <div class="status-ribbon-meta">核验于 ${esc(verified)}（预置样例快照，非实时拨测） · ${esc(DEMO_SERVICES[1]?.note || '近期无未恢复事故')} · 共 ${total} 家官方 API 状态</div>
     </div>
   </div>`;
   host.querySelector('[data-toggle-ribbon]')?.addEventListener('click', () => {
@@ -2639,20 +2648,79 @@ function renderApps() {
 // ---------------------------------------------------------------------------
 function renderQaView() {
   const ev = state.events.find((e) => e.id === state.selectedEventId);
+  if (!state.user) state.qaMode = 'cached';
+  else if (state.qaMode !== 'cached') state.qaMode = 'live';
   $('qa-view-event-label').textContent = ev ? `当前事件：${ev.title}` : '未选择事件';
-  $('qa-mode-badge').textContent = state.user ? '逐句核验引证（需已授权实时模型）' : '预置公共缓存 · 免费体验';
+  $('qa-mode-badge').textContent = state.qaMode === 'cached'
+    ? '缓存问答模式 · 不实时调用模型'
+    : '实时模型问答模式 · 逐句核验引证';
+  const liveRadio = document.querySelector('input[name="qa-mode"][value="live"]');
+  const cachedRadio = document.querySelector('input[name="qa-mode"][value="cached"]');
+  if (liveRadio) {
+    liveRadio.checked = state.qaMode === 'live';
+    liveRadio.disabled = !state.user;
+  }
+  if (cachedRadio) cachedRadio.checked = state.qaMode === 'cached';
   const qaItems = state.cachedQa?.items || [];
   $('qa-cached-area').innerHTML = qaItems.length ? `<div class="qa-chips">${qaItems.map((it) => `<button type="button" class="qa-chip" data-pick-q="${esc(it.question)}">${esc(it.question)}</button>`).join('')}</div>` : '';
   $('qa-cached-area').querySelectorAll('[data-pick-q]').forEach((b) => b.addEventListener('click', () => {
     $('qa-input').value = b.dataset.pickQ;
     state.qaDraft = b.dataset.pickQ;
   }));
-  $('qa-thread').innerHTML = state.qaThread.map((t) => `<div class="qa-turn q">问：${esc(t.q)}</div><div class="qa-turn">${esc(t.a)}${(t.cites || []).map((c) => `<span class="cite-pill">${esc(c)}</span>`).join('')}</div>`).join('');
+  $('qa-thread').innerHTML = state.qaThread.map((t) => {
+    const badge = t.badge || (t.cached ? '预置缓存 · 未实时调用模型' : '模型问答');
+    const links = (t.cites || []).map((c) => {
+      if (c && typeof c === 'object') {
+        const url = safeUrl(c.url);
+        const label = c.label || c.source_name || '来源';
+        return url !== '#' ? `<a class="cite-pill" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">${esc(label)} ↗</a>` : `<span class="cite-pill">${esc(label)}</span>`;
+      }
+      return `<span class="cite-pill">${esc(String(c))}</span>`;
+    }).join(' ');
+    return `<div class="qa-turn q">问：${esc(t.q)}</div><div class="qa-turn"><div style="font-size:12px;color:var(--muted);margin-bottom:4px;">${esc(badge)}</div>${esc(t.a)} ${links}</div>`;
+  }).join('');
   updateAuthChrome();
 }
 
 async function submitLiveQa(question) {
+  if (!question) return;
   state.qaDraft = question;
+  const useCache = !state.user || state.qaMode === 'cached';
+  if (useCache) {
+    try {
+      const evId = state.selectedEventId;
+      const cachedRes = (state.cachedQa && state.cachedQa.event_id === evId)
+        ? state.cachedQa
+        : await api(`/api/companion/events/${encodeURIComponent(evId)}/cached-qa`);
+      const items = cachedRes.items || [];
+      if (!items.length) {
+        toast('该事件当前无预置缓存问答（如处于复核状态已自动停用）', true);
+        return;
+      }
+      const exact = items.find((it) => it && it.question && it.question.trim() === question.trim());
+      const picked = exact || items[0];
+      const links = (picked.citation_links || []).map((l) => ({ label: l.source_name || l.title || l.url, url: l.url }));
+      const origin = picked.answer_origin === 'prewarmed_live_model_verified'
+        ? '预热缓存 · 真模型预生成（本次 0 模型调用）'
+        : '预置缓存 · 规则模板生成（本次 0 模型调用）';
+      const note = exact ? '' : `\n（未完全匹配预置问题，以下为该事件最相近的预置缓存问答：${picked.question}）`;
+      state.qaThread.push({ q: question, a: (picked.answer || '') + note, cites: links, cached: true, badge: origin });
+      state.qaDraft = '';
+      if ($('qa-input')) $('qa-input').value = '';
+      if ($('qa-audit-trace')) {
+        $('qa-audit-trace').textContent = JSON.stringify({
+          request_mode: state.user ? 'user_selected_cache' : 'guest_preset_cache',
+          cached: true, llm_invoked: false, response_origin: cachedRes.response_origin || 'preset_cache',
+          matched_question: picked.question, answer_origin: picked.answer_origin || 'rule_template',
+        }, null, 2);
+      }
+      renderQaView();
+      toast(exact ? '已返回预置缓存问答（0 模型调用，已明确标注）' : '已返回相近预置缓存问答（非实时生成，已明确标注）');
+    } catch (err) {
+      toast(`获取缓存问答失败：${err.message}`, true);
+    }
+    return;
+  }
   if (!state.user) {
     const box = $('qa-inline-login');
     box.hidden = false;
@@ -2665,32 +2733,30 @@ async function submitLiveQa(question) {
     toast('该条目正在复核或已退出收录，暂不支持问答', true);
     return;
   }
-  const matchedCache = (state.cachedQa?.event_id === state.selectedEventId ? state.cachedQa?.items : [])
-    .find((it) => it && it.question && it.question.trim() === question.trim());
-  if (matchedCache) {
-    state.qaThread.push({ q: question, a: matchedCache.answer || '', cites: matchedCache.citations || [] });
-    state.qaDraft = '';
-    if ($('qa-input')) $('qa-input').value = '';
-    renderQaView();
-    toast('已命中预置公共缓存问答（0 LLM 调用 · 免费）');
-    return;
-  }
-  if (state.channelMode === 'byok') {
-    toast('BYOK 密钥仅存前端内存；演示后端不代持密钥，切回默认模型即可联调');
-    return;
-  }
   try {
     const res = await api('/api/companion/qa', {
       method: 'POST',
       body: { question, event_id: state.selectedEventId, conversation_id: state.qaConversationId },
       requireUser: true,
     });
-    const cites = (res.citations || []).map((c) => c.domain || domainOf(c.url) || c.source_name).filter(Boolean).slice(0, 3);
-    state.qaThread.push({ q: question, a: res.answer || '', cites });
+    const cites = (res.citations || []).map((c) => ({
+      label: [c.source_name || domainOf(c.source_url) || c.domain, c.title].filter(Boolean).join(' · ').slice(0, 48) || '原文',
+      url: c.source_url || c.url || '',
+    })).filter((c) => c.url.startsWith('http')).slice(0, 5);
+    const modeLabel = res.response_origin === 'live_model' ? '实时模型问答' : '非实时/脚本模型输出';
+    const badge = res.abstained
+      ? `${modeLabel} · 核验未通过已拒答（未写入记忆）`
+      : `${modeLabel} · 已核验引证 · 本次真实调用模型`;
+    state.qaThread.push({ q: question, a: res.answer || '', cites, cached: false, badge });
     state.qaDraft = '';
     $('qa-input').value = '';
-    $('qa-audit-trace').textContent = JSON.stringify({ execution_mode: res.execution_mode, rail_trace: res.rail_trace, team_audit: res.team_audit }, null, 2);
+    $('qa-audit-trace').textContent = JSON.stringify({
+      response_origin: res.response_origin, is_cached: false, execution_mode: res.execution_mode,
+      abstained: res.abstained, memory_persisted: res.memory_persisted,
+      rail_trace: res.rail_trace, team_audit: res.team_audit,
+    }, null, 2);
     renderQaView();
+    if (res.abstained) toast('证据核验未通过，已 fail-closed 拒答（未写入记忆）');
   } catch (err) {
     $('qa-audit-trace').textContent = `HTTP ${err.status || ''} · ${err.message}`;
     toast(err.status === 503 ? '实时追问不可用（503）。请管理员配置 MAAS_API_KEY 以启用 antdigital/ling-3.2-air。' : `追问失败：${err.message}`, true);
@@ -2893,6 +2959,17 @@ function bindEvents() {
   // QA view
   $('qa-input')?.addEventListener('input', () => { state.qaDraft = $('qa-input').value; });
   $('qa-form')?.addEventListener('submit', (e) => { e.preventDefault(); submitLiveQa(($('qa-input').value || '').trim()); });
+  document.querySelectorAll('input[name="qa-mode"]').forEach((r) => r.addEventListener('change', () => {
+    if (r.value === 'live' && !state.user) {
+      toast('实时模型问答需先无密码登录；当前继续使用预置缓存问答');
+      r.checked = false;
+      state.qaMode = 'cached';
+      renderQaView();
+      return;
+    }
+    state.qaMode = r.value === 'cached' ? 'cached' : 'live';
+    renderQaView();
+  }));
 
   // Guest / Auth reading & channels
   $('guest-login-form')?.addEventListener('submit', async (e) => {
@@ -2952,25 +3029,29 @@ function bindEvents() {
     syncAuditTabs();
   }));
   const selectChannel = (mode) => {
-    state.channelMode = mode;
-    $('radio-ch-default').checked = mode === 'default';
-    $('radio-ch-byok').checked = mode === 'byok';
+    // Preview-only selection: BYOK credentials stay local and are never active
+    // for backend requests, so the active radio/badges must stay honest.
+    state.byokPreviewOpen = mode === 'byok';
+    state.channelMode = 'default';
+    $('radio-ch-default').checked = true;
+    $('radio-ch-byok').checked = false;
     $('panel-ch-default').classList.toggle('selected', mode === 'default');
     $('panel-ch-byok').classList.toggle('selected', mode === 'byok');
-    $('badge-ch-default').textContent = mode === 'default' ? '当前使用 · 按量计费' : '按量计费';
-    $('badge-ch-byok').textContent = mode === 'byok' ? '当前使用 · 平台 0 功能费' : '平台 0 功能费';
+    $('badge-ch-default').textContent = '当前使用 · 网站默认模型';
+    $('badge-ch-byok').textContent = mode === 'byok' ? '正在预览 · 未接入后端' : '本地配置预览 · 未接入后端';
     updateAuthChrome();
   };
   $('radio-ch-default')?.addEventListener('change', () => selectChannel('default'));
-  $('radio-ch-byok')?.addEventListener('change', () => selectChannel('byok'));
+  $('radio-ch-byok')?.addEventListener('click', (e) => { e.preventDefault(); selectChannel('byok'); toast('BYOK 面板仅作本地配置预览，后端问答始终走网站默认模型'); });
   $('btn-byok-select')?.addEventListener('click', () => {
     state.byokSession = {
       baseUrl: $('byok-base-url').value.trim(),
       model: $('byok-model').value.trim(),
       apiKey: $('byok-key').value.trim(),
     };
-    selectChannel('byok');
-    toast('已切换至自有渠道 BYOK（密钥仅存当前浏览器内存）');
+    selectChannel('default');
+    $('panel-ch-byok').classList.add('selected');
+    toast('已保存预览草稿（仅存本机浏览器内存，不发送后端）；问答仍走网站默认模型');
   });
   $('btn-byok-remove')?.addEventListener('click', () => {
     state.byokSession = { baseUrl: '', model: '', apiKey: '' };

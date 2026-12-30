@@ -147,7 +147,8 @@ uvicorn auratracer_companion.server:create_app --factory --host 127.0.0.1 --port
   `temperature=0.2`、`max_tokens=4096`，关闭推理模式；
   每次调用记录到独立用量账本 `data/runtime/demo-usage.jsonl`（容器内为挂载卷）；
   模型调用失败时接口返回 502 `LLM_CALL_FAILED`，不返回伪造输出。
-- **渠道选择**：默认优先 MaaS，未配置时回退到 SUBQ。v9 的 BYOK 仅演示浏览器内存配置，实时问答使用服务端渠道。
+- **渠道选择**：默认优先 MaaS，未配置时回退到 SUBQ。BYOK 仅保留本地配置预览（界面标注「未接入后端」，点击不切换通道），实时问答统一使用服务端渠道。
+- **问答缓存与预热**：默认加载 `data/qa_cache.json`（由 `scripts/prewarm_qa_cache.py` 用真模型生成并经核验通过），访客默认走「缓存问答」（不实时调用模型、明确标注），登录用户可在界面显式选择「缓存问答 / 实时模型」。运行时差分阈值默认读取 `data/eval_report.json` 的 tuned 阈值（`fact_overlap_threshold=0.5`、`strict_numeric_grounding=true`）。
 - **密钥安全**：`MAAS_API_KEY` 与 `SUBQ_API_KEY` 仅从环境变量读取；`.env` 被 `.gitignore` 忽略；
   仓库、镜像层、日志与 `/health` 均不写入密钥；错误信息如包含密钥会被替换为 `[REDACTED]`。
 

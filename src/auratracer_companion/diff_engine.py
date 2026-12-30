@@ -56,10 +56,14 @@ _CLAIMS_CACHE: dict[str, list[DiffFact]] = {}
 class DiffThresholds:
     """Tunable parameters for claim novelty and duplicate detection."""
 
-    novelty_threshold: float = 0.58
+    novelty_threshold: float = 0.38
     fact_overlap_threshold: float = 0.62
     correction_boost: float = 0.25
     max_annotations: int = 3
+    # When True, candidate-specific numbers cannot be suppressed by priors that
+    # only contain vague word counts ("近千"/"数百"). Runtime defaults enable
+    # this; offline RSI evaluation leaves it False to preserve report repro.
+    strict_numeric_grounding: bool = False
 
 
 def _tokens(text: str) -> set[str]:
@@ -110,6 +114,80 @@ def fact_similarity(candidate: str, prior_texts: list[str]) -> float:
     return min(1.0, best)
 
 
+def evidence_support_check(
+    candidate: str,
+    evidence_texts: list[str],
+    *,
+    min_similarity: float = 0.30,
+    min_token_cover: float = 0.45,
+) -> dict[str, Any]:
+    """Check whether a candidate sentence is factually supported by cited evidence.
+
+    Uses public extracted claim sentences and report titles (never ``content_text``)
+    and enforces both topical overlap and numeric grounding so a fabricated
+    number or unrelated assertion cannot pass merely by citing a valid report id.
+    """
+    clean = re.sub(r"\s+", " ", str(candidate or "")).strip()
+    pool = [
+        re.sub(r"\s+", " ", str(t or "")).strip()
+        for t in (evidence_texts or [])
+        if str(t or "").strip()
+    ]
+    cand_toks = _tokens(clean)
+    if not clean or not cand_toks:
+        return {
+            "ok": False,
+            "reason": "empty_sentence",
+            "similarity": 0.0,
+            "token_cover": 0.0,
+            "missing_numbers": [],
+        }
+    if not pool:
+        return {
+            "ok": False,
+            "reason": "no_cited_evidence_text",
+            "similarity": 0.0,
+            "token_cover": 0.0,
+            "missing_numbers": sorted(_numbers(clean)),
+        }
+    sim = fact_similarity(clean, pool)
+    pool_toks: set[str] = set()
+    pool_nums: set[str] = set()
+    for text in pool:
+        pool_toks |= _tokens(text)
+        pool_nums |= _numbers(text)
+    cover = len(cand_toks & pool_toks) / max(1, len(cand_toks))
+    # Ignore single-digit ordinals (e.g. "第1点"); multi-digit / decimal / percent
+    # numbers absent from the cited evidence are strong fabrication signals.
+    missing_numbers = sorted(
+        n for n in (_numbers(clean) - pool_nums)
+        if len(n.replace("%", "").replace(".", "")) > 1 or "." in n or "%" in n
+    )
+    if missing_numbers:
+        return {
+            "ok": False,
+            "reason": "unsupported_number_in_candidate",
+            "similarity": round(sim, 4),
+            "token_cover": round(cover, 4),
+            "missing_numbers": missing_numbers,
+        }
+    if sim < min_similarity and cover < min_token_cover:
+        return {
+            "ok": False,
+            "reason": "claim_not_supported_by_cited_evidence",
+            "similarity": round(sim, 4),
+            "token_cover": round(cover, 4),
+            "missing_numbers": [],
+        }
+    return {
+        "ok": True,
+        "reason": "evidence_supported",
+        "similarity": round(sim, 4),
+        "token_cover": round(cover, 4),
+        "missing_numbers": [],
+    }
+
+
 def fact_is_covered(
     candidate: str,
     prior_texts: list[str],
@@ -142,8 +220,14 @@ def fact_is_covered(
         novel_significant = bool(novel_ascii) or len(novel_cjk) >= 2
         # A candidate containing numbers that never appeared in the prior
         # claim carries new numeric information unless wording is nearly
-        # identical.
-        if cand_nums and prior_nums and not cand_nums.issubset(prior_nums):
+        # identical. Under strict_numeric_grounding this also applies when the
+        # prior only used vague words ("近千"/"数百") with an empty prior_nums.
+        missing_num = (
+            not cand_nums.issubset(prior_nums)
+            if thresholds.strict_numeric_grounding
+            else (bool(prior_nums) and not cand_nums.issubset(prior_nums))
+        )
+        if cand_nums and missing_num:
             if jaccard >= 0.8 and token_cover >= 0.9 and not novel_ascii:
                 if token_cover > best_score:
                     best_score, best_text = token_cover, prior
@@ -269,6 +353,7 @@ def extract_claims(
             event.summary,
             ",".join(r.id for r in event.reports),
             str(len(event.article_sections)),
+            str(thresholds.novelty_threshold),
             str(thresholds.fact_overlap_threshold),
         ]).encode("utf-8")
     ).hexdigest()

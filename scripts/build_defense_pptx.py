@@ -52,7 +52,7 @@ def load_meta() -> dict:
     default = {
         "repo_url": "https://github.com/yklbigdata/auratracer-companion-demo",
         "live_url": "http://139.9.140.104",
-        "test_count": "60",
+        "test_count": "69",
         "llm_name": "antdigital/ling-3.2-air",
         "soak_summary": "30m 浸泡 34,244 次请求 / NRestarts=0 / 客户端成功率 99.991%（服务端 nginx 窗口内 0 次 5xx；客户端 3 次 502 已如实披露）",
         "commit_sha": current_commit_sha(),
@@ -65,7 +65,6 @@ def load_meta() -> dict:
     if META_PATH.is_file():
         loaded = json.loads(META_PATH.read_text(encoding="utf-8"))
         default.update(loaded)
-    default["test_count"] = "60"
     default["commit_sha"] = current_commit_sha()
     default["soak_summary"] = "30m 浸泡 34,244 次请求 / NRestarts=0 / 客户端 2xx 率 99.991%（nginx 窗口内 0 次 5xx；客户端 3 次 502 已如实披露）"
     return default
@@ -357,7 +356,7 @@ def build(out_pptx: Path | None = None) -> None:
     add_chrome(s, "03 · 核心技术", "三智能体共识工作流 + R1–R4 确定性护栏：把幻觉拦在门外", 7)
     stages = [
         ("① Reader", "检索证据 & 计算差分", "调用 4 个 LocalFunction 工具读取事件投影与已读游标，生成带 evidence_id 的候选回答。", COBALT),
-        ("② Verifier", "确定性证据核验", "逐句校验 evidence_id 是否存在、URL 是否合法 http(s)；空引用/非法协议直接拦截。", RGBColor(0x0F, 0x76, 0x6E)),
+        ("② Verifier", "确定性证据核验", "校验 evidence_id/URL 与证据片段支撑（含数字锚定），检索无命中返回空，拒答不写记忆。", RGBColor(0x0F, 0x76, 0x6E)),
         ("③ Critic", "诚实度与新旧判别", "剥离「最新进展」措辞做覆盖检测，拦下旧闻伪装；按 6 类 SourceRole 严禁转载冒充一手。", AMBER),
         ("④ Rail R1–R4", "运行时双清与拒答", "after_tool_call 同步改写 tool_result 与 tool_msg.content（#4368），确保 0 私有正文进入 LLM。", SAGE),
     ]
@@ -397,7 +396,7 @@ def build(out_pptx: Path | None = None) -> None:
         ("数据入口净化", "公开投影 seed_events.json 不包含任何 content_text 原文正文（Schema 级剔除）。"),
         ("出口递归剥离", "HTTP 响应、MCP 工具输出均递归清理 *_content_text / full_text 字段。"),
         ("Rail R4 双写保护", "after_tool_call 同步改写 tool_result 与 tool_msg.content（Issue #4368）。"),
-        ("模型 fail-closed", "未配置 API Key 时问答明确返回 503 LLM_NOT_CONFIGURED，不编造答案；BYOK 仅用 <YOUR_API_KEY> 占位。"),
+        ("模型 fail-closed", "未配置 API Key 返回 503 不编造；检索无命中返回空结果，拒答不写记忆。"),
         ("Service Worker 策略", "私有 /api/companion/* 强制 network-only，不将个人已读数据写入浏览器离线缓存。"),
     ], size=12.8, gap=0.16)
 
@@ -434,7 +433,7 @@ def build(out_pptx: Path | None = None) -> None:
         ("720px 详情抽屉", "概览 / 评测与实测 / 价格与接入三标签页无跳页浏览。"),
         ("统计学诚实", "样本 n<5 自动抑制百分位，标示「样本不足 · n=3」。"),
         ("原生币种测算", "支持按 token 量实时计算 ¥ 月度成本估算。"),
-        ("BYOK 透明接入", "示例仅含 <YOUR_API_KEY> 占位符，零诱导绑定。"),
+        ("渠道与缓存透明", "BYOK 仅本地预览不切换通道；缓存/实时问答明确区分，无伪余额。"),
     ], size=12.2, gap=0.14)
 
     # ── Slide 12: Live Demo - Opportunities CFP & Mobile Bottom Sheet ──

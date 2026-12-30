@@ -1,7 +1,7 @@
 {
   "repo_url": "https://github.com/yklbigdata/auratracer-companion-demo",
   "live_url": "http://139.9.140.104",
-  "test_count": "58",
+  "test_count": "69",
   "llm_name": "antdigital/ling-3.2-air",
   "commit_sha": "96da73a",
   "soak_summary": "在线 Q&A 实测 200 OK（7 引用 / 2 拦截）；30m 正式浸泡运行中（结束后自动回填）",

@@ -12,8 +12,8 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
-  <link rel="stylesheet" href="/static/app.css?v=v9-2">
-  <script type="module" src="/static/app.js?v=v9-2"></script>
+  <link rel="stylesheet" href="/static/app.css?v=v9-4">
+  <script type="module" src="/static/app.js?v=v9-4"></script>
 </head>
 <body>
 <div class="page-shell">
@@ -185,6 +185,10 @@
         </div>
         <div class="qa-panel">
           <div class="qa-head"><b>就当前事件提问</b><span id="qa-mode-badge">预置公共缓存 · 免费体验</span></div>
+          <div id="qa-mode-switch" class="qa-mode-switch" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:8px 0;font-size:13px;color:var(--secondary);">
+            <label><input type="radio" name="qa-mode" value="live" checked> 实时模型问答（调用服务端模型并逐句核验）</label>
+            <label><input type="radio" name="qa-mode" value="cached"> 预置/预热缓存问答（不调用模型 · 明确标注缓存来源）</label>
+          </div>
           <div id="qa-cached-area"></div>
           <div class="qa-thread" id="qa-thread"></div>
           <form class="qa-input-row" id="qa-form">
@@ -227,7 +231,7 @@
         <div class="header-block">
           <div>
             <h2 class="page-h1">模型榜</h2>
-            <p class="lead" id="models-lead">复用 guanlan 原生目录与评测明细（点击行打开右侧 720px 详情抽屉 · 示意数据）</p>
+            <p class="lead" id="models-lead">内置样例目录（非实时评测数据，跑分与价格以各厂商官方为准 · 点击行打开 720px 详情抽屉）</p>
           </div>
           <button type="button" class="btn-plain" id="btn-models-follow-filter" style="color:var(--cobalt);font-weight:500;" hidden>仅看已关注 (3) · 未开启</button>
         </div>
@@ -250,7 +254,7 @@
         <div class="header-block">
           <div>
             <h2 class="page-h1">AI 机会与活动中心</h2>
-            <p class="lead" id="apps-lead">实时聚合 AI 竞赛、黑客松、学术 CFP 征稿、技术会议与开发者资助（已明确采用 CFP 征稿，零广告混排 · 示意数据）</p>
+            <p class="lead" id="apps-lead">内置样例目录：AI 竞赛、黑客松、学术 CFP 征稿与开发者资助（样例数据，非实时抓取；截止时间请以主办方官网为准）</p>
           </div>
           <button type="button" class="btn btn-dark" id="btn-opp-submit-toggle">+ 提交机会（编辑 48h 核验）</button>
         </div>
@@ -374,8 +378,8 @@
               </div>
               <p style="margin-top:6px;padding-left:24px;font-size:13.5px;color:var(--secondary);">演示站默认使用 <code>antdigital/ling-3.2-air</code>，由服务端配置 <code>MAAS_API_KEY</code>（独立账本）；预置公共缓存问答命中免费。</p>
               <div class="ch-billing" style="padding-left:24px;">
-                <span>金额均为示意 · 可用余额 <strong>¥12.40</strong> · 本月模型调用 ¥1.85</span>
-                <span>按次透明计费</span>
+                <span>演示站由服务端统一账本承担模型调用费用，不展示个人余额或扣费金额</span>
+                <span>服务端默认通道</span>
               </div>
             </article>
 
@@ -385,9 +389,9 @@
                   <input type="radio" name="model-channel" id="radio-ch-byok" value="byok">
                   <label for="radio-ch-byok" class="ch-title">接入自有渠道模型（BYOK）</label>
                 </div>
-                <span class="ch-badge muted" id="badge-ch-byok">平台 0 功能费</span>
+                <span class="ch-badge muted" id="badge-ch-byok">本地配置预览 · 未接入后端</span>
               </div>
-              <p style="margin-top:6px;padding-left:24px;font-size:13.5px;color:var(--secondary);">可选 BYOK 配置仅存当前浏览器会话内存。演示站不转发自有密钥，实时追问请切回网站默认模型。</p>
+              <p style="margin-top:6px;padding-left:24px;font-size:13.5px;color:var(--secondary);">可选 BYOK 配置仅存当前浏览器会话内存。演示站不转发自有密钥；实时追问始终使用网站默认模型。</p>
               <div class="byok-grid" style="padding-left:24px;">
                 <div class="byok-field">
                   <label for="byok-base-url">接口地址 Base URL</label>
@@ -407,7 +411,7 @@
                 <div style="display:flex;gap:12px;">
                   <button type="button" class="btn-plain" id="btn-byok-remove">移除渠道</button>
                   <button type="button" class="btn-plain" id="btn-byok-test" style="color:var(--cobalt);">测试配置</button>
-                  <button type="button" class="btn btn-cobalt btn-sm" id="btn-byok-select">切换为此渠道</button>
+                  <button type="button" class="btn btn-cobalt btn-sm" id="btn-byok-select">保存预览草稿（不切换通道）</button>
                 </div>
               </div>
             </article>

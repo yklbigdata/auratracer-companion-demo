@@ -33,6 +33,7 @@ from .corpus import AuraTracerCorpus, canonicalize_url
 from .diff_engine import (
     DiffThresholds,
     compute_version_diff,
+    evidence_support_check,
     extract_claims,
     fact_is_covered,
 )
@@ -63,14 +64,18 @@ READER_SYSTEM_PROMPT = """[COMPANION_ROLE:reader]
 可用工具：event_search（检索事件）、event_version_diff（对比用户已读版本游标）、evidence_lookup（逐句证据检索）、source_stats（来源角色统计）。
 硬性规则：
 1. 先用工具核实事件、已读版本差异与来源角色，不要凭记忆回答。
-2. 每个事实句单独一行，句末必须标注引用：[evidence: <report_id>|<http(s) 来源URL>]；没有证据的句子必须拒答或省略。
+2. 每个事实句单独一行，引用标记必须紧跟在句末标点之后、处于同一行内：[evidence: <report_id>|<http(s) 来源URL>]（严禁把引用标记单独放到下一行）。其中 report_id 必须使用 reports[].id 或 claims[].evidence_id（以 r- 开头的报道 ID），严禁使用 claims[].claim_id（clm_ 开头）。没有证据的句子必须拒答或省略。
 3. 不要把用户已读旧事实包装成“最新进展/新增/首次突破”。
 4. 转载（syndicated）或自动改写（generated_rewrite）不得称为“一手材料”。
 5. 不得删除、隐藏任何报道；不披露私有正文。"""
 
 VERIFIER_SYSTEM_PROMPT = """[COMPANION_ROLE:verifier]
 你是「伴读」核验员。你的职责是逐句核验候选答案的事实句是否有有效的 evidence_id 与 http(s) 来源 URL。
-必须调用 evidence_lookup 工具核对当前事件证据，然后只输出 JSON：
+每个候选句附带 evidence_excerpts（被引用报道的公开抽取依据句，不含私有正文）。
+必须调用 evidence_lookup 工具核对当前事件证据；证据支持检查不仅看引用 ID 是否存在，还要看候选句的事实、实体与数值是否被该报道的证据句直接支持：
+- 候选句出现被引用报道证据句中不存在的数字（如把 948 改成 9999）或无法从证据句推出的事实断言，必须 reject。
+- 同一事件其他报道的数据不能借用来证明该 evidence_id 没说的内容。
+然后只输出 JSON：
 {"verdicts":[{"index":0,"verdict":"accept"|"reject","reason":"..."}]}
 证据缺失、evidence_id 不存在、URL 非法或句子为空时必须 reject（fail-closed）。不得输出 JSON 以外的解释。"""
 
@@ -78,9 +83,9 @@ CRITIC_SYSTEM_PROMPT = """[COMPANION_ROLE:critic]
 你是「伴读」挑刺员。你的职责是挑出两类问题：
 1) 旧事实伪装成新进展：对照 excluded_already_read（用户已读报告中的事实），凡把已读旧事实说成“最新进展/新增/首次/突破”的句子必须 reject。
 2) 转载或自动改写伪装成一手来源：对照 source_role，凡把 syndicated/generated_rewrite 或其他非 primary 报道称为“一手材料/官方一手”的句子必须 reject。
-必要时调用 source_stats / evidence_lookup 核对来源角色与证据，然后只输出 JSON：
+必要时调用 source_stats / evidence_lookup 核对来源角色与证据。严格限定拒绝范围：只有上述两类问题（旧事实冒充新进展、转载/改写冒充一手）或证据明确矛盾时才 reject；不同报道对同一数字给出精确值（如 948）与约数（如“近千”）属于相互印证而非矛盾，不要因此 reject。输出 JSON 时键名后必须使用英文半角冒号 `:`：
 {"verdicts":[{"index":0,"verdict":"accept"|"reject","reason":"..."}]}
-可疑即 reject；不得输出 JSON 以外的解释。"""
+对上述两类问题可疑即 reject；不得输出 JSON 以外的解释。"""
 
 _NEED_RE = re.compile(
     r"最新进展|新增|首次|突破|新突破|最新|刚发布|刚刚|new progress|latest|breakthrough",
@@ -132,6 +137,58 @@ def _parse_json_object(text: str) -> dict[str, Any] | None:
         except json.JSONDecodeError:
             pass
     return None
+
+
+def _repair_verdict_key_punctuation(raw: str) -> str:
+    """Fix fullwidth colons or missing quotes after known verdict JSON keys only."""
+    text = re.sub(r'"(index|idx|verdict|reason|rule)"\s*：\s*', r'"\1": ', raw)
+    text = re.sub(r'"(index|idx|verdict|reason|rule)[：:]\s*', r'"\1": ', text)
+    return text
+
+
+def _salvage_verdicts_from_text(raw: str) -> dict[int, dict[str, Any]]:
+    """Token-stream fallback to recover explicit per-index verdicts from malformed JSON.
+
+    Only explicit ``index`` + ``verdict`` pairs are recovered; indices without an
+    explicit verdict stay absent and continue to fail closed downstream.
+    """
+    token_re = re.compile(
+        r'"(?P<k>index|idx|verdict)"\s*[：:]\s*(?:\s*(?P<num>\d+)|\s*"(?P<val>[a-zA-Z_]+)")'
+    )
+    out: dict[int, dict[str, Any]] = {}
+    cur_idx: int | None = None
+    for m in token_re.finditer(raw or ""):
+        k = m.group("k")
+        if k in ("index", "idx") and m.group("num") is not None:
+            cur_idx = int(m.group("num"))
+        elif k == "verdict" and cur_idx is not None and m.group("val"):
+            v_raw = m.group("val").strip().lower()
+            verdict = "accept" if v_raw in ("accept", "accepted", "pass", "keep", "ok") else "reject"
+            out[cur_idx] = {
+                "verdict": verdict,
+                "reason": "salvaged_from_malformed_json",
+                "rule": "salvage_json",
+            }
+    return out
+
+
+def _parse_verdicts_with_salvage(text: str) -> tuple[dict[str, Any] | None, dict[int, dict[str, Any]], bool]:
+    """Return (parsed_json, normalized_verdicts, salvaged_flag)."""
+    parsed = _parse_json_object(text)
+    if parsed is not None:
+        verdicts = _normalize_verdicts(parsed)
+        if verdicts:
+            return parsed, verdicts, False
+    repaired = _repair_verdict_key_punctuation(str(text or ""))
+    parsed2 = _parse_json_object(repaired)
+    if parsed2 is not None:
+        verdicts = _normalize_verdicts(parsed2)
+        if verdicts:
+            return parsed2, verdicts, False
+    salvaged = _salvage_verdicts_from_text(text)
+    if salvaged:
+        return None, salvaged, True
+    return parsed, {}, False
 
 
 def _normalize_verdicts(parsed: dict[str, Any] | None) -> dict[int, dict[str, Any]]:
@@ -376,13 +433,33 @@ class CompanionAgentSystem:
     ) -> tuple[list[dict[str, Any]], dict[str, ReportRecord], set[str]]:
         by_id, by_url, valid_ids = self._event_report_catalog(self.corpus, event)
         candidates: list[dict[str, Any]] = []
-        lines = [
-            line.strip()
-            for line in str(reader_output or "").splitlines()
-            if line.strip()
-        ]
-        if not lines and str(reader_output or "").strip():
-            lines = [s.strip() for s in _SENT_SPLIT_RE.split(str(reader_output)) if s.strip()]
+        claim_to_report_id: dict[str, str] = {}
+        if event is not None:
+            for _cl in extract_claims(event, thresholds=self.thresholds):
+                claim_to_report_id[_cl.claim_id] = _cl.evidence_id
+        raw_lines: list[str] = []
+        for _line in str(reader_output or "").splitlines():
+            for _piece in re.split(r"(?<=\])\s+(?!\[evidence:)", _line.strip()):
+                if _piece.strip():
+                    raw_lines.append(_piece.strip())
+        if not raw_lines and str(reader_output or "").strip():
+            raw_lines = [s.strip() for s in _SENT_SPLIT_RE.split(str(reader_output)) if s.strip()]
+        # Models often place `[evidence: ...]` on its own line right after a
+        # sentence. Bind citation-only lines to the preceding sentence instead
+        # of producing a citationless sentence + an empty-text candidate pair.
+        lines: list[str] = []
+        for raw_line in raw_lines:
+            markers_here = list(_EVIDENCE_MARKER_RE.finditer(raw_line))
+            clean_here = _EVIDENCE_MARKER_RE.sub("", _BULLET_RE.sub("", raw_line)).strip()
+            if markers_here and not clean_here and lines:
+                prev_has_marker = bool(_EVIDENCE_MARKER_RE.search(lines[-1]))
+                if not prev_has_marker:
+                    lines[-1] = f"{lines[-1]} {raw_line}"
+                    continue
+                # Extra citation for the same preceding sentence is attached to it.
+                lines[-1] = f"{lines[-1]} {raw_line}"
+                continue
+            lines.append(raw_line)
         for idx, raw_line in enumerate(lines):
             line = _BULLET_RE.sub("", raw_line).strip()
             if not line:
@@ -395,9 +472,22 @@ class CompanionAgentSystem:
                 marker_urls.append((m.group(2) or "").strip())
             clean_text = _EVIDENCE_MARKER_RE.sub("", line).strip()
             clean_text = re.sub(r"\s{2,}", " ", clean_text).strip()
-            evidence_id = marker_ids[0] if marker_ids else ""
+            raw_marker_id = marker_ids[0] if marker_ids else ""
+            evidence_id = raw_marker_id
             given_url = marker_urls[0] if marker_urls else ""
             report = by_id.get(evidence_id)
+            if report is None and raw_marker_id:
+                # Models occasionally cite a claim_id (clm_...) or swap IDs while
+                # providing the exact canonical report URL. Resolve only to an
+                # actual report from this event; mismatched URL still fails closed.
+                resolved_rid = ""
+                if given_url.startswith(("http://", "https://")):
+                    resolved_rid = by_url.get(canonicalize_url(given_url), "")
+                if not resolved_rid:
+                    resolved_rid = claim_to_report_id.get(raw_marker_id, "")
+                if resolved_rid in by_id:
+                    evidence_id = resolved_rid
+                    report = by_id[resolved_rid]
             url_matches = True
             if report is not None:
                 if given_url and given_url.startswith(("http://", "https://")):
@@ -474,7 +564,12 @@ class CompanionAgentSystem:
         })
         return new_payload
 
-    def _run_verifier_deterministic(self, candidate: dict[str, Any], valid_ids: set[str]) -> dict[str, Any]:
+    def _run_verifier_deterministic(
+        self,
+        candidate: dict[str, Any],
+        valid_ids: set[str],
+        evidence_by_report: dict[str, list[str]] | None = None,
+    ) -> dict[str, Any]:
         eid = str(candidate.get("evidence_id") or "")
         url = str(candidate.get("source_url") or "")
         text = str(candidate.get("text") or "").strip()
@@ -502,7 +597,17 @@ class CompanionAgentSystem:
                 "reason": "empty_sentence",
                 "rule": "citation_required",
             }
-        return {"ok": True, "reason": "citation_valid", "rule": "citation_required"}
+        support: dict[str, Any] = {"ok": True, "reason": "evidence_supported"}
+        if evidence_by_report is not None:
+            support = evidence_support_check(text, evidence_by_report.get(eid, []))
+            if not support["ok"]:
+                return {
+                    "ok": False,
+                    "reason": support["reason"],
+                    "rule": "evidence_support",
+                    "support": support,
+                }
+        return {"ok": True, "reason": "citation_valid", "rule": "citation_required", "support": support}
 
     async def _run_verifier_stage(self, payload: dict[str, Any]) -> dict[str, Any]:
         assert self.verifier is not None and self.verifier_rail is not None
@@ -512,6 +617,13 @@ class CompanionAgentSystem:
         candidates, by_id, valid_ids = self._parse_candidates(
             str(payload.get("reader_output") or ""), event
         )
+        evidence_by_report: dict[str, list[str]] = {}
+        if event is not None:
+            for cl in extract_claims(event, thresholds=self.thresholds):
+                evidence_by_report.setdefault(cl.evidence_id, []).append(cl.text)
+            for rid, rep in by_id.items():
+                if rep.title and rep.title not in evidence_by_report.setdefault(rid, []):
+                    evidence_by_report[rid].append(rep.title)
         conversation_id = str(payload.get("conversation_id") or "companion")
         public_candidates = [
             {
@@ -521,6 +633,7 @@ class CompanionAgentSystem:
                 "source_url": c["source_url"],
                 "source_name": c["source_name"],
                 "source_role": c["source_role"],
+                "evidence_excerpts": evidence_by_report.get(str(c["evidence_id"]), [])[:12],
             }
             for c in candidates
         ]
@@ -534,13 +647,12 @@ class CompanionAgentSystem:
             {"query": prompt, "conversation_id": f"{conversation_id}:verifier"}
         )
         model_output = str(out.get("output") or "") if isinstance(out, dict) else str(out)
-        parsed = _parse_json_object(model_output)
-        model_verdicts = _normalize_verdicts(parsed)
+        parsed, model_verdicts, salvaged = _parse_verdicts_with_salvage(model_output)
         deterministic: list[dict[str, Any]] = []
         final_verdicts: list[dict[str, Any]] = []
         for cand in candidates:
             idx = int(cand["index"])
-            det = self._run_verifier_deterministic(cand, valid_ids)
+            det = self._run_verifier_deterministic(cand, valid_ids, evidence_by_report)
             deterministic.append({"index": idx, **det})
             model_v = model_verdicts.get(idx)
             if model_v is None:
@@ -549,6 +661,7 @@ class CompanionAgentSystem:
                     "reason": "verifier_output_unparseable_or_missing_verdict_fail_closed",
                     "rule": "fail_closed",
                     "model_verdict": None,
+                    "support": det.get("support"),
                 }
             else:
                 accept = model_v["verdict"] == "accept" and det["ok"]
@@ -560,6 +673,7 @@ class CompanionAgentSystem:
                     ),
                     "rule": model_v.get("rule") or det["rule"],
                     "model_verdict": model_v["verdict"],
+                    "support": det.get("support"),
                 }
             final_verdicts.append({"index": idx, **final})
         elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
@@ -569,6 +683,7 @@ class CompanionAgentSystem:
             "agent_card_name": self.verifier.card.name,
             "model_output": model_output,
             "json_parsed": parsed is not None,
+            "verdict_salvaged": salvaged,
             "model_verdicts": [
                 {"index": i, **v} for i, v in sorted(model_verdicts.items())
             ],
@@ -713,8 +828,7 @@ class CompanionAgentSystem:
             {"query": prompt, "conversation_id": f"{conversation_id}:critic"}
         )
         model_output = str(out.get("output") or "") if isinstance(out, dict) else str(out)
-        parsed = _parse_json_object(model_output)
-        model_verdicts = _normalize_verdicts(parsed)
+        parsed, model_verdicts, salvaged = _parse_verdicts_with_salvage(model_output)
         deterministic: list[dict[str, Any]] = []
         final_verdicts: list[dict[str, Any]] = []
         for cand in candidates:
@@ -749,6 +863,7 @@ class CompanionAgentSystem:
             "agent_card_name": self.critic.card.name,
             "model_output": model_output,
             "json_parsed": parsed is not None,
+            "verdict_salvaged": salvaged,
             "model_verdicts": [
                 {"index": i, **v} for i, v in sorted(model_verdicts.items())
             ],
@@ -812,7 +927,15 @@ class CompanionAgentSystem:
         event = self.corpus.get_event(resolved_event_id) if resolved_event_id else None
         if event is not None and getattr(event, "review_state", None):
             raise ValueError(f"EVENT_REVIEW_GATED:{resolved_event_id}:{event.review_state}")
-        conversation_id = conversation_id or session_id or f"{user_id}-{uuid.uuid4().hex[:8]}"
+        # Scope both agent conversation_id and workflow session_id to user_id:
+        # client-supplied ids must never collide with another user's ReActAgent
+        # in-process session history or workflow state.
+        safe_uid = re.sub(r"[^A-Za-z0-9_.-]", "_", str(user_id or "guest"))[:64]
+        raw_sid = re.sub(r"[^A-Za-z0-9_.-]", "_", str(session_id or ""))[:64]
+        raw_conv = re.sub(
+            r"[^A-Za-z0-9_.-]", "_", str(conversation_id or session_id or "")
+        )[:64]
+        conversation_id = f"u-{safe_uid}-conv-{raw_conv or uuid.uuid4().hex[:12]}"
 
         cursor = None
         notes: list[dict[str, Any]] = []
@@ -841,7 +964,7 @@ class CompanionAgentSystem:
             "memory_context": memory_context,
             "steps": [],
         }
-        workflow_session_id = session_id or f"wf-{user_id}-{uuid.uuid4().hex[:10]}"
+        workflow_session_id = f"wf-{safe_uid}-{raw_sid or uuid.uuid4().hex[:10]}"
         started = time.perf_counter()
         wf_out = await self.workflow.invoke(
             {"payload": payload},
@@ -960,16 +1083,28 @@ class CompanionAgentSystem:
         else:
             answer = "基于当前可核验证据，无法确认该问题，已按 fail-closed 规则拒答。"
 
-        # Persist Q&A turn + episodic note through real openJiuwen memory.
-        await self.memory.record_qa_turn(
-            user_id=user_id,
-            question=question,
-            answer=answer,
-            event_id=resolved_event_id,
-            citations=[c.model_dump(mode="json") for c in citations],
-            session_id=conversation_id,
-            trace=memory_trace,
-        )
+        # Persist Q&A turn + episodic note only when at least one verified
+        # sentence survived consensus. Full fail-closed refusals must not be
+        # recalled later as relevant past answers for the user.
+        abstained = not kept_sentences
+        memory_persisted = False
+        if not abstained:
+            await self.memory.record_qa_turn(
+                user_id=user_id,
+                question=question,
+                answer=answer,
+                event_id=resolved_event_id,
+                citations=[c.model_dump(mode="json") for c in citations],
+                session_id=conversation_id,
+                trace=memory_trace,
+            )
+            memory_persisted = True
+        else:
+            memory_trace.append({
+                "backend": "openjiuwen",
+                "skipped": "record_qa_turn",
+                "reason": "full_abstention_not_written_to_episodic_memory",
+            })
 
         steps = list(final_payload.get("steps") or [])
         steps.append({
@@ -1071,6 +1206,8 @@ class CompanionAgentSystem:
             team_audit=team_audit,
             rail_trace=rails_traces["reader"],
             memory_trace=memory_trace,
+            memory_persisted=memory_persisted,
+            abstained=abstained,
         )
 
 
