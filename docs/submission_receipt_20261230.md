@@ -33,3 +33,18 @@
    - 若官网仍开放且团队已登录：可直接使用剩余 9 次额度在官网重新上传同名 ZIP（会生成新的提交记录）。
    - 若官网已进入维护关闭期：经队长确认后，将新版 `DEMO-智迹闻-智迹闻伴读.zip` 发送至 `contest@openjiuwen.com`，邮件标题建议 `【DEMO更新提交】智迹闻 - 智迹闻伴读 - 优化更新版`，正文注明首次官网提交时间 `2026-12-30 20:19:45` 与本版新增改进点。
 3. **代码版本与包内材料一致性**：每次重新打包前确认 `presentation/defense.pptx` 尾页标注的代码版本 SHA 与包内 `README.md` 所述 `main` 提交一致。
+
+## 4. P0 优化更新版（v2）材料已就绪（2026-12-30 21:56）
+
+- 代码提交：`8810326`（P0 真实性整改与测试），PPT 提交：`cbe9316`（18 页 `defense.pptx`，尾页代码版本 `8810326`、`pytest 69 passed`，全 18 页检查无越界、无文本框重叠；修复了 v1 第 8 页项目符号溢出页面下边界的隐患）。
+- 全量测试：`pytest` 共 **69 passed, 0 failed**（新增 `tests/test_p0_truthfulness.py` 9 项真实性回归测试）。
+- 真模型隔离环境实测（`139.9.140.104` 上的独立 `/tmp` 目录 + `127.0.0.1:18011` 隔离实例，未改动线上 8000 服务）：
+  - 登录用户实时模型问答（`ling-3.2-air`）：返回 `response_origin=live_model`、`is_cached=false`、`abstained=false`、`memory_persisted=true`，Verifier/Critic 共识 `kept_count=1, dropped_count=0`，回答「948 个漏洞」附可点击 Bleeping Computer 原文链接（URL 与 report 匹配）。
+  - 修复过程中发现并解决 3 个真实链路缺陷：引用单独换行断句、Critic 全角冒号 JSON 解析失败 fail-closed、模型误把 `clm_` claim_id 写入引用标记（现自动归一到 `r-` report_id，URL 不匹配仍拦截）。
+  - 游客默认走「缓存问答」（标注不实时调用模型），返回真模型预热缓存 `data/qa_cache.json`（6 个事件、真模型预生成核验通过，`answer_origin=prewarmed_live_model_verified`）；BYOK 点击仅本地预览，默认通道徽标保持不变。
+- v2 本地包：`C:\Users\kyle\Downloads\DEMO-智迹闻-智迹闻伴读.zip`
+  - 大小 `8,108,558` 字节，SHA-256 `ec3ddb37705a20a4308034e747661d1369fd1ba41c6209dc8b50f8f09a99b9be`，严格 7 个文件、零代码文件、`.md` 纯 LF。
+  - v1 原包已备份为 `C:\Users\kyle\Downloads\DEMO-智迹闻-智迹闻伴读-v1-backup-20261230-201945.zip`（SHA-256 `90b8b1aeb963f1d37d489d9e11c634cb7e03106506da4edb9416d392384d6cee`）。
+- **当前待确认动作（尚未执行）**：
+  1. 部署 P0 代码与 `data/qa_cache.json` 到线上体验站 `139.9.140.104`（重启前备份、重启后冒烟验证与回滚预案）。由于包内与 README 均指向线上 DEMO 地址，建议先上线 P0 再对外提交 v2，避免评委访问线上站点时看到的仍是旧版硬编码余额/假 BYOK 界面。
+  2. 将 v2 ZIP 经赛事邮箱 `contest@openjiuwen.com` 发送为「优化更新版」（建议标题：`【DEMO更新提交】智迹闻 - 智迹闻伴读 - 优化更新版`），或等 3 个 Hub 插件 `APPROVED` 后一并发送（截止 `2027-01-03 24:00`）。
