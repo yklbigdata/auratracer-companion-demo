@@ -1,6 +1,10 @@
 # 智迹闻伴读复赛行动指南
 
-按 2026 年 12 月版《DEMO开发说明》排期，**硬截止 2026-12-27 24:00**。顶部横幅另注 2027-01-31，仍按 12 月 27 日倒排。
+**最新排期口径（按官方群通知与官网实测交叉核对）**：
+
+- 官方【重要通知】（用户转述原文，2026-12-28）：**复赛 DEMO 提交截止时间调整至 `2027-01-03 24:00`**；复赛评审时间调整为 **`2027-01-04`—`2027-01-10`**。原文提醒：「12月30日之后华为云大赛官网将进行维护，临时关闭。此期间请将作品提交至赛事邮箱：`contest@openjiuwen.com`；**已经在官网完成提交的队伍无需重复提交**。」
+- 华为云大赛页头横幅当前显示 `DEMO提交截止时间：2027-01-31`（平台级展示字段），AtomGit 赛事页 `https://competitions.atomgit.com/competition/2101924684006498306/intro` 赛程表也显示 `DEMO 开发 2026/12/30`、`DEMO 评审 2027/1/31`，但 **AtomGit 赛事页当前只有「赛事介绍 / 赛题发布 / 作品投票 / 获奖名单 / 赛事QA」五个页签，无作品提交入口**；实际提交通道仍是华为云「提交作品」页，维护期备用通道为官方邮箱。
+- **本队已于 `2026-12-30 20:19:45` 在华为云官网完成首次正式提交**（额度 `1/10`，状态 `评分中`），符合官方「已经在官网完成提交的队伍无需重复提交」豁免条件。完整回执见 [提交回执记录](submission_receipt_20261230.md)。
 
 本页是进度的单点真相。每次功能变更、PR 状态变化或压测完成后，由经办人直接更新对应行，写明日期、责任人、状态和可复核路径。待办只在取得实际证据后勾选。
 
@@ -21,7 +25,7 @@
 |---|---|---|---|
 | 项目说明 | [README.md](../README.md) | 已有，提交前复核入口 | 项目负责人 |
 | 技术文档 | [docs/architecture.md](architecture.md)、[docs/technical_solution.md](technical_solution.md)、[docs/deployment.md](deployment.md) | 已有，按部署步骤复核 | 开发负责人 |
-| 生态报告 | [ecosystem/ecosystem_report.md](../ecosystem/ecosystem_report.md) | 已回填 6 个 Hub 公开链接与 #830 实践帖链接 | 生态负责人 |
+| 生态报告 | [ecosystem/ecosystem_report.md](../ecosystem/ecosystem_report.md) | 已回填 3 个已上架 Hub 链接、3 个审核中 Hub 条目链接、6 个匿名可访问公开源码目录与 #830 实践帖链接 | 生态负责人 |
 | 演示视频 | `demo/demo_video.mp4` | 已生成并核验：1920×1080 H.264+AAC、176.2s（≤3 分钟）、6.6 MB、有声且全程烧录字幕 | 演示负责人 |
 | 答辩材料 | `presentation/defense.pptx` | 已更新生成：18 页（10–25 页区间），团队名统一「智迹闻」，Hub/Issue/PR 信息已更新（可由 `python scripts/build_defense_pptx.py` 重建） | 答辩负责人 |
 
@@ -72,7 +76,7 @@
   - 分支或 tag：`main`
   - 技能根目录：`skills`
   - 已上传 ZIP：`openjiuwen-memory-safe-plugin`、`openjiuwen-eval-holdout-plugin`、`openjiuwen-snapshot-paginator-plugin`
-  - 单品审核链接与状态：3 个 Skill 已上架（`APPROVED`），3 个 `agent-plugin` 已上传并处于「审核中」（完整 URL 见 [ecosystem_report.md](../ecosystem/ecosystem_report.md) 第三节表格）。
+  - 单品审核链接与状态：3 个 Skill 已上架（`APPROVED`，匿名可访问已实测），3 个 `agent-plugin` 已正确归入 `agent-plugin` 类型并处于「审核中」（`PENDING`，审核期间仅作者可见，公开源码目录可匿名核验；完整 URL 见 [ecosystem_report.md](../ecosystem/ecosystem_report.md) 第三节表格）。
 - [x] 已将 [技术实践帖](../ecosystem/community_share_post.md) 发布到 [GitCode 赛事讨论区 #830](https://gitcode.com/org/openJiuwen/discussions/830#discussion-comment-b9657b1b525a4e5f9e8549578960bbc6)（2026-12-30，账号 `qq_42959513`）。
 - [x] [yklbigdata/auratracer-companion-demo](https://github.com/yklbigdata/auratracer-companion-demo) 已公开（Public，Apache-2.0），匿名访问已验证。
-- [x] 已按官方 4.2 规范生成零代码包 `DEMO-智迹闻-智迹闻伴读.zip` 并上传至[华为云提交页](https://developer.huaweicloud.com/competition/information/1300000328/submission)（已获团队后台提交记录；后续 10 次额度内可继续优化覆盖提交，当前官网页头截止时间为 `2027-01-31`）。
+- [x] 已按官方 4.2 规范生成零代码包 `DEMO-智迹闻-智迹闻伴读.zip` 并上传至[华为云提交页](https://developer.huaweicloud.com/competition/information/1300000328/submission)（2026-12-30 20:19:45 提交成功，额度 `1/10`，作品列表状态 `评分中`；详见 [提交回执记录](submission_receipt_20261230.md)）。若维护期官网临时关闭且本队需要提交更新版，可按官方通知发至 `contest@openjiuwen.com` 并在邮件中注明「团队：智迹闻（已在官网于 2026-12-30 20:19:45 完成首次提交，本次为优化更新版）」。

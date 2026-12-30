@@ -279,7 +279,7 @@ def build(out_pptx: Path | None = None) -> None:
             ["Agent 创新与应用价值", "30 分", "个人已读游标版本差分 + v9 群青纪要双态交互（Scheme A 引用胶囊 / 40条重要简报 / 模型抽屉 / CFP中心）", "在线 DEMO + 1080P 视频"],
             ["Agent 技术与系统设计", "30 分", "Reader/Verifier/Critic 双人共识、6 类来源角色、单文件 SQLite、fail-closed 与隐私双清、64 案例零泄漏评测", f"pytest {meta['test_count']} 全绿 + Docker 一键跑"],
             ["openJiuwen 生态使用", "20 分", "深度调用 ReActAgent / AgentRail / LocalFunction / Workflow / LongTermMemory / MetricEvaluator", "src/auratracer_companion/"],
-            ["openJiuwen 生态贡献", "20 分", "6 个跨项目通用资产（3 Skill 已上架 Hub + 3 插件审核中）+ 3 Issue（ACCEPTED）+ 2 修复 PR + GitCode 实践帖", "Hub 公开链接 · #4366-4368 · PR #4369/4370"],
+            ["openJiuwen 生态贡献", "20 分", "6 个跨项目通用资产（3 Skill 已上架 Hub + 3 插件审核中）+ 3 Issue（ACCEPTED）+ 2 修复 PR + GitCode 实践帖", "3 Skill Hub 链接 + 公开源码仓 · PR #4369/4370"],
         ],
         [2.5, 0.9, 5.53, 2.5],
         font_size=11.5,
@@ -473,22 +473,22 @@ def build(out_pptx: Path | None = None) -> None:
                 "输出结构化 JSON 与可执行修复建议",
             ], "已上架 APPROVED（Hub 公开可下载）", SAGE),
         ]),
-        (4.22, 4.52, "已提交 Agentic Hub 审核（2026-12-30 提交，公开详情页与源码可核验，当前审核中）", [
+        (4.22, 4.52, "已提交 Agentic Hub 审核（2026-12-30 提交，公开源码即时可验，详情页审核通过后公开）", [
             ("openjiuwen-memory-safe-plugin", "agent-plugin · 记忆写入与索引安全插件", [
                 "确定性 24 字符槽位映射修复 #4367 静默丢 ID",
                 "按 (user, scope) 加锁防并发覆盖（#4109）",
                 "自动补注册缺失记忆变量（update_variables）",
-            ], "审核中（已提交 Hub） · 源码与详情公开", COBALT),
+            ], "审核中（已提交 Hub） · 源码公开可核验", COBALT),
             ("openjiuwen-eval-holdout-plugin", "agent-plugin · 防泄漏留出集评测插件", [
                 "按事件/文档组隔离切分，杜绝样本跨集泄漏",
                 "直接调用 MetricEvaluator（规避 #4366）",
                 "内置客服工单与企业文档跨领域夹具",
-            ], "审核中（已提交 Hub） · 源码与详情公开", COBALT),
+            ], "审核中（已提交 Hub） · 源码公开可核验", COBALT),
             ("openjiuwen-snapshot-paginator-plugin", "agent-plugin · 快照一致安全分页插件", [
                 "跨页 build_id/ETag 一致性校验与 409 重启",
                 "429 Retry-After 退避、503 fail-closed",
                 "SSRF 防护、跨域重定向拦截与响应上限",
-            ], "审核中（已提交 Hub） · 源码与详情公开", COBALT),
+            ], "审核中（已提交 Hub） · 源码公开可核验", COBALT),
         ]),
     ]
     for label_y, card_y, row_label, cards in rows_spec:
@@ -565,7 +565,7 @@ def build(out_pptx: Path | None = None) -> None:
         ("HTTP 与 PWA SW", "公网演示为 HTTP 不注册 SW；HTTPS 或 localhost 支持离线壳层。"),
         ("D6 评测标注口径", "64 案例基于 21 个真实事件规则标注，后续引入人工复核。"),
         ("openjiuwen.rsi 阻塞", "受 #4366 影响，暂直接调用 agent_evolving 公共 API。"),
-        ("Agentic Hub 进度", "3 个 Skill 已上架；3 个插件审核中，详情与源码公开。"),
+        ("Agentic Hub 进度", "3 个 Skill 已上架；3 个插件审核中，源码已公开。"),
     ], size=12.2, gap=0.14)
     add_rect(s, 6.85, 1.65, 5.83, 4.95, fill_color=SAGE_BG, border_color=SAGE, radius=0.04, border_pt=1.2)
     add_text(s, 7.15, 1.92, 5.2, 0.4, "赛后演进路线图", size=18, color=SAGE, bold=True)

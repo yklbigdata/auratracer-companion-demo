@@ -55,18 +55,20 @@ D6 使用 `data/seed_events.json` 中 21 个真实公开事件（不含 `content
 
 [打包校验脚本](reusable_kit/scripts/pack_and_verify.py) 扫描 41 个文件，结果为项目专属词 0、符号链接 0、常见密钥特征 0，清单与技能头通过 6 项。以下 SHA-256 来自该脚本生成的 6 个 ZIP。
 
-**Agentic Hub**　已完成 Git 源接入：`https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能根目录 `skills`。其中 **3 个 Skill 已审核通过上架（`APPROVED`）**，**3 个通用 `agent-plugin` 已于 2026-12-30 上传并提交审核，当前状态为「审核中」（`PENDING`）**。以下均为已在公开未登录浏览器中实测可访问的单品详情页链接（发布者 `yklbigdata`）：
+**Agentic Hub**　已完成 Git 源接入：`https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能根目录 `skills`。其中 **3 个 Skill 已审核通过上架（`APPROVED`）**，**3 个通用 `agent-plugin` 已于 2026-12-30 上传并提交审核，当前状态为「审核中」（`PENDING`）**。发布者 `yklbigdata`。
 
-| 资产 | 类型 | Hub 状态（2026-12-30 核验） | Agentic Hub 公开详情链接 |
-|---|---|---|---|
-| `openjiuwen-citation-gate-team` | Skill / SwarmSkill | 已上架（`APPROVED`） | <https://agentichub.openjiuwen.com/skills/9d73d252d113460790284dd742d9c620> |
-| `openjiuwen-tool-output-guard` | Skill / AgentRail | 已上架（`APPROVED`） | <https://agentichub.openjiuwen.com/skills/94e60ce206214f918aad6076b9a292dd> |
-| `openjiuwen-compat-preflight` | Skill + CLI | 已上架（`APPROVED`） | <https://agentichub.openjiuwen.com/skills/5094859c906e457baa302b4b7123cc72> |
-| `openjiuwen-memory-safe-plugin` | `agent-plugin` | 审核中（`PENDING`） | <https://agentichub.openjiuwen.com/assets/24c05ec6b1c04d78a0b480cf6c498169> |
-| `openjiuwen-eval-holdout-plugin` | `agent-plugin` | 审核中（`PENDING`） | <https://agentichub.openjiuwen.com/assets/4ab0ad33f43545cd8baba79b587ab41b> |
-| `openjiuwen-snapshot-paginator-plugin` | `agent-plugin` | 审核中（`PENDING`） | <https://agentichub.openjiuwen.com/assets/814a35bb690c4b6c8c2b52824d1c1b94> |
+链接可见性说明（2026-12-30 20:23 实测）：前 3 个 Skill 的 Hub 详情页已在未登录匿名环境实测可公开访问（公开列表接口 `asset_id` 查询返回 `total=1`）；后 3 个 `agent-plugin` 在审核期间仅作者登录态可见（匿名查询 `total=0`），审核通过后自动对公众开放。为保证任何评审专家随时都能核验代码与说明，下表对每项资产同时给出**公开 GitHub 源码目录**（匿名可直接访问）与 **Hub 详情页**：
 
-说明：3 个插件在首次上传时因目录同时含 `SKILL.md` 被平台自动归类为 `skill`，我们已清理误分类记录、将 `SKILL.md` 移入包内 `docs/SKILL.md` 后重新上传，现已正确归为 `agent-plugin` 类型并进入审核队列。按官方《DEMO开发说明》，尚未完成发布的贡献内容可提交源码、配置、说明文档或链接作为阶段性证明；本报告如实区分「已上架」与「审核中」，不计为已上架。
+| 资产 | 类型 | Hub 状态（2026-12-30 核验） | 公开源码目录（立即可核验） | Agentic Hub 详情页 |
+|---|---|---|---|---|
+| `openjiuwen-citation-gate-team` | Skill / SwarmSkill | 已上架（`APPROVED`） | <https://github.com/yklbigdata/openjiuwen-agent-kit/tree/main/skills/openjiuwen-citation-gate-team> | <https://agentichub.openjiuwen.com/skills/9d73d252d113460790284dd742d9c620>（已公开） |
+| `openjiuwen-tool-output-guard` | Skill / AgentRail | 已上架（`APPROVED`） | <https://github.com/yklbigdata/openjiuwen-agent-kit/tree/main/skills/openjiuwen-tool-output-guard> | <https://agentichub.openjiuwen.com/skills/94e60ce206214f918aad6076b9a292dd>（已公开） |
+| `openjiuwen-compat-preflight` | Skill + CLI | 已上架（`APPROVED`） | <https://github.com/yklbigdata/openjiuwen-agent-kit/tree/main/skills/openjiuwen-compat-preflight> | <https://agentichub.openjiuwen.com/skills/5094859c906e457baa302b4b7123cc72>（已公开） |
+| `openjiuwen-memory-safe-plugin` | `agent-plugin` | 审核中（`PENDING`） | <https://github.com/yklbigdata/openjiuwen-agent-kit/tree/main/plugins/openjiuwen-memory-safe-plugin> | <https://agentichub.openjiuwen.com/assets/24c05ec6b1c04d78a0b480cf6c498169>（审核通过后公开） |
+| `openjiuwen-eval-holdout-plugin` | `agent-plugin` | 审核中（`PENDING`） | <https://github.com/yklbigdata/openjiuwen-agent-kit/tree/main/plugins/openjiuwen-eval-holdout-plugin> | <https://agentichub.openjiuwen.com/assets/4ab0ad33f43545cd8baba79b587ab41b>（审核通过后公开） |
+| `openjiuwen-snapshot-paginator-plugin` | `agent-plugin` | 审核中（`PENDING`） | <https://github.com/yklbigdata/openjiuwen-agent-kit/tree/main/plugins/openjiuwen-snapshot-paginator-plugin> | <https://agentichub.openjiuwen.com/assets/814a35bb690c4b6c8c2b52824d1c1b94>（审核通过后公开） |
+
+说明：3 个插件在首次上传时因目录同时含 `SKILL.md` 被平台自动归类为 `skill`，我们已清理误分类记录、将 `SKILL.md` 移入包内 `docs/SKILL.md` 后重新上传，现已正确归为 `agent-plugin` 类型并进入审核队列。按官方《DEMO开发说明》，尚未完成发布的贡献内容可提交源码、配置、说明文档或链接作为阶段性证明；本报告如实区分「已上架（匿名可访问）」与「审核中（作者可见，附公开源码目录供即时核验）」，不计为已上架。
 
 ## 三.附　社区实践分享
 

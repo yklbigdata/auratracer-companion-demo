@@ -20,8 +20,10 @@
 | 核心技术方案 | [`docs/technical_solution.md`](docs/technical_solution.md) |
 | 部署说明 | [`docs/deployment.md`](docs/deployment.md) |
 | DEMO 演示视频 | `demo/demo_video.mp4`（1080P / 约 2 分 56 秒 / 含语音与烧录字幕） |
-| 生态使用与贡献说明 | [`ecosystem/ecosystem_report.md`](ecosystem/ecosystem_report.md)（含 6 个 Agentic Hub 资产链接与 3 条上游 Issue / 2 条 PR 链接） |
+| 生态使用与贡献说明 | [`ecosystem/ecosystem_report.md`](ecosystem/ecosystem_report.md)（含 3 个已上架 Hub 链接、3 个审核中 Hub 条目链接与公开源码目录、3 条上游 Issue / 2 条 PR 链接） |
 | 决赛答辩 PPT | `presentation/defense.pptx`（18 页，生成脚本 `scripts/build_defense_pptx.py`） |
+
+> 首次正式提交已于 `2026-12-30 20:19:45` 在华为云官网完成（作品列表状态 `评分中`，额度 `1/10`），按官方「已经在官网完成提交的队伍无需重复提交」通知无需在 12 月 30 日官网维护关闭后重复提交。回执详情见 [`docs/submission_receipt_20261230.md`](docs/submission_receipt_20261230.md)。
 
 ---
 
@@ -247,11 +249,11 @@ v9 双态界面区分访客与体验账号。Scheme A 行内发布方胶囊与�
 | [`openjiuwen-citation-gate-team`](https://agentichub.openjiuwen.com/skills/9d73d252d113460790284dd742d9c620) | `skills/` · SwarmSkill / 专家团 | 双 `ReActAgent` 逐句共识门禁，含 3 个非新闻领域夹具（**Hub 已上架**） |
 | [`openjiuwen-tool-output-guard`](https://agentichub.openjiuwen.com/skills/94e60ce206214f918aad6076b9a292dd) | `skills/` · Skill / `AgentRail` | 脱敏工具输出，并同步 `tool_result` 与 `tool_msg.content`（**Hub 已上架**） |
 | [`openjiuwen-compat-preflight`](https://agentichub.openjiuwen.com/skills/5094859c906e457baa302b4b7123cc72) | `skills/` · Skill + CLI | 探测 `#4193`/`#4366`、`#4382`、`#4367`、`#4368` 与 `update_variables`（**Hub 已上架**） |
-| [`openjiuwen-memory-safe-plugin`](https://agentichub.openjiuwen.com/assets/24c05ec6b1c04d78a0b480cf6c498169) | `plugins/` · `agent-plugin` | 24 字符槽位映射（`#4367`）、按 `(user, scope)` 加锁（`#4109`）、变量补注册（**已提交 Hub 审核**） |
-| [`openjiuwen-eval-holdout-plugin`](https://agentichub.openjiuwen.com/assets/4ab0ad33f43545cd8baba79b587ab41b) | `plugins/` · `agent-plugin` | 按组防泄漏切分，直接调用 `MetricEvaluator`（避开 `#4366`）（**已提交 Hub 审核**） |
-| [`openjiuwen-snapshot-paginator-plugin`](https://agentichub.openjiuwen.com/assets/814a35bb690c4b6c8c2b52824d1c1b94) | `plugins/` · `agent-plugin` | 快照一致分页，处理 `409`/`429`/`503`，并限制 SSRF 与跨域重定向（**已提交 Hub 审核**） |
+| [`openjiuwen-memory-safe-plugin`](https://github.com/yklbigdata/openjiuwen-agent-kit/tree/main/plugins/openjiuwen-memory-safe-plugin) | `plugins/` · `agent-plugin` | 24 字符槽位映射（`#4367`）、按 `(user, scope)` 加锁（`#4109`）、变量补注册（**已提交 Hub 审核**，[Hub 条目](https://agentichub.openjiuwen.com/assets/24c05ec6b1c04d78a0b480cf6c498169)审核通过后公开） |
+| [`openjiuwen-eval-holdout-plugin`](https://github.com/yklbigdata/openjiuwen-agent-kit/tree/main/plugins/openjiuwen-eval-holdout-plugin) | `plugins/` · `agent-plugin` | 按组防泄漏切分，直接调用 `MetricEvaluator`（避开 `#4366`）（**已提交 Hub 审核**，[Hub 条目](https://agentichub.openjiuwen.com/assets/4ab0ad33f43545cd8baba79b587ab41b)审核通过后公开） |
+| [`openjiuwen-snapshot-paginator-plugin`](https://github.com/yklbigdata/openjiuwen-agent-kit/tree/main/plugins/openjiuwen-snapshot-paginator-plugin) | `plugins/` · `agent-plugin` | 快照一致分页，处理 `409`/`429`/`503`，并限制 SSRF 与跨域重定向（**已提交 Hub 审核**，[Hub 条目](https://agentichub.openjiuwen.com/assets/814a35bb690c4b6c8c2b52824d1c1b94)审核通过后公开） |
 
-已完成 Agentic Hub Git 源接入（仓库 `https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能目录 `skills`）。前 3 个 Skill 已通过审核上架（`APPROVED`）；后 3 个通用 `agent-plugin` 已于 2026-12-30 上传，当前平台状态为「审核中」（公开详情页与源码仓可直接核验，符合官方对尚未完成发布贡献的阶段性证明口径）。
+已完成 Agentic Hub Git 源接入（仓库 `https://github.com/yklbigdata/openjiuwen-agent-kit.git`，分支 `main`，技能目录 `skills`）。前 3 个 Skill 已通过审核上架（`APPROVED`，未登录公开可访问）；后 3 个通用 `agent-plugin` 已于 2026-12-30 上传，当前平台状态为「审核中」（`PENDING`，审核期间详情页仅作者登录可见，故上表主链接指向匿名可访问的公开源码目录，符合官方对尚未完成发布贡献的阶段性证明口径）。
 
 GitCode 社区实践分享：已在 [GitCode 赛事讨论区 #830](https://gitcode.com/org/openJiuwen/discussions/830) 发布技术实践帖（[评论直达](https://gitcode.com/org/openJiuwen/discussions/830#discussion-comment-b9657b1b525a4e5f9e8549578960bbc6)）。
 
